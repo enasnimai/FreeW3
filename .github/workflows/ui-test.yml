@@ -1,0 +1,84 @@
+name: UI test on real Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: Alleen starten en een schermafbeelding maken
+        type: boolean
+        default: false
+  push:
+    branches:
+      - "test/**"
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Zonder onderdeel tussen haken loopt de volledige test in vier delen tegelijk.
+        deel: ${{ fromJSON((inputs.quick || contains(github.event.head_commit.message, '[')) && '["alles"]' || '["deel1","deel2","deel3","deel4"]') }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -o "$env:ProgramFiles\FreeW3"
+      - shell: powershell
+        env:
+          QUICK: ${{ (inputs.quick || contains('deel2 deel3 deel4', matrix.deel) || contains(github.event.head_commit.message, '[quick]') || (contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) || contains(github.event.head_commit.message, '[nieuw]') || contains(github.event.head_commit.message, '[tools]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[favorieten]')) && '1' || '' }}
+        run: .\test\ui.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) && !contains(github.event.head_commit.message, '[firewall]') && !contains(github.event.head_commit.message, '[cookies]') && !contains(github.event.head_commit.message, '[start]') && !inputs.quick && !contains(github.event.head_commit.message, '[nieuw]') && !contains(github.event.head_commit.message, '[tools]')) && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\edit.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) && !contains(github.event.head_commit.message, '[firewall]') && !contains(github.event.head_commit.message, '[cookies]') && !contains(github.event.head_commit.message, '[start]') && !inputs.quick && !contains(github.event.head_commit.message, '[tools]')) && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\features.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) && !contains(github.event.head_commit.message, '[firewall]') && !contains(github.event.head_commit.message, '[cookies]') && !contains(github.event.head_commit.message, '[start]') && !inputs.quick) && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\tools.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) && !contains(github.event.head_commit.message, '[firewall]') && !contains(github.event.head_commit.message, '[cookies]')) && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\start.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) && !contains(github.event.head_commit.message, '[firewall]') && !contains(github.event.head_commit.message, '[cookies]')) && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\freew3.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) && !contains(github.event.head_commit.message, '[firewall]')) && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\cookies.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]'))) || contains(github.event.head_commit.message, '[fw14]')) && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\firewall.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]') || (contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')))) && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\favorieten.ps1
+      - if: ${{ (contains(github.event.head_commit.message, '[document]') || (!contains(github.event.head_commit.message, '[container]') && !contains(github.event.head_commit.message, '[extra]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel3', matrix.deel) }}
+        shell: powershell
+        run: .\test\document.ps1
+      - if: ${{ (contains(github.event.head_commit.message, '[container]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[extra]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel3', matrix.deel) }}
+        shell: powershell
+        run: .\test\container.ps1
+      - if: ${{ (contains(github.event.head_commit.message, '[extra]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel4', matrix.deel) }}
+        shell: powershell
+        run: .\test\extra.ps1
+      - if: ${{ (contains(github.event.head_commit.message, '[config]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !contains(github.event.head_commit.message, '[extra]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\config.ps1
+      # Als laatste: installeert de MSI en verwijdert ze weer.
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]')) && contains('alles deel4', matrix.deel) }}
+        shell: pwsh
+        run: |
+          dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -o .\publish
+          dotnet tool install --global wix --version 5.0.2
+          wix build .\installer\Product.wxs -arch x64 -d PublishDir="$PWD\publish" -d IconFile="$PWD\TransparentBrowser\app.ico" -o .\FreeW3-test.msi
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !contains(github.event.head_commit.message, '[wissen]')) && contains('alles deel4', matrix.deel) }}
+        shell: powershell
+        run: .\test\standaard.ps1
+      - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !contains(github.event.head_commit.message, '[standaard]')) && contains('alles deel4', matrix.deel) }}
+        shell: powershell
+        run: .\test\wissen.ps1

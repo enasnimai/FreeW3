@@ -1,0 +1,398 @@
+<Window x:Class="TransparentBrowser.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+        Icon="app.ico" Title="FreeW3 0.19" Height="850" Width="1400" MinWidth="860" MinHeight="400" PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <sys:Double x:Key="TabWidth">230</sys:Double>
+        <DataTemplate x:Key="TabHeader">
+            <DockPanel Width="{DynamicResource TabWidth}" Height="30" Background="Transparent" ToolTip="{Binding Title}" MouseDown="Tab_MouseDown"
+                       PreviewMouseLeftButtonDown="Tab_LeftDown" PreviewMouseLeftButtonUp="Tab_LeftUp">
+                <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="24" Height="24" FontSize="10" Margin="2,0,3,0"
+                        Click="CloseTab_Click" ToolTip="Tabblad sluiten (Ctrl+W)" AutomationProperties.Name="Tabblad sluiten"/>
+                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="8,0,0,0">
+                    <Image.Style>
+                        <Style TargetType="Image">
+                            <Style.Triggers><Trigger Property="Source" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Margin" Value="9,0,0,0"/>
+                            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </DataTemplate>
+        <Style x:Key="PanelTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Box" CornerRadius="5" Padding="6,5" Margin="2" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="TrafficRow">
+            <StackPanel ToolTip="{Binding Line}">
+                <TextBlock x:Name="Row" Text="{Binding Line}"/>
+                <TextBlock x:Name="Place" Text="{Binding Below}" Margin="74,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Below}" Value=""><Setter TargetName="Place" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Blocked">
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Firewall">
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Ad">
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Edited">
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Own">
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="10,4,10,2"
+                AllowDrop="True" PreviewDragOver="ToolBar_DragOver" PreviewDragLeave="ToolBar_DragLeave" PreviewDrop="ToolBar_Drop">
+            <StackPanel>
+                <DockPanel x:Name="TabBar" LastChildFill="False" Margin="0,0,0,6" SizeChanged="TabBar_SizeChanged"
+                           Background="Transparent" AllowDrop="True" DragOver="TabBar_DragOver" Drop="TabBar_Drop">
+                    <Button x:Name="LogoButton" Style="{StaticResource Icon}" Width="58" Height="32" Margin="0,0,6,0" FontFamily="Cascadia Mono, Consolas" FontSize="17" FontWeight="Bold" Click="About_Click"
+                            ToolTip="Over FreeW3" AutomationProperties.Name="Over FreeW3">
+                        <TextBlock><Run Text="FW3"/><Run Text="_" Foreground="{DynamicResource AccentFillColorDefaultBrush}"/></TextBlock>
+                    </Button>
+                    <ListBox x:Name="TabList" PreviewMouseMove="Tab_MouseMove" ItemTemplate="{StaticResource TabHeader}" SelectionChanged="Tab_SelectionChanged" Background="Transparent" BorderThickness="0" Padding="0"
+                             AutomationProperties.Name="Tabbladen" ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Box" CornerRadius="8" Margin="0,0,4,0" Background="{DynamicResource SubtleFillColorTransparentBrush}" BorderThickness="1" BorderBrush="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    <Button x:Name="DockAllButton" Content="Vensters terug" Height="32" Margin="0,0,4,0" DockPanel.Dock="Right" Visibility="Collapsed" Click="DockAll_Click"
+                            ToolTip="Zet alle losse vensters terug als tabblad"/>
+                    <Button Content="&#xE710;" Style="{StaticResource Icon}" Height="32" Click="NewTab_Click" ToolTip="Nieuw tabblad (Ctrl+T)" AutomationProperties.Name="Nieuw tabblad"/>
+                </DockPanel>
+                <DockPanel>
+                    <Button x:Name="BackButton" Content="&#xE72B;" Style="{StaticResource Icon}" IsEnabled="False" Click="Back_Click"
+                            ToolTip="Vorige" AutomationProperties.Name="Vorige"/>
+                    <Button x:Name="ForwardButton" Content="&#xE72A;" Style="{StaticResource Icon}" IsEnabled="False" Click="Forward_Click"
+                            ToolTip="Volgende" AutomationProperties.Name="Volgende"/>
+                    <Button Content="&#xE72C;" Style="{StaticResource Icon}" Click="Reload_Click" ToolTip="Vernieuwen" AutomationProperties.Name="Vernieuwen"/>
+                    <Button x:Name="HomeButton" Content="&#xE80F;" Style="{StaticResource Icon}" Click="Home_Click" AutomationProperties.Name="Startpagina"
+                            ToolTip="Startpagina. Rechtsklik: deze pagina als startpagina.">
+                        <Button.ContextMenu>
+                            <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}" FontSize="14"><MenuItem Header="Deze pagina als startpagina" Click="SetHome_Click"/><MenuItem Header="Ingebouwde startpagina herstellen" Click="ResetHome_Click"/></ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Content="&#xE713;" Style="{StaticResource Icon}" Margin="4,0,0,0" Click="Settings_Click"
+                            ToolTip="Instellingen" AutomationProperties.Name="Instellingen"/>
+                    <Button DockPanel.Dock="Right" Content="&#xEA86;" Style="{StaticResource Icon}" Margin="4,0,0,0" Click="Extensions_Click"
+                            ToolTip="Extensies" AutomationProperties.Name="Extensies"/>
+                    <Button x:Name="AppsButton" DockPanel.Dock="Right" Content="&#xE71D;" Style="{StaticResource Icon}" Margin="4,0,0,0" Click="Apps_Click" ToolTip="Bestanden, torrents, IRC en onderdelen" AutomationProperties.Name="Meer"/>
+                    <Button x:Name="FilesButton" DockPanel.Dock="Right" Style="{StaticResource Icon}" Margin="4,0,0,0" Click="Files_Click" ToolTip="Bestanden (Ctrl+J)" AutomationProperties.Name="Bestanden">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;"/><TextBlock x:Name="FilesBadge" FontFamily="{x:Static SystemFonts.MessageFontFamily}" FontSize="11" Margin="2,0,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/></StackPanel>
+                    </Button>
+                    <Button x:Name="HistoryButton" DockPanel.Dock="Right" Content="&#xE81C;" Style="{StaticResource Icon}" Margin="4,0,0,0" Click="History_Click"
+                            ToolTip="Geschiedenis (Ctrl+H)" AutomationProperties.Name="Geschiedenis"/>
+                    <Button x:Name="StrictModeButton" DockPanel.Dock="Right" Height="34" Padding="10,0" Margin="8,0,4,0" Click="ToggleStrictMode_Click"
+                            ToolTip="Basic: rustig surfen. Pro: alles meelezen, met Claude, headers, DNS en netwerkverkeer naast de pagina.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="BasicText" Text="Basic" VerticalAlignment="Center"/>
+                            <Border x:Name="ProTrack" Width="30" Height="16" CornerRadius="8" Margin="9,0" Background="{DynamicResource ControlStrongFillColorDisabledBrush}">
+                                <Ellipse x:Name="ProKnob" Width="10" Height="10" Margin="3,0" HorizontalAlignment="Left" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Border>
+                            <TextBlock x:Name="ProText" Text="Pro" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="FavoritesButton" DockPanel.Dock="Right" Content="&#xE728;" Style="{StaticResource Icon}" Click="Favorites_Click"
+                            ToolTip="Favorieten" AutomationProperties.Name="Favorieten"/>
+                    <Button x:Name="FavoriteButton" DockPanel.Dock="Right" Content="&#xE734;" Style="{StaticResource Icon}" Click="Favorite_Click"
+                            ToolTip="Deze pagina bewaren of verwijderen bij favorieten" AutomationProperties.Name="Favoriet"/>
+                    <Button DockPanel.Dock="Right" Content="Ga" Width="50" Height="34" Style="{DynamicResource AccentButtonStyle}" Margin="6,0,4,0" Click="GoButton_Click"/>
+                    <Button x:Name="SearchButton" DockPanel.Dock="Right" Height="34" Margin="6,0,0,0" Click="Search_Click" ToolTip="Zoekmachine kiezen"/>
+                    <Grid>
+                        <TextBox x:Name="AddressBox" Height="34" VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown" TextChanged="AddressBox_TextChanged"/>
+                        <TextBlock x:Name="AddressHint" Text="Zoek of typ een URL…" Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </Grid>
+                </DockPanel>
+                <Grid x:Name="ButtonArea" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Button x:Name="EngineButton" Tag="&#xE895;" Grid.Column="1" VerticalAlignment="Top" Margin="6,0,0,6" Click="EngineButton_Click"
+                            ToolTip="Zoek naar een nieuwere Edge-motor (WebView2)"/>
+                <WrapPanel x:Name="ButtonBar" Margin="-6,0,0,0">
+                    <Button x:Name="AdBlockButton" Tag="&#xE83D;" Margin="6,0,0,6" Click="AdBlockButton_Click"
+                            ToolTip="Klik: adblocker aan of uit. Rechtsklik: meer opties.">
+                        <Button.ContextMenu>
+                            <ContextMenu Opened="AdBlockMenu_Opened">
+                                <MenuItem x:Name="AllowSiteItem" Header="Reclame toestaan op deze site" IsCheckable="True" Click="AllowSite_Click"/>
+                                <MenuItem Header="Filterlijsten nu bijwerken" Click="UpdateLists_Click"/>
+                                <MenuItem Header="Eigen filters bewerken" Click="OwnFilters_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button x:Name="VpnButton" Tag="&#xE774;" Margin="6,0,0,6" Click="VpnButton_Click"
+                            ToolTip="VPN alleen voor deze browser"/>
+                    <Button x:Name="PrivacyButton" Tag="&#xE72E;" Margin="6,0,0,6" Click="PrivacyButton_Click"
+                            ToolTip="Privémodus: cookies en geschiedenis verdwijnen bij het sluiten, trackers worden streng geweerd. Rechtsklik: nu wissen.">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Cookies, cache en geschiedenis wissen" Click="ClearData_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button x:Name="LockButton" Tag="&#xE785;" Margin="6,0,0,6" Visibility="Collapsed" Click="Lock_Click" ToolTip="FreeW3 nu op slot zetten (Ctrl+Shift+L)"/>
+                    <Button x:Name="CookieButton" Tag="&#xE8EC;" Margin="6,0,0,6" Click="Cookies_Click"
+                            ToolTip="Bekijk, wis of bescherm de cookies per site"/>
+                    <Border x:Name="FirewallArea" Height="32" Margin="6,0,0,6" Padding="4,0,10,0" CornerRadius="4" BorderThickness="1" VerticalAlignment="Top" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource ControlFillColorDefaultBrush}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="FirewallButton" Height="26" Padding="6,0" BorderThickness="0" Background="Transparent" Click="Firewall_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Firewall:" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="FirewallText" MinWidth="54" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Slider x:Name="FirewallSlider" Width="92" Minimum="0" Maximum="2" TickFrequency="1" SmallChange="1" LargeChange="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Stand van de firewall: Normaal, Streng of Slot"/>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="StepButton" Tag="&#xE893;" Margin="6,0,0,6" Visibility="Collapsed" Click="Step_Click"
+                            ToolTip="Laat elk verzoek wachten tot jij het toestaat, aanpast of blokkeert"/>
+                    <Button x:Name="NetworkButton" Tag="&#xE839;" Margin="6,0,0,6" Click="Network_Click"
+                            ToolTip="Netwerkinstellingen van Windows: IP-adres, DNS en MAC-adres"/>
+                    <Button x:Name="ToolsButton" Tag="&#xE90F;" Margin="6,0,0,6" Click="Tools_Click"
+                            ToolTip="Netwerkhulpmiddelen. Sleep er een naar de werkbalk voor een snelkoppeling."/>
+                    <Button x:Name="ConsentButton" Content="Er wacht een verzoek" Margin="6,0,0,6" Visibility="Collapsed"
+                            Style="{DynamicResource AccentButtonStyle}" Click="Consent_Click" ToolTip="Toont het venster met het wachtende verzoek"/>
+                    <Button x:Name="InstallThisButton" Content="Deze extensie installeren" Margin="6,0,0,6" Visibility="Collapsed"
+                            Style="{DynamicResource AccentButtonStyle}" Click="InstallThis_Click"/>
+                </WrapPanel>
+                <Rectangle x:Name="DropMark" Width="3" Height="32" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"
+                           Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
+                <Popup x:Name="VpnPopup" PlacementTarget="{Binding ElementName=VpnButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4,8,8">
+                        <StackPanel Width="260">
+                            <TextBlock x:Name="VpnText" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <Button x:Name="VpnToggleButton" HorizontalAlignment="Stretch" Click="VpnToggle_Click"/>
+                            <Button x:Name="VpnSettingsButton" Content="VPN-instellingen" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="VpnSettings_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                <Popup x:Name="ToolsPopup" PlacementTarget="{Binding ElementName=ToolsButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,4,8,8">
+                        <StackPanel>
+                            <UniformGrid x:Name="ToolsPanel" Columns="2"/>
+                            <TextBlock Text="Sleep een hulpmiddel naar de werkbalk voor een snelkoppeling. Eraf slepen verwijdert ze." FontSize="12" Margin="6,8,6,2"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <Button x:Name="AdviceButton" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="2,8,2,2" Visibility="Collapsed" Click="Advice_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                </Grid>
+                <DockPanel x:Name="FavoritesArea" Visibility="Collapsed" Margin="-4,0,0,4">
+                    <Button x:Name="FavoritesMore" DockPanel.Dock="Right" Content="»" Width="30" Height="28" Padding="0" FontSize="15" Visibility="Hidden" Click="FavoritesMore_Click" ToolTip="Meer favorieten" AutomationProperties.Name="Meer favorieten"/>
+                    <Grid>
+                        <TextBlock x:Name="FavoritesEmpty" Text="Nog geen favorieten. Klik op de ster om een pagina hier te zetten." VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <WrapPanel x:Name="FavoritesBar" Height="28" ClipToBounds="True" SizeChanged="FavoritesBar_SizeChanged"/>
+                    </Grid>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="12,6">
+            <TextBlock x:Name="StatusText" Text="Initialiseren…" TextTrimming="CharacterEllipsis"/>
+        </Border>
+        <Grid x:Name="ContentGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="200"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition x:Name="TrafficColumn" Width="460"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel Grid.Column="0">
+                <Border x:Name="BasicsBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="2,0,0,0" VerticalAlignment="Top" Click="BasicsClose_Click"
+                                ToolTip="ICT-basics verbergen. Terugzetten kan bij Instellingen." AutomationProperties.Name="ICT-basics verbergen"/>
+                        <Button x:Name="BasicsNextButton" DockPanel.Dock="Right" Content="&#xE72A;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="12" Margin="2,0,0,0" VerticalAlignment="Top" Click="BasicsNext_Click"
+                                ToolTip="Volgende uitleg" AutomationProperties.Name="Volgende uitleg"/>
+                        <Button DockPanel.Dock="Right" Content="Meer uitleg" Height="28" Padding="10,0" Margin="10,0,2,0" VerticalAlignment="Top" Click="BasicsMore_Click"/>
+                        <TextBlock x:Name="BasicsIcon" FontFamily="{StaticResource IconFont}" FontSize="16" Margin="0,4,11,0" VerticalAlignment="Top"/>
+                        <TextBlock x:Name="BasicsText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="DownloadBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0" Click="DownloadClose_Click" AutomationProperties.Name="Melding sluiten"/>
+                        <Button DockPanel.Dock="Right" Content="Alle bestanden" Height="28" Padding="10,0" Margin="8,0,0,0" Click="DownloadFiles_Click"/>
+                        <Button x:Name="DownloadOpenButton" DockPanel.Dock="Right" Content="Openen" Height="28" Padding="10,0" Margin="8,0,0,0" Click="DownloadOpen_Click"/>
+                        <TextBlock x:Name="DownloadText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="DocBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <DockPanel>
+                        <StackPanel x:Name="DocButtons" DockPanel.Dock="Right" Orientation="Horizontal"/>
+                        <TextBlock x:Name="DocText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="BrowserHost"/>
+            </DockPanel>
+            <GridSplitter x:Name="TrafficSplitter" Grid.Column="1" Width="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          ResizeBehavior="PreviousAndNext" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Cursor="SizeWE" DragCompleted="Splitter_DragCompleted"
+                          ToolTip="Sleep om het Pro-paneel smaller of breder te maken" AutomationProperties.Name="Schuifbalk"/>
+            <Border x:Name="TrafficPanel" Grid.Column="2" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Padding="10">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="ClosePanelButton" DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="30" Height="30" FontSize="12" Margin="4,0,0,0" Click="ToggleStrictMode_Click"
+                                ToolTip="Terug naar Basic" AutomationProperties.Name="Terug naar Basic"/>
+                        <Button x:Name="FloatButton" DockPanel.Dock="Right" Content="Losmaken" Click="FloatButton_Click"
+                                ToolTip="Dit paneel in een eigen venster, bijvoorbeeld op je tweede scherm"/>
+                        <Ellipse Width="10" Height="10" Margin="2,0,9,0" Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
+                        <TextBlock Text="Pro Mode" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <Border DockPanel.Dock="Top" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" CornerRadius="7" Margin="0,0,0,10">
+                        <UniformGrid Rows="1">
+                            <RadioButton x:Name="ClaudeTab" Tag="claude" Content="Claude AI" GroupName="Paneel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
+                            <RadioButton x:Name="HeadersTab" Tag="headers" Content="Headers" GroupName="Paneel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
+                            <RadioButton x:Name="DnsTab" Tag="dns" Content="DNS" GroupName="Paneel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
+                            <RadioButton x:Name="TrafficTab" Tag="netwerk" Content="Verkeer" GroupName="Paneel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
+                        </UniformGrid>
+                    </Border>
+                    <Grid>
+                    <DockPanel x:Name="ClaudePane" Visibility="Collapsed">
+                        <WrapPanel DockPanel.Dock="Top" Margin="-6,0,0,8">
+                            <Button Content="Vat pagina samen" Tag="samenvatting" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Zet de tekst van deze pagina klaar voor Claude. Jij verstuurt."/>
+                            <Button Content="Leg broncode uit" Tag="broncode" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Zet de broncode klaar, zonder ingevulde velden. Jij verstuurt."/>
+                            <Button Content="Hoe veilig?" Tag="veiligheid" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Zet de headers en beveiliging van deze site klaar. Jij verstuurt."/>
+                        </WrapPanel>
+                        <Grid x:Name="ClaudeHost">
+                            <StackPanel x:Name="ClaudeIntro" VerticalAlignment="Center" Margin="16">
+                                <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,14"
+                                           Text="Hier opent claude.ai, met je eigen Claude-account. Tot je op een knop klikt, gaat er niets naartoe. Een vraag over een pagina staat eerst klaar; versturen doe je zelf."/>
+                                <Button x:Name="OpenClaudeButton" Content="Claude openen" HorizontalAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Click="OpenClaude_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </DockPanel>
+                    <DockPanel x:Name="HeadersPane" Visibility="Collapsed">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Vraag Claude" Tag="veiligheid" Margin="6,0,0,0" VerticalAlignment="Top" Click="AskPage_Click"/>
+                            <Button x:Name="ExportHeadersButton" DockPanel.Dock="Right" Content="Exporteren" Margin="6,0,0,0" VerticalAlignment="Top" Click="ExportHeaders_Click"/>
+                            <TextBlock x:Name="HeadersTitle" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,0,12,0">
+                                <StackPanel x:Name="HeaderChecks"/>
+                                <TextBox x:Name="HeaderText" Margin="0,12,0,0" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalContentAlignment="Top" AutomationProperties.Name="Headers van het antwoord"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <DockPanel x:Name="DnsPane" Visibility="Collapsed">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button x:Name="ExportDnsButton" DockPanel.Dock="Right" Content="Exporteren" Margin="6,0,0,0" VerticalAlignment="Top" Click="ExportDns_Click"/>
+                            <TextBlock x:Name="DnsTitle" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBox x:Name="DnsText" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="DNS-gegevens"/>
+                    </DockPanel>
+                    <DockPanel x:Name="TrafficPane">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <ComboBox x:Name="TrafficKind" DockPanel.Dock="Right" Width="172" Margin="6,0,0,0" SelectionChanged="TrafficFilter_Changed" AutomationProperties.Name="Soort verkeer"/>
+                        <Grid>
+                            <TextBox x:Name="TrafficSearch" TextChanged="TrafficFilter_Changed" AutomationProperties.Name="Verkeer filteren" ToolTip="Zoekt in adres, soort en antwoord. Meer woorden kan; een min ervoor sluit uit, zoals -font"/>
+                            <TextBlock Text="Filter, bv. script -google" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=TrafficSearch}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <CheckBox x:Name="TrafficHere" Content="Alleen deze site" Margin="0,0,10,4" Checked="TrafficFilter_Changed" Unchecked="TrafficFilter_Changed"/>
+                        <Button x:Name="ExportButton" Content="Exporteren ▾" Margin="0,0,6,4" Click="ExportTraffic_Click" ToolTip="Bewaart de regels die je nu ziet, of alleen de geselecteerde"/>
+                        <Button Content="Leegmaken" Margin="0,0,6,4" Click="ClearTraffic_Click" ToolTip="Maakt de lijst leeg. Een lopende Pro-sessie in de geschiedenis begint dan ook opnieuw."/>
+                        <Button Content="Vraag Claude" Margin="0,0,10,4" Click="AskClaude_Click" ToolTip="Zet een vraag over de geselecteerde regels klaar bij Claude"/>
+                        <TextBlock x:Name="TrafficCount" Margin="0,0,0,4" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </WrapPanel>
+                    <TextBox x:Name="TrafficDetail" DockPanel.Dock="Bottom" Height="200" Margin="0,8,0,0" IsReadOnly="True" Visibility="Collapsed" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                             VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Details van het verzoek"/>
+                    <ListBox x:Name="TrafficList" SelectionChanged="TrafficList_SelectionChanged" SelectionMode="Extended" ItemTemplate="{StaticResource TrafficRow}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <ListBox.ContextMenu>
+                            <ContextMenu Opened="TrafficMenu_Opened">
+                                <MenuItem x:Name="DenyHereItem" Click="TrafficRule_Click"/>
+                                <MenuItem x:Name="DenyAllItem" Click="TrafficRule_Click"/>
+                                <MenuItem x:Name="AllowHereItem" Click="TrafficRule_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Padding" Value="8,2"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="MinHeight" Value="0"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,23 @@
+<Window x:Class="TransparentBrowser.SearchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="Kies je zoekmachine" Width="460" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20">
+        <TextBlock Text="Met welke zoekmachine wil je zoeken?" FontSize="17" FontWeight="SemiBold"/>
+        <TextBlock Text="We onthouden je keuze. Wisselen kan altijd met de knop naast de adresbalk of op de startpagina." TextWrapping="Wrap" Margin="0,4,0,12"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <StackPanel x:Name="Choices"/>
+        <TextBlock Text="Andere zoekmachine" FontWeight="SemiBold" Margin="0,14,0,4"/>
+        <TextBlock Text="Naam" Margin="0,4,0,2"/>
+        <TextBox x:Name="NameBox" ToolTip="Naam" AutomationProperties.Name="Naam"/>
+        <TextBlock Text="Zoekadres" Margin="0,8,0,2"/>
+        <TextBox x:Name="UrlBox" Margin="0,0,0,6" ToolTip="Zoekadres met %s op de plaats van de zoektekst" AutomationProperties.Name="Zoekadres"/>
+        <TextBlock Text="Zet %s op de plaats van de zoektekst, bv. https://www.ecosia.org/search?q=%s" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,8"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Annuleren" IsCancel="True" Margin="0,0,8,0"/>
+            <Button Content="Andere gebruiken" Style="{DynamicResource AccentButtonStyle}" Click="Custom_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

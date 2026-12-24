@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\TransparentBrowser\Redactor.cs" />
+    <Compile Include="..\TransparentBrowser\Log.cs" />
+    <Compile Include="..\TransparentBrowser\OpenRequest.cs" />
+    <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
+    <Compile Include="..\TransparentBrowser\DocPage.cs" />
+    <Compile Include="..\TransparentBrowser\Scrypt.cs" />
+    <Compile Include="..\TransparentBrowser\Vault.cs" />
+    <Compile Include="..\TransparentBrowser\Secrets.cs" />
+    <Compile Include="..\TransparentBrowser\FileStore.cs" />
+    <Compile Include="..\TransparentBrowser\DeviceKey.cs" />
+    <Compile Include="..\TransparentBrowser\Socks.cs" />
+    <Compile Include="..\TransparentBrowser\IrcClient.cs" />
+    <Compile Include="..\TransparentBrowser\SshSession.cs" />
+    <Compile Include="..\TransparentBrowser\Torrents.cs" />
+    <Compile Include="..\TransparentBrowser\CookieRule.cs" />
+    <Compile Include="..\TransparentBrowser\FavoriteBook.cs" />
+    <Compile Include="..\TransparentBrowser\Firewall.cs" />
+    <Compile Include="..\TransparentBrowser\ConfigBook.cs" />
+    <Compile Include="..\TransparentBrowser\TrafficFilter.cs" />
+    <Compile Include="..\TransparentBrowser\Cookies.cs" />
+    <Compile Include="..\TransparentBrowser\IctBasics.cs" />
+    <Compile Include="..\TransparentBrowser\HeaderAdvice.cs" />
+    <Compile Include="..\TransparentBrowser\RequestPolicy.cs" />
+    <Compile Include="..\TransparentBrowser\PermissionStore.cs" />
+    <Compile Include="..\TransparentBrowser\FilterEngine.cs" />
+    <Compile Include="..\TransparentBrowser\FilterListStore.cs" />
+    <Compile Include="..\TransparentBrowser\BrowserSettings.cs" />
+    <Compile Include="..\TransparentBrowser\VpnRoute.cs" />
+    <Compile Include="..\TransparentBrowser\NetworkConfig.cs" />
+    <Compile Include="..\TransparentBrowser\RequestEdit.cs" />
+    <Compile Include="..\TransparentBrowser\SearchEngines.cs" />
+    <Compile Include="..\TransparentBrowser\StartPage.cs" />
+    <Compile Include="..\TransparentBrowser\ExtensionPackage.cs" />
+    <Compile Include="..\TransparentBrowser\EdgeImport.cs" />
+    <Compile Include="..\TransparentBrowser\ClaudeChat.cs" />
+    <Compile Include="..\TransparentBrowser\EngineUpdater.cs" />
+    <Compile Include="..\TransparentBrowser\ToolKit.cs" />
+    <Compile Include="..\TransparentBrowser\NetTools.cs" />
+    <Compile Include="..\TransparentBrowser\NativeNet.cs" />
+    <Compile Include="..\TransparentBrowser\DnsQuery.cs" />
+    <Compile Include="..\TransparentBrowser\Subnet.cs" />
+    <Compile Include="..\TransparentBrowser\IpPlaces.cs" />
+    <Compile Include="..\TransparentBrowser\Iperf3.cs" />
+    <Compile Include="..\TransparentBrowser\Masker.cs" />
+    <Compile Include="..\TransparentBrowser\HistoryStore.cs" />
+    <Compile Include="..\TransparentBrowser\TrafficEntry.cs" />
+    <Compile Include="..\TransparentBrowser\ToolAdvice.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LokaleTorrent)' == ''">
+    <PackageReference Include="MonoTorrent" Version="3.0.2" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LokaleTorrent)' != ''">
+    <Reference Include="MonoTorrent"><HintPath>$(LokaleTorrent)</HintPath></Reference>
+    <Reference Include="Renci.SshNet;BouncyCastle.Cryptography;Microsoft.Extensions.Logging.Abstractions"><HintPath>$(LokaleSsh)/%(Identity).dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

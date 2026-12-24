@@ -1,0 +1,47 @@
+<UserControl x:Class="TransparentBrowser.HistoryPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="HistoryPage" AutomationProperties.Name="Geschiedenis">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Geschiedenis" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
+            <TextBlock x:Name="ModeText" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <WrapPanel Margin="0,10,0,0">
+                <ComboBox x:Name="KindBox" Width="190" Margin="0,0,8,8" SelectionChanged="Filter_Changed" AutomationProperties.Name="Soort"/>
+                <TextBox x:Name="SearchBox" Width="260" Margin="0,0,8,8" TextChanged="Filter_Changed" AutomationProperties.Name="Zoeken" ToolTip="Zoekt in titel, adres en resultaten"/>
+                <Button x:Name="OpenButton" Content="Openen" Margin="0,0,8,8" Click="Open_Click"/>
+                <Button x:Name="RemoveButton" Content="Verwijderen" Margin="0,0,8,8" Click="Remove_Click" ToolTip="Verwijdert de geselecteerde regels (Delete)"/>
+                <Button x:Name="ClearButton" Content="Wissen ▾" Margin="0,0,8,8" Click="Clear_Click"/>
+            </WrapPanel>
+        </StackPanel>
+        <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <WrapPanel>
+                <TextBlock Text="Bewaren:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <CheckBox x:Name="PagesBox" Content="Websites" Margin="0,0,12,0" Click="Setting_Changed"/>
+                <CheckBox x:Name="ToolsBox" Content="Tools" Margin="0,0,12,0" Click="Setting_Changed"/>
+                <CheckBox x:Name="ExpertBox" Content="Pro" Margin="0,0,16,0" Click="Setting_Changed"/>
+                <ComboBox x:Name="DaysBox" Width="130" SelectionChanged="Setting_Changed" AutomationProperties.Name="Bewaartermijn"/>
+                <TextBlock x:Name="StateText" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap"/>
+            </WrapPanel>
+        </Border>
+        <TextBox x:Name="DetailBox" DockPanel.Dock="Bottom" Height="190" Margin="0,10,0,0" IsReadOnly="True" Visibility="Collapsed" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Details"/>
+        <ListView x:Name="List" Margin="0,4,0,0" SelectionMode="Extended" SelectionChanged="List_SelectionChanged" MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                    <Setter Property="ToolTip" Value="{Binding}"/>
+                    <Setter Property="MinHeight" Value="26"/>
+                    <Setter Property="Height" Value="28"/>
+                    <Setter Property="Padding" Value="0"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Wanneer" Width="130" DisplayMemberBinding="{Binding When}"/>
+                    <GridViewColumn Header="Soort" Width="80" DisplayMemberBinding="{Binding What}"/>
+                    <GridViewColumn Header="Titel" Width="280" DisplayMemberBinding="{Binding Title}"/>
+                    <GridViewColumn Header="Adres of instellingen" Width="520" DisplayMemberBinding="{Binding Detail}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,41 @@
+<UserControl x:Class="TransparentBrowser.TorrentPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="TorrentPage" AutomationProperties.Name="Torrents">
+    <UserControl.Resources>
+        <Style x:Key="Row" TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+            <Setter Property="MinHeight" Value="26"/><Setter Property="Height" Value="30"/><Setter Property="Padding" Value="0"/>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Torrents" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="Wat klaar is, komt versleuteld bij Bestanden en verdwijnt hier. Terwijl je downloadt, deel je stukken met anderen; download alleen wat je mag delen. Zonder VPN zien anderen in dezelfde torrent je IP-adres."/>
+            <CheckBox x:Name="VpnBox" Content="Alleen met de VPN aan (valt die weg, dan stopt alles)" Click="Vpn_Click"/>
+            <DockPanel Margin="0,8,0,0">
+                <Button x:Name="FileButton" DockPanel.Dock="Right" Content="Torrent-bestand…" Margin="8,0,0,0" Click="File_Click"/>
+                <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Toevoegen" Margin="8,0,0,0" Style="{DynamicResource AccentButtonStyle}" Click="Add_Click"/>
+                <TextBox x:Name="MagnetBox" ToolTip="Plak hier een magneetlink" AutomationProperties.Name="Magneetlink" KeyDown="Magnet_KeyDown"/>
+            </DockPanel>
+            <WrapPanel Margin="0,8,0,0">
+                <Button x:Name="PauseButton" Content="Pauzeren" Margin="0,0,8,8" Click="Pause_Click"/>
+                <Button x:Name="ResumeButton" Content="Hervatten" Margin="0,0,8,8" Click="Resume_Click"/>
+                <Button x:Name="RemoveButton" Content="Verwijderen" Margin="0,0,8,8" Click="Remove_Click"/>
+            </WrapPanel>
+        </StackPanel>
+        <TextBlock x:Name="StateText" DockPanel.Dock="Bottom" Margin="0,10,0,0" TextWrapping="Wrap"/>
+        <ListView x:Name="List" SelectionMode="Single" ItemContainerStyle="{StaticResource Row}" SelectionChanged="Selection_Changed" AutomationProperties.Name="Torrents">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Naam" Width="330" DisplayMemberBinding="{Binding Name}"/>
+                    <GridViewColumn Header="Toestand" Width="150" DisplayMemberBinding="{Binding State}"/>
+                    <GridViewColumn Header="Klaar" Width="70" DisplayMemberBinding="{Binding Done}"/>
+                    <GridViewColumn Header="Grootte" Width="90" DisplayMemberBinding="{Binding Size}"/>
+                    <GridViewColumn Header="Binnen" Width="90" DisplayMemberBinding="{Binding Down}"/>
+                    <GridViewColumn Header="Gedeeld" Width="90" DisplayMemberBinding="{Binding Up}"/>
+                    <GridViewColumn Header="Bronnen" Width="70" DisplayMemberBinding="{Binding Peers}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</UserControl>

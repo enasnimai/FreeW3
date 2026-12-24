@@ -1,0 +1,189 @@
+using System.IO;
+using System.Text.Json;
+
+namespace TransparentBrowser;
+
+public enum VpnMode { WireGuard, Proxy }
+
+public sealed record Favorite(string Title, string Url, string Folder = "");
+
+public sealed record InstalledExtension(string Id, string Name, string Folder, string? Page, bool Enabled);
+
+/// <summary>Instellingen die Edge zelf ook kent. De beginwaarden zijn die van de motor.</summary>
+public sealed class EdgeOptions
+{
+    public bool Scripts { get; set; } = true;
+    public bool SmartScreen { get; set; } = true;
+    public bool SavePasswords { get; set; }
+    public bool Autofill { get; set; } = true;
+    public bool Passkeys { get; set; } = true;
+    public bool Dialogs { get; set; } = true;
+    public bool ErrorPages { get; set; } = true;
+    public bool ContextMenus { get; set; } = true;
+    public bool Shortcuts { get; set; } = true;
+    public bool DevTools { get; set; } = true;
+    public bool StatusBar { get; set; } = true;
+    public bool ZoomControl { get; set; } = true;
+    public bool PinchZoom { get; set; } = true;
+    public bool Swipe { get; set; } = true;
+    public int ColorScheme { get; set; } // 0 volgt Windows, 1 licht, 2 donker
+    public int Zoom { get; set; } = 100;
+    public string Language { get; set; } = "";
+    public string DownloadFolder { get; set; } = "";
+    public string UserAgent { get; set; } = "";
+
+    public static bool IsLanguage(string text) => System.Text.RegularExpressions.Regex.IsMatch(text, "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$");
+}
+
+/// <summary>Het uiterlijk van de ingebouwde startpagina.</summary>
+public sealed class StartLook
+{
+    public static readonly string[] Backgrounds = ["foto", "freew3", "eigen", "blauw", "donker", "groen", "zand"];
+
+    public string Background { get; set; } = "foto";
+    public bool ShowLinks { get; set; } = true;
+    public bool ShowPrivacy { get; set; } = true;
+
+    /// <returns>false als de sleutel of waarde niet bestaat.</returns>
+    public bool Set(string key, string value)
+    {
+        switch (key)
+        {
+            case "background" when Backgrounds.Contains(value): Background = value; return true;
+            case "links": ShowLinks = value == "1"; return true;
+            case "privacy": ShowPrivacy = value == "1"; return true;
+            default: return false;
+        }
+    }
+}
+
+public sealed class BrowserSettings
+{
+    public string HomePage { get; set; } = StartPage.Url;
+    public StartLook Start { get; set; } = new();
+    public string SearchEngine { get; set; } = ""; // Leeg: vraag het bij de eerste zoekopdracht.
+    public string CustomSearchName { get; set; } = "";
+    public string CustomSearchUrl { get; set; } = "";
+    public bool SearchSuggestions { get; set; } = true;
+    public List<Favorite> QuickLinks { get; set; } =
+    [
+        new("YouTube", "https://www.youtube.com/"), new("Outlook", "https://outlook.live.com/mail/"),
+        new("Wikipedia", "https://nl.wikipedia.org/"), new("Amazon", "https://www.amazon.com.be/")
+    ];
+    public List<Favorite> Favorites { get; set; } = new();
+    public bool ShowFavoritesBar { get; set; }
+    public double TrafficWidth { get; set; } = 460;
+    public bool TrafficFloating { get; set; }
+    public bool TrafficMaximized { get; set; }
+    public double[]? TrafficBounds { get; set; }
+    public EdgeOptions Edge { get; set; } = new();
+    public List<InstalledExtension> Extensions { get; set; } = new();
+    public bool ExtensionsInPrivate { get; set; }
+    public bool AdBlockEnabled { get; set; } = true;
+    public List<string> AdBlockAllowedSites { get; set; } = new();
+    public List<string> FilterLists { get; set; } =
+    [
+        "https://easylist.to/easylist/easylist.txt",
+        "https://easylist.to/easylist/easyprivacy.txt",
+        "https://easylist-downloads.adblockplus.org/easylistdutch.txt"
+    ];
+    public bool VpnEnabled { get; set; }
+    public VpnMode VpnMode { get; set; } = VpnMode.WireGuard;
+    public string WireGuardConfig { get; set; } = "";
+    public string ProxyAddress { get; set; } = "";
+    public bool PrivacyEnabled { get; set; }
+    public int SettingsVersion { get; set; }
+    public string Theme { get; set; } = Themes[0];
+    public static readonly string[] Themes = ["freew3", "windows", "licht"];
+    public bool ProMode { get; set; }
+    public string PanelTab { get; set; } = "netwerk";
+    public bool IctBasics { get; set; } = true;
+    public bool BlockThirdPartyCookies { get; set; } = true;
+    public List<string> ThirdPartySites { get; set; } = new(); // Hier mogen cookies van derden wel.
+    public List<string> ProtectedCookieSites { get; set; } = new();
+    public bool ClearCookiesOnExit { get; set; }
+    public bool Logging { get; set; } = true;
+    /// <summary>Downloads blijven versleuteld binnen FreeW3 tot je ze exporteert.</summary>
+    public bool Container { get; set; } = true;
+    /// <summary>Mogen programma's van Windows een bestand uit de container openen?</summary>
+    public bool WindowsApps { get; set; }
+    public bool TorrentOnlyVpn { get; set; } = true;
+    public string IrcServer { get; set; } = "irc.libera.chat";
+    public int IrcPort { get; set; } = 6697;
+    public string IrcNick { get; set; } = "";
+    public string IrcChannels { get; set; } = "";
+    public bool IrcSecure { get; set; } = true;
+    public bool LockOnUsbRemoval { get; set; } = true;
+    public int LockAfterMinutes { get; set; } = 15; // 0: nooit.
+    public FirewallMode Firewall { get; set; }
+    public List<string> FirewallSites { get; set; } = new(); // De lijst voor Slot.
+    public List<string> FirewallInsecure { get; set; } = new(); // Mag zonder HTTPS.
+    public List<FirewallRule> FirewallRules { get; set; } = new();
+    /// <summary>Zelf gekozen wat geweigerd wordt; null: volgens de stand van de schuif.</summary>
+    public FirewallParts? FirewallCustom { get; set; }
+    /// <summary>Regels tot FreeW3 sluit; die komen nooit op schijf.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public List<FirewallRule> FirewallTemporary { get; } = new();
+    [System.Text.Json.Serialization.JsonIgnore] public IEnumerable<FirewallRule> AllFirewallRules => FirewallRules.Concat(FirewallTemporary);
+    public List<string> EngineFlags { get; set; } = new(); // Zie about:config.
+    public string EngineFeaturesOn { get; set; } = "";
+    public string EngineFeaturesOff { get; set; } = "";
+    public bool AutoUpdateEngine { get; set; } = true;
+    public bool KeepPages { get; set; } = true;
+    public bool KeepTools { get; set; } = true;
+    public bool KeepExpert { get; set; } = true;
+    public int HistoryDays { get; set; } = 90; // 0: altijd
+    public List<string> ToolShortcuts { get; set; } = new();
+    public bool ShowPlaces { get; set; } = true; // Land en provider in het netwerkpaneel.
+    public string WakeAddress { get; set; } = "";
+    public DateTime LastEngineCheckUtc { get; set; }
+
+    private string _path = "";
+
+    public static BrowserSettings Load(string path)
+    {
+        BrowserSettings? settings = null;
+        try
+        {
+            if (File.Exists(path)) settings = JsonSerializer.Deserialize<BrowserSettings>(Secrets.Uncover(File.ReadAllBytes(path)));
+        }
+        catch (JsonException)
+        {
+            File.Move(path, path + ".beschadigd", overwrite: true);
+        }
+        settings ??= new BrowserSettings();
+        settings._path = path;
+        if (!Enum.IsDefined(settings.Firewall)) settings.Firewall = FirewallMode.Normal;
+        // Tot 0.9 stond de privémodus vanzelf aan; sinds 0.10 kies je hem zelf.
+        if (settings.SettingsVersion < 10) (settings.PrivacyEnabled, settings.SettingsVersion) = (false, 10);
+        // 0.11 zette een donkere achtergrond; sinds 0.12 is de foto van Transparent Browser weer de standaard.
+        if (settings.SettingsVersion < 12) (settings.Start.Background, settings.SettingsVersion) = (settings.Start.Background == "freew3" ? "foto" : settings.Start.Background, 12);
+        if (settings.HomePage == "https://duckduckgo.com/") settings.HomePage = StartPage.Url; // De startpagina van 0.4 en 0.5.
+        return settings;
+    }
+
+    public void Save()
+    {
+        Secrets.Write(_path, Secrets.Cover(JsonSerializer.SerializeToUtf8Bytes(this, new JsonSerializerOptions { WriteIndented = true })));
+    }
+
+    /// <summary>Eén regel per site en doel; de nieuwste geldt.</summary>
+    public void SetFirewallRule(string site, string target, bool allow) => SetFirewallRule(new FirewallRule(site, target, allow));
+
+    public void SetFirewallRule(FirewallRule rule, bool temporary = false)
+    {
+        FirewallRules.RemoveAll(r => r.Same(rule));
+        FirewallTemporary.RemoveAll(r => r.Same(rule));
+        (temporary ? FirewallTemporary : FirewallRules).Add(rule);
+    }
+
+    /// <summary>Laat een site toe die als pagina geweigerd werd.</summary>
+    public void TrustSite(string site, FirewallReason reason)
+    {
+        var list = reason == FirewallReason.Insecure ? FirewallInsecure : FirewallSites;
+        if (!list.Contains(site)) list.Add(site);
+    }
+
+    public bool IsSiteAllowed(string? pageUrl) =>
+        Uri.TryCreate(pageUrl, UriKind.Absolute, out var uri)
+        && Domains.BestMatch(AdBlockAllowedSites.ToArray(), uri.IdnHost.ToLowerInvariant()) > 0;
+}

@@ -1,0 +1,58 @@
+<UserControl x:Class="TransparentBrowser.SshPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="SshPage" AutomationProperties.Name="SSH-terminal">
+    <Grid>
+        <ScrollViewer x:Name="LoginPanel" VerticalScrollBarVisibility="Auto">
+            <WrapPanel Margin="16">
+                <StackPanel Width="560" Margin="0,0,24,16">
+                    <TextBlock Text="SSH-terminal" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <TextBlock Text="Naam (mag leeg)" VerticalAlignment="Center"/>
+                        <TextBox x:Name="NameBox" Grid.Column="1" Margin="0,3" MaxLength="60" AutomationProperties.Name="Naam van de server"/>
+                        <TextBlock Text="Server en poort" Grid.Row="1" VerticalAlignment="Center"/>
+                        <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,3"><TextBox x:Name="PortBox" DockPanel.Dock="Right" Width="90" Margin="8,0,0,0" Text="22" AutomationProperties.Name="Poort"/><TextBox x:Name="HostBox" AutomationProperties.Name="Server"/></DockPanel>
+                        <TextBlock Text="Gebruiker" Grid.Row="2" VerticalAlignment="Center"/>
+                        <TextBox x:Name="UserBox" Grid.Row="2" Grid.Column="1" Margin="0,3" MaxLength="100" AutomationProperties.Name="Gebruiker"/>
+                        <TextBlock Text="Wachtwoord" Grid.Row="3" VerticalAlignment="Center"/>
+                        <PasswordBox x:Name="PasswordBox" Grid.Row="3" Grid.Column="1" Margin="0,3" KeyDown="Password_KeyDown" ToolTip="FreeW3 bewaart het niet. Leeg als je een sleutel gebruikt." AutomationProperties.Name="Wachtwoord"/>
+                        <TextBlock Text="Sleutelbestand" Grid.Row="4" VerticalAlignment="Center"/>
+                        <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,3">
+                            <Button x:Name="KeyRemoveButton" DockPanel.Dock="Right" Content="Weghalen" Margin="8,0,0,0" Click="KeyRemove_Click"/>
+                            <Button x:Name="KeyButton" DockPanel.Dock="Right" Content="Kiezen…" Margin="8,0,0,0" Click="Key_Click" ToolTip="OpenSSH, PEM of PuTTY (.ppk). FreeW3 bewaart een versleutelde kopie."/>
+                            <TextBlock x:Name="KeyText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="geen"/>
+                        </DockPanel>
+                        <TextBlock Text="Wachtwoordzin sleutel" Grid.Row="5" VerticalAlignment="Center"/>
+                        <PasswordBox x:Name="PassphraseBox" Grid.Row="5" Grid.Column="1" Margin="0,3" KeyDown="Password_KeyDown" ToolTip="Alleen als je sleutelbestand er een heeft. FreeW3 bewaart ze niet." AutomationProperties.Name="Wachtwoordzin van de sleutel"/>
+                    </Grid>
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button x:Name="ConnectButton" Content="Verbinden" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" Click="Connect_Click"/>
+                        <Button x:Name="SaveButton" Content="Server bewaren" Click="Save_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="StateText" Margin="0,12,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,16,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Selecteren kopieert, rechtsklikken plakt, zoals in PuTTY. Met de VPN aan gaat de verbinding door de tunnel, behalve naar toestellen in je eigen netwerk."/>
+                </StackPanel>
+                <StackPanel Width="250" Margin="0,0,0,12">
+                    <TextBlock Text="Bewaarde servers" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,10"/>
+                    <ListBox x:Name="Servers" Height="230" SelectionChanged="Servers_Changed" MouseDoubleClick="Servers_DoubleClick" AutomationProperties.Name="Bewaarde servers"/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="NewButton" Content="Nieuw" Margin="0,0,8,0" Click="New_Click"/>
+                        <Button x:Name="RemoveButton" Content="Verwijderen" Click="Remove_Click"/>
+                    </WrapPanel>
+                </StackPanel>
+            </WrapPanel>
+        </ScrollViewer>
+        <DockPanel x:Name="TerminalPanel" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Top" Margin="12,8">
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Verbinding sluiten" Margin="8,0,0,0" Click="Close_Click"/>
+                <Button x:Name="AgainButton" DockPanel.Dock="Right" Content="Terug" Margin="8,0,0,0" Click="Back_Click" Visibility="Collapsed"/>
+                <Button x:Name="BiggerButton" DockPanel.Dock="Right" Content="A+" Margin="4,0,0,0" Click="Bigger_Click" ToolTip="Grotere letters" AutomationProperties.Name="Grotere letters"/>
+                <Button x:Name="SmallerButton" DockPanel.Dock="Right" Content="A−" Margin="8,0,0,0" Click="Smaller_Click" ToolTip="Kleinere letters" AutomationProperties.Name="Kleinere letters"/>
+                <TextBlock x:Name="TitleText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <Grid x:Name="Host" Background="#0F1317"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

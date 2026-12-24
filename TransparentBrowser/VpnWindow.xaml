@@ -1,0 +1,25 @@
+<Window x:Class="TransparentBrowser.VpnWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="VPN-instellingen" Width="620" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="18">
+        <TextBlock Text="VPN ALLEEN VOOR DEZE BROWSER" FontSize="17" FontWeight="Bold"/>
+        <TextBlock Text="Windows en andere programma's blijven hun gewone verbinding gebruiken."
+                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,4,0,16" TextWrapping="Wrap"/>
+        <RadioButton x:Name="WireGuardOption" Content="WireGuard-bestand (.conf) van je VPN-aanbieder"/>
+        <DockPanel Margin="20,6,0,14">
+            <Button DockPanel.Dock="Right" Content="Kiezen…" Width="90" Margin="8,0,0,0" Click="Browse_Click"/>
+            <TextBox x:Name="ConfigBox" VerticalContentAlignment="Center"/>
+        </DockPanel>
+        <RadioButton x:Name="ProxyOption" Content="SOCKS5- of HTTP-proxy"/>
+        <TextBox x:Name="ProxyBox" Margin="20,6,0,4" VerticalContentAlignment="Center"/>
+        <TextBlock Text="Bijvoorbeeld socks5://proxy.voorbeeld.be:1080. Een proxy versleutelt zelf niet; WireGuard wel."
+                   Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="20,0,0,14" TextWrapping="Wrap"/>
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Annuleren" Width="110" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="Opslaan" Width="110" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" Click="Save_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

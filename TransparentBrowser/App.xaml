@@ -1,0 +1,9 @@
+<Application x:Class="TransparentBrowser.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose" ThemeMode="System">
+    <Application.Resources>
+        <!-- Pictogrammen van Windows 11, met die van Windows 10 als reserve. -->
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    </Application.Resources>
+</Application>

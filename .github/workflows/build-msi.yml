@@ -1,0 +1,87 @@
+name: Build Windows MSI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content installer\Product.wxs)).Wix.Package.Version
+          if (-not $version) { throw "No version in Product.wxs" }
+          "MSI_NAME=FreeW3-$version-x64" >> $env:GITHUB_ENV
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run logic tests
+        run: dotnet run --project .\TransparentBrowser.Tests\TransparentBrowser.Tests.csproj -c Release
+
+      - name: Restore and publish self-contained app
+        run: dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\publish
+
+      - name: Add wireproxy (WireGuard for this browser only)
+        shell: pwsh
+        run: |
+          $base = "https://github.com/windtf/wireproxy"
+          Invoke-WebRequest "$base/releases/download/v1.1.2/wireproxy_windows_amd64.tar.gz" -OutFile wireproxy.tar.gz
+          $hash = (Get-FileHash wireproxy.tar.gz -Algorithm SHA256).Hash
+          if ($hash -ne "75c2fe17042014b2e98d7203cb839134244437cb1e19d8199daa1406db5906af") { throw "Unexpected wireproxy hash $hash" }
+          tar -xzf wireproxy.tar.gz -C publish wireproxy.exe
+          if (-not (Test-Path publish\wireproxy.exe)) { throw "wireproxy.exe missing" }
+          Invoke-WebRequest "https://raw.githubusercontent.com/windtf/wireproxy/v1.1.2/LICENSE" -OutFile publish\wireproxy-LICENSE.txt
+
+      - name: Add licenses of .NET, WPF and WebView2
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force publish\licenties | Out-Null
+          $root = Split-Path (Get-Command dotnet).Source
+          Copy-Item "$root\LICENSE.txt" publish\licenties\dotnet-LICENSE.txt
+          Copy-Item "$root\ThirdPartyNotices.txt" publish\licenties\dotnet-ThirdPartyNotices.txt
+          $packages = Join-Path $env:USERPROFILE ".nuget\packages"
+          foreach ($name in "microsoft.web.webview2", "microsoft.windowsdesktop.app.runtime.win-x64") {
+            $files = @(Get-ChildItem (Join-Path $packages $name) -Recurse -File -Include LICENSE*, THIRD-PARTY-NOTICES*, NOTICE* -ErrorAction SilentlyContinue)
+            foreach ($file in $files) { Copy-Item $file.FullName "publish\licenties\$name-$($file.Name)" -Force }
+            "$name $($files.Count)"
+          }
+          if (-not (Test-Path publish\licenties\microsoft.web.webview2-*)) { throw "WebView2 license missing" }
+          if (-not (Test-Path publish\LICENTIES-VAN-ANDEREN.txt)) { throw "Third-party licenses missing" }
+
+      - name: Install WiX Toolset
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Build MSI
+        run: wix build .\installer\Product.wxs -arch x64 -d PublishDir="${{ github.workspace }}\publish" -d IconFile="${{ github.workspace }}\TransparentBrowser\app.ico" -o ".\${{ env.MSI_NAME }}.msi"
+
+      - name: Test install and uninstall
+        shell: pwsh
+        run: |
+          $msi = Resolve-Path ".\$env:MSI_NAME.msi"
+          $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
+          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Install failed ($($p.ExitCode))" }
+          $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path $exe)) { throw "Uninstall failed ($($p.ExitCode))" }
+
+      - name: Upload MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.MSI_NAME }}-MSI
+          path: .\${{ env.MSI_NAME }}.msi
+          if-no-files-found: error

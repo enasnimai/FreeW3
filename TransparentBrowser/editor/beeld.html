@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="nl">
+<head><meta charset="utf-8"><title>Beeld</title><link rel="stylesheet" href="fw3.css"></head>
+<body>
+<div class="balk"><b id="naam"></b><button id="vorige" title="Vorige (pijl links)">‹</button><button id="volgende" title="Volgende (pijl rechts)">›</button>
+  <button id="min" title="Kleiner">−</button><span id="zoom" class="stil"></span><button id="plus" title="Groter">+</button><button id="pas">Passend</button>
+  <button id="links" title="Links draaien">⟲</button><button id="rechts" title="Rechts draaien">⟳</button><button id="spiegel" title="Spiegelen">⇋</button>
+  <button id="snij" aria-pressed="false">Bijsnijden</button><button id="snijok" class="hoofd" hidden>Uitsnede nemen</button>
+  <button id="maat" aria-pressed="false">Formaat</button><span id="maten" hidden><input id="breed" type="number" min="1" max="20000" aria-label="Breedte"> × <input id="hoog" type="number" min="1" max="20000" aria-label="Hoogte"> <button id="maatok" class="hoofd">Toepassen</button></span>
+  <button id="terug" disabled>Ongedaan maken</button><span class="vul"></span>
+  <select id="soort" aria-label="Bewaren als"><option value="image/png">png</option><option value="image/jpeg">jpg</option><option value="image/webp">webp</option></select><button id="bewaar" class="hoofd">Bewaren als</button><span id="gegevens" class="stil"></span></div>
+<main id="vak"><canvas id="doek"></canvas><div id="kader" hidden></div></main>
+<style>#vak{display:flex}#doek{margin:auto;display:block;background:repeating-conic-gradient(#2a3238 0 25%,#1d2429 0 50%) 0 0/20px 20px}#kader{position:absolute;border:2px dashed #00e5ff;box-shadow:0 0 0 9999px #000a;pointer-events:none}.snijden{cursor:crosshair}</style>
+<script type="module" src="beeld.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="nl">
+<head><meta charset="utf-8"><title>Tekst</title><link rel="stylesheet" href="fw3.css"></head>
+<body>
+<div class="balk"><b id="naam"></b>
+  <button id="bewaar" class="hoofd" title="Ctrl+S">Bewaren</button><button id="zoek" title="Ctrl+F">Zoeken</button><button id="vervang" title="Ctrl+H">Vervangen</button>
+  <button id="vergelijk" aria-pressed="false" title="Met wat je opende of laatst bewaarde">Vergelijken</button><button id="terugloop" aria-pressed="true">Terugloop</button>
+  <button id="bekijk" aria-pressed="false" hidden>Bekijken als pagina</button>
+  <select id="taal" aria-label="Taal"></select><span class="vul"></span>
+  <button id="claude" title="Opent Claude met deze tekst; je verstuurt zelf">Vraag Claude</button><span id="plaats" class="stil"></span></div>
+<main id="editor"></main>
+<script src="monaco/vs/loader.js"></script>
+<script type="module" src="tekst.js"></script>
+</body>
+</html>

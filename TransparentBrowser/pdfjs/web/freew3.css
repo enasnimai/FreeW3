@@ -1,0 +1,3 @@
+/* Eigen knoppen van FreeW3 in de werkbalk van de pdf-lezer. */
+#freew3Draaien::before { mask-image: url(images/secondaryToolbarButton-rotateCw.svg); }
+#secondaryDocumentProperties ~ *, #viewBookmark { display: none !important; }

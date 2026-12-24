@@ -1,0 +1,27 @@
+<Window x:Class="TransparentBrowser.ExtensionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="Extensies" Width="680" Height="620" MinWidth="480" MinHeight="380" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="18">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Extensies uit de Edge-winkel" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,10" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                       Text="Een extensie kan meelezen op de sites waar ze toegang toe heeft, en haar eigen achtergrondverkeer verschijnt niet altijd in het netwerkpaneel."/>
+            <DockPanel>
+                <Button x:Name="InstallButton" DockPanel.Dock="Right" Content="Installeren" Margin="8,0,0,0" Style="{DynamicResource AccentButtonStyle}" Click="Install_Click"/>
+                <TextBox x:Name="LinkBox" ToolTip="Link naar een extensie in de Edge-winkel, of haar id"/>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,14">
+                <Button Content="Edge-winkel openen" Click="Store_Click"/>
+                <Button Tag="Edge" Content="Uit Edge overnemen ▾" Margin="8,0,0,0" Click="FromBrowser_Click"/>
+                <Button Tag="Chrome" Content="Uit Chrome overnemen ▾" Margin="8,0,0,0" Click="FromBrowser_Click"/>
+                <Button Content="Uit een map…" Margin="8,0,0,0" Click="Folder_Click"/>
+            </StackPanel>
+        </StackPanel>
+        <Button DockPanel.Dock="Bottom" Content="Sluiten" HorizontalAlignment="Right" Margin="0,12,0,0" IsCancel="True"/>
+        <CheckBox x:Name="PrivateBox" DockPanel.Dock="Bottom" Margin="0,10,0,0" Click="Private_Click"
+                  Content="Ook in de privémodus gebruiken (cookies en geschiedenis worden bij het sluiten gewist)"/>
+        <TextBlock x:Name="MessageText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="List" Margin="0,0,16,0"/></ScrollViewer>
+    </DockPanel>
+</Window>

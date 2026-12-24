@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="FreeW3"
+           Manufacturer="FreeW3"
+           Version="0.19.1"
+           UpgradeCode="D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781">
+    <SummaryInformation Description="FreeW3 for Windows" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FreeW3 is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon.ico" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <!-- Bij verwijderen: opstarttaak weg en aangepaste MAC-adressen herstellen. Niet bij een upgrade. -->
+    <CustomAction Id="ResetNetwork" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --network-reset"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- Na een overstap van Transparent Browser wijst de opstarttaak nog naar het oude programma. -->
+    <CustomAction Id="RepairNetwork" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --network-repair"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RepairNetwork" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="ResetNetwork" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <Feature Id="MainFeature" Title="FreeW3" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DefaultApp" />
+      <ComponentRef Id="EventSource" />
+    </Feature>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="FreeW3" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuDir" Name="FreeW3" />
+    </StandardDirectory>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishDir)\**" />
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <DirectoryRef Id="ProgramMenuDir">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="ApplicationShortcut"
+                  Name="FreeW3"
+                  Target="[INSTALLFOLDER]FreeW3.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.ico" />
+        <RemoveFolder Id="RemoveProgramMenuDir" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\FreeW3"
+                       Name="Installed"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+  <!-- FreeW3 als keuze bij de standaard-apps van Windows, en als bron in de Logboeken. -->
+  <Fragment>
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="DefaultApp" Guid="*">
+        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="FreeW3" Type="string" Value="Software\Clients\StartMenuInternet\FreeW3\Capabilities" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3" Type="string" Value="FreeW3" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\DefaultIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]FreeW3.exe&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationName" Type="string" Value="FreeW3" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationDescription" Type="string" Value="FreeW3, Basic to Pro Web Browser" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\StartMenu" Name="StartMenuInternet" Type="string" Value="FreeW3" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\URLAssociations" Name="http" Type="string" Value="FreeW3HTML" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\URLAssociations" Name="https" Type="string" Value="FreeW3HTML" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\FileAssociations" Name=".htm" Type="string" Value="FreeW3HTML" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.htm\OpenWithProgids" Name="FreeW3HTML" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\FileAssociations" Name=".html" Type="string" Value="FreeW3HTML" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.html\OpenWithProgids" Name="FreeW3HTML" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\FileAssociations" Name=".xhtml" Type="string" Value="FreeW3HTML" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.xhtml\OpenWithProgids" Name="FreeW3HTML" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\FileAssociations" Name=".svg" Type="string" Value="FreeW3HTML" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.svg\OpenWithProgids" Name="FreeW3HTML" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\FileAssociations" Name=".pdf" Type="string" Value="FreeW3PDF" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.pdf\OpenWithProgids" Name="FreeW3PDF" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3HTML" Type="string" Value="FreeW3 HTML Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3HTML" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3HTML\Application" Name="ApplicationName" Type="string" Value="FreeW3" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3HTML\Application" Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3HTML\DefaultIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3HTML\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --open &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3PDF" Type="string" Value="FreeW3 PDF Document" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3PDF\Application" Name="ApplicationName" Type="string" Value="FreeW3" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3PDF\Application" Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3PDF\DefaultIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\FreeW3PDF\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --open &quot;%1&quot;" />
+      </Component>
+      <Component Id="EventSource" Guid="*">
+        <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\FreeW3\FreeW3" Name="EventMessageFile" Type="expandable"
+                       Value="%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\FreeW3\FreeW3" Name="TypesSupported" Type="integer" Value="7" />
+        <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\FreeW3" Name="MaxSize" Type="integer" Value="1048576" />
+        <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\FreeW3" Name="Retention" Type="integer" Value="0" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

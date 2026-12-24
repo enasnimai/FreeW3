@@ -1,0 +1,44 @@
+<Window x:Class="TransparentBrowser.ConsentWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="Verzoek beoordelen" Height="650" Width="850"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <CheckBox x:Name="RememberBox" Margin="0,0,0,12" Content="Onthoud mijn keuze voor dit exacte adres en deze methode"/>
+            <TextBlock Text="Let op: een onthouden keuze geldt voor hetzelfde adres (met querystring) en dezelfde methode, ook als de inhoud (body) later anders is."
+                       Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Vraag Claude" Margin="0,0,8,0" Click="Claude_Click" ToolTip="Opent een nieuwe chat op claude.ai met een vraag over dit verzoek"/>
+                <Button Content="Verder zonder stappen" Margin="0,0,8,0" Click="StepsOff_Click"
+                        ToolTip="Laat dit verzoek en alle wachtende verzoeken door, en stopt met vragen. Je blijft meelezen in Pro Mode."/>
+                <Button Content="Annuleren / blokkeren" Width="170" Margin="0,0,8,0"
+                        IsCancel="True" Click="Block_Click"/>
+                <Button Content="Toestaan" Width="120" Style="{DynamicResource AccentButtonStyle}" Click="Allow_Click"/>
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,16,0">
+                <DockPanel Margin="0,0,0,12">
+                    <CheckBox x:Name="EditBox" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0" Checked="Edit_Changed" Unchecked="Edit_Changed"
+                              ToolTip="Toont de echte waarden, ook wachtwoorden en tokens, en laat je ze wijzigen voor het verzenden" Content="Aanpassen (toont geheime waarden)"/>
+                    <TextBlock Text="UITGAAND VERZOEK" FontSize="19" FontWeight="Bold"/>
+                </DockPanel>
+                <TextBlock Text="BESTEMMING (URL)" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBox x:Name="UrlBox" IsReadOnly="True" TextWrapping="Wrap" Margin="0,5,0,12"/>
+                <TextBlock x:Name="ContextText" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBox x:Name="MethodBox" IsReadOnly="True" Margin="0,5,0,12"/>
+                <TextBlock Text="REQUEST HEADERS (zichtbaar voor WebView2)" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBox x:Name="HeadersBox" IsReadOnly="True" TextWrapping="Wrap"
+                         AcceptsReturn="True" MinHeight="90" Margin="0,5,0,12"
+                         FontFamily="Consolas"/>
+                <TextBlock x:Name="BodyTitle" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBox x:Name="BodyBox" IsReadOnly="True" TextWrapping="Wrap"
+                         AcceptsReturn="True" MinHeight="150" Margin="0,5,0,12"
+                         FontFamily="Consolas"/>
+                <TextBlock x:Name="NoteText" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -1,0 +1,20 @@
+<Window x:Class="TransparentBrowser.EraseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="Erase ME!" Width="620" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20">
+        <TextBlock Text="Alles van FreeW3 wissen" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Text="Dit kan niet ongedaan gemaakt worden. Verwijderd worden:"/>
+        <TextBlock x:Name="ListText" TextWrapping="Wrap" Margin="0,6,0,0"/>
+        <CheckBox x:Name="DownloadsBox" Margin="0,10,0,0"/>
+        <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="Niet door FreeW3 te wissen: regels van Windows zelf over de installatie, herstelpunten, back-ups, bestanden die je exporteerde, en wat sites of je provider over je bewaren. Op een SSD kan forensische software soms nog gewiste gegevens terugvinden."/>
+        <TextBlock Margin="0,16,0,6"><Run Text="Typ ter bevestiging: "/><Run x:Name="PhraseRun" FontWeight="SemiBold"/></TextBlock>
+        <TextBox x:Name="PhraseBox" AutomationProperties.Name="Bevestiging" TextChanged="Phrase_Changed"/>
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <DockPanel LastChildFill="False" Margin="0,12,0,0">
+            <Button x:Name="EraseButton" DockPanel.Dock="Right" Content="Erase ME!" Width="130" Background="#C42B1C" Foreground="White" IsEnabled="False" Click="Erase_Click"/>
+            <Button DockPanel.Dock="Right" Content="Annuleren" Width="110" Margin="0,0,8,0" IsCancel="True"/>
+        </DockPanel>
+    </StackPanel>
+</Window>

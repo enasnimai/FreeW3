@@ -1,0 +1,5 @@
+details{border-bottom:1px solid #27323b}summary{padding:12px 4px;color:#fff;font-weight:600;cursor:pointer}summary:hover{color:#5be9ff}details[open]>summary{color:#5be9ff}
+details>p,details>table{margin-left:4px}ol{margin:0 0 14px;padding-left:26px}li{margin-bottom:4px}
+code{padding:1px 6px;border-radius:4px;background:#222b33;font:15px Consolas,monospace;overflow-wrap:anywhere}
+#zoek{width:100%;margin:0 0 4px;padding:12px 16px;border:1px solid #3a4853;border-radius:8px;background:#181e24;color:#fff;font:inherit}#stand{min-height:26px;margin:0 0 10px;color:#8fa0ac;font-size:15px}
+td{padding:5px 20px 5px 0;vertical-align:top}td:first-child{color:#fff;white-space:nowrap}[hidden]{display:none}

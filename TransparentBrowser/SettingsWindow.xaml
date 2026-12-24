@@ -75,6 +75,12 @@
                     <CheckBox x:Name="UsbLockBox" Content="Op slot zodra ik de USB-sleutel uittrek"/>
                     <DockPanel Margin="0,3,0,0" HorizontalAlignment="Left"><TextBlock Text="Op slot na zoveel minuten zonder toetsenbord of muis (0 is nooit)" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBox x:Name="IdleBox" Width="60"/></DockPanel>
                 </StackPanel>
+                <TextBlock Text="Back-up" Style="{StaticResource Head}"/>
+                <TextBlock x:Name="BackupText" Style="{StaticResource Note}"/>
+                <WrapPanel>
+                    <Button x:Name="BackupButton" Content="Back-up maken" Margin="0,0,8,8" Click="Backup_Click"/>
+                    <Button x:Name="RestoreButton" Content="Back-up terugzetten" Margin="0,0,8,8" Click="Restore_Click"/>
+                </WrapPanel>
                 <TextBlock Text="Container" Style="{StaticResource Head}"/>
                 <TextBlock Style="{StaticResource Note}" Text="Downloads blijven versleuteld binnen FreeW3 en openen in FreeW3 zelf. Op je pc komen ze pas als je ze exporteert. Tijdens het downloaden staat het bestand even onversleuteld in de map van FreeW3."/>
                 <CheckBox x:Name="ContainerBox" Content="Downloads in FreeW3 houden"/>

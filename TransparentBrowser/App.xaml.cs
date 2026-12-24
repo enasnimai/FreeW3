@@ -9,7 +9,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args is not [OpenRequest.Argument, ..] && (NetworkHelper.RunFromArguments(e.Args) ?? Eraser.RunFromArguments(e.Args) ?? VlcChild.RunFromArguments(e.Args)) is { } exitCode)
+        if (e.Args is not [OpenRequest.Argument, ..] && (NetworkHelper.RunFromArguments(e.Args) ?? Eraser.RunFromArguments(e.Args) ?? Updater.RunFromArguments(e.Args) ?? VlcChild.RunFromArguments(e.Args)) is { } exitCode)
         {
             Environment.Exit(exitCode);
             return;
@@ -58,14 +58,32 @@ public partial class App : Application
             wantsSwitch = screen.WantsSwitch;
             if (!await OpenVaultAsync(vault, screen.ByCode)) { instance.Dispose(); Environment.Exit(1); return; }
         }
+        ApplyRestored();
         main = new MainWindow(); // Leest de instellingen en zet het uiterlijk.
         MainWindow = main;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         if (url is not null) main.OpenFirst(url);
         foreach (var asked in early) main.OpenFirst(asked);
-        main.Closed += (_, _) => instance.Dispose();
+        main.Closed += (_, _) =>
+        {
+            instance.Dispose();
+            if (StartAgain) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false })?.Dispose();
+        };
         main.Show();
         if (wantsSwitch) main.AskNewLock();
+    }
+
+    /// <summary>Na het sluiten meteen opnieuw starten.</summary>
+    public static bool StartAgain { get; set; }
+
+    /// <summary>Een teruggezette back-up ligt klaar; die gaat voor op wat er stond.</summary>
+    private static void ApplyRestored()
+    {
+        try { Backup.Apply(TransparentBrowser.MainWindow.DataFolder); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            MessageBox.Show($"De back-up kon niet helemaal teruggezet worden: {ex.Message}\n\nZet hem opnieuw terug via Instellingen, Back-up.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     /// <summary>Na het openen: zo nodig een nieuwe sleutel, alles opnieuw versleutelen, en het profiel terugzetten.</summary>

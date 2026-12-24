@@ -682,6 +682,65 @@ var echo = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
 using (var s = new System.Net.Sockets.NetworkStream(await Socks.ConnectAsync(socksRoute, "naam.test", echoPort, default), true)) { await s.WriteAsync(Ascii("hoi")); var back = new byte[3]; await s.ReadExactlyAsync(back); Check("Socks: naam gaat ongezien naar de VPN", back.AsSpan().SequenceEqual(Ascii("hoi")) && socksTargets.Contains($"naam.test:{echoPort}")); }
 bool refusedBySocks = false; try { await Socks.ConnectAsync(socksRoute, "nergens.test", 80, default); } catch (IOException) { refusedBySocks = true; } Check("Socks: weigering wordt een fout, geen omweg", refusedBySocks);
 
+// ---- Back-up ----
+{
+    var bdir = Path.Combine(Path.GetTempPath(), "fw3back-" + Guid.NewGuid().ToString("N")); string bold = Path.Combine(bdir, "oud"), bnew = Path.Combine(bdir, "nieuw"), bfile = Path.Combine(bdir, "stick", "b.fw3back"); foreach (var d in new[] { bold, bnew, Path.GetDirectoryName(bfile)!, Path.Combine(bold, "Extensions", "abc", "js"), Path.Combine(bold, "filters") }) Directory.CreateDirectory(d);
+    var (oldVault, oldProtect, oldUnprotect) = (Secrets.Vault, Secrets.WindowsProtect, Secrets.WindowsUnprotect);
+    byte[] Flip(byte[] d, byte m) => [.. d.Select(x => (byte)(x ^ m))]; void Pc(byte mask, Vault? vault = null) => (Secrets.Vault, Secrets.WindowsProtect, Secrets.WindowsUnprotect) = (vault, d => Flip(d, mask), d => Flip(d, mask)); // Elke pc heeft een eigen Windows-sleutel.
+    Vault NewVault(string folder, string word) => Vault.Create(Path.Combine(folder, "kluis.json"), new VaultSlot { Kind = "gewoon", Lock = LockKind.Password }, new VaultInput(word, null, null), Vault.NewCode(), 1024);
+    Pc(17, NewVault(bold, "oud wachtwoord 1"));
+    var bs = BrowserSettings.Load(Path.Combine(bold, "settings.json")); bs.Favorites.Add(new("HLN", "https://www.hln.be/", "Nieuws")); bs.SetFirewallRule("*", "evil.com", false); bs.Save();
+    var bbook = SshBook.Load(Path.Combine(bold, "ssh.dat")); bbook.Put(new("vps", "10.0.0.2", 22, "ik", "id", "GEHEIMESLEUTEL")); bbook.Save();
+    var bh = new HistoryStore(Path.Combine(bold, "geschiedenis.dat"), Secrets.Protect, Secrets.Unprotect); bh.Add(new HistoryEntry { Time = DateTime.Now, Title = "bezocht", Detail = "https://a.be/" }); bh.Save();
+    File.WriteAllText(Path.Combine(bold, "Extensions", "abc", "js", "x.js"), "extensie"); File.WriteAllText(Path.Combine(bold, "filters", "eigen-filters.txt"), "||x.be^");
+    var bstore = new FileStore(bold); var bkBig = new byte[2_500_000]; new Random(4).NextBytes(bkBig); await bstore.AddAsync(new MemoryStream(bkBig), "groot.bin", "a.be"); await bstore.AddAsync(new MemoryStream("KROKODIL"u8.ToArray()), "nota é.txt", "b.be"); await bstore.AddAsync(new MemoryStream(), "leeg.txt", "c.be");
+    double bkLast = 0; var made = await Backup.MakeAsync(bold, bstore, bfile, "juist paard batterij", true, true, "0.20", new Direct(v => bkLast = v), default, 1024);
+    Check($"Back-up: gemaakt en nagelezen {bkLast:0.00}", made is { Files: 3, Favorites: 1, Servers: 1, History: true } && bkLast > .99 && !File.Exists(bfile + ".tmp"));
+    var raw = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(bfile)); Check("Back-up: niets leesbaar", !raw.Contains("KROKODIL") && !raw.Contains("GEHEIMESLEUTEL") && !raw.Contains("hln") && !raw.Contains("nota") && !raw.Contains("info.json"));
+    Check("Back-up: fout wachtwoord", Backup.Open(bfile, "fout") is null); bool foreign = false; File.WriteAllText(bfile + "x", new string('x', 99)); try { Backup.Open(bfile + "x", "a"); } catch (InvalidDataException) { foreign = true; } Check("Back-up: vreemd bestand", foreign);
+    // Een andere pc, met een ander slot.
+    Pc(99, NewVault(bnew, "nieuw wachtwoord 2")); var nstore = new FileStore(bnew); await nstore.AddAsync(new MemoryStream([1, 2, 3]), "nota é.txt", "eigen"); var bkOpened = Backup.Open(bfile, "juist paard batterij")!.Value;
+    int bkGot = await Backup.RestoreAsync(bnew, nstore, bfile, bkOpened.Key, null, default); Check("Back-up: ligt klaar, nog niets vervangen", bkGot == 3 && !File.Exists(Path.Combine(bnew, "settings.json")) && bkOpened.Info.Bytes == made.Bytes);
+    Check("Back-up: klaargezet is ook versleuteld", !Directory.GetFiles(bnew, "*", SearchOption.AllDirectories).Any(f => System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(f)) is var t && (t.Contains("GEHEIMESLEUTEL") || t.Contains("hln.be") || t.Contains("KROKODIL"))));
+    Check("Back-up: toegepast bij de start", Backup.Apply(bnew) && !Backup.Apply(bnew) && !Directory.Exists(Path.Combine(bnew, "herstel")));
+    var ns = BrowserSettings.Load(Path.Combine(bnew, "settings.json")); var nh = new HistoryStore(Path.Combine(bnew, "geschiedenis.dat"), Secrets.Protect, Secrets.Unprotect);
+    Check("Back-up: alles terug op een andere pc", ns.Favorites is [{ Title: "HLN", Folder: "Nieuws" }] && ns.FirewallRules is [{ Target: "evil.com" }] && SshBook.Load(Path.Combine(bnew, "ssh.dat")).Servers is [{ Key: "GEHEIMESLEUTEL" }] && nh.Entries is [{ Title: "bezocht" }] && File.ReadAllText(Path.Combine(bnew, "Extensions", "abc", "js", "x.js")) == "extensie" && File.Exists(Path.Combine(bnew, "filters", "eigen-filters.txt")));
+    byte[] Content(FileStore st, string n) { using var x = st.Open(st.Files.Single(f => f.Name == n)); var m = new MemoryStream(); x.CopyTo(m); return m.ToArray(); }
+    var fresh = new FileStore(bnew); Check("Back-up: bestanden erbij, eigen bestand blijft", fresh.Files.Count == 4 && Content(fresh, "groot.bin").SequenceEqual(bkBig) && Content(fresh, "nota é.txt").Length == 3 && Content(fresh, "nota é (2).txt").SequenceEqual("KROKODIL"u8.ToArray()) && Content(fresh, "leeg.txt").Length == 0 && fresh.Files.Single(f => f.Name == "groot.bin").Added == bstore.Files[0].Added);
+    Check("Back-up: tweede keer geen dubbels", await Backup.RestoreAsync(bnew, fresh, bfile, bkOpened.Key, null, default) == 0 && fresh.Files.Count == 4); Secrets.Wipe(Path.Combine(bnew, "herstel"));
+    // Beschadigd, afgeknot of geknoei met de kop: niets verandert.
+    var bkGood = File.ReadAllBytes(bfile); int refusedCount = 0; foreach (var bad in new[] { (byte[])[.. bkGood[..2_000_000], (byte)(bkGood[2_000_000] ^ 1), .. bkGood[2_000_001..]], bkGood[..^50], bkGood[..^(bkGood.Length % (1048576 + 16) == 41 ? 1 : (bkGood.Length - 41) % (1048576 + 16))] }) { File.WriteAllBytes(bfile + "y", bad); try { await Backup.RestoreAsync(bnew, fresh, bfile + "y", bkOpened.Key, null, default); } catch (InvalidDataException) { refusedCount++; } }
+    Check($"Back-up: beschadigd wordt geweigerd ({refusedCount})", refusedCount == 3 && fresh.Files.Count == 4 && !Directory.Exists(Path.Combine(bnew, "herstel")));
+    bkGood[8] ^= 1; File.WriteAllBytes(bfile + "z", bkGood); bool head = false; try { head = Backup.Open(bfile + "z", "juist paard batterij") is null; } catch (InvalidDataException) { head = true; } Check("Back-up: geknoei met de kop", head);
+    using (var stopped = new CancellationTokenSource()) { stopped.Cancel(); bool ended = false; try { await Backup.MakeAsync(bold, bstore, bfile, "x", true, true, "", null, stopped.Token, 1024); } catch (Exception ex) when (ex is OperationCanceledException or System.Security.Cryptography.CryptographicException) { ended = true; } Check("Back-up: stoppen laat de oude staan", ended && File.ReadAllBytes(bfile).Length == bkGood.Length); }
+    Directory.CreateDirectory(Path.Combine(bnew, "herstel")); File.WriteAllText(Path.Combine(bnew, "herstel", "settings.json"), "half"); Check("Back-up: half teruggezet wordt genegeerd", !Backup.Apply(bnew) && BrowserSettings.Load(Path.Combine(bnew, "settings.json")).Favorites.Count == 1);
+    (Secrets.Vault, Secrets.WindowsProtect, Secrets.WindowsUnprotect) = (oldVault, oldProtect, oldUnprotect); Directory.Delete(bdir, true);
+}
+
+// ---- Zelf bijwerken ----
+{
+    var udir = Path.Combine(Path.GetTempPath(), "fw3upd-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(udir); using var signer = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256); using var other = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+    var pub = Convert.ToBase64String(signer.ExportSubjectPublicKeyInfo()); var msi = new byte[400_000]; new Random(8).NextBytes(msi); var now20 = new Version(0, 20, 0);
+    (byte[] Text, string Sign) Offer(string version, string? file = null, byte[]? data = null, System.Security.Cryptography.ECDsa? by = null) { data ??= msi; var t = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new UpdateOffer(version, file ?? $"FreeW3-{version}-x64.msi", data.Length, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)), "nieuw")); return (t, Convert.ToBase64String((by ?? signer).SignData(t, System.Security.Cryptography.HashAlgorithmName.SHA256))); }
+    string Try((byte[] Text, string Sign) o, string? key = null) { try { return Updater.Read(o.Text, o.Sign, key ?? pub, now20)?.Version ?? "niet nieuwer"; } catch (InvalidDataException) { return "geweigerd"; } }
+    var fine1 = Offer("0.21.0"); Check("Bijwerken: goede versie", Try(fine1) == "0.21.0" && Try(Offer("0.20.0")) == "niet nieuwer" && Try(Offer("0.9.9")) == "niet nieuwer");
+    Check("Bijwerken: vervalst geweigerd", Try(Offer("0.21.0", by: other)) == "geweigerd" && Try((fine1.Text, "")) == "geweigerd" && Try((fine1.Text, "%%%")) == "geweigerd" && Try((fine1.Text.Append((byte)' ').ToArray(), fine1.Sign)) == "geweigerd" && Try(fine1, "") == "geweigerd" && Try(Offer("0.21.0", "..\\..\\kwaad.msi")) == "geweigerd" && Try(Offer("0.21.0", "FreeW3-0.21.0-x64.msi\" & calc \"")) == "geweigerd");
+    // Een kleine server zoals GitHub: eerst doorsturen, dan het bestand.
+    var web = new Dictionary<string, byte[]>(); var site = new System.Net.HttpListener(); int sitePort = seedFree(); site.Prefixes.Add($"http://127.0.0.1:{sitePort}/"); site.Start(); _ = Task.Run(async () => { while (true) { var c = await site.GetContextAsync(); var p = c.Request.Url!.AbsolutePath; if (p.StartsWith("/l/")) c.Response.Redirect("/r" + p[2..]); else if (web.TryGetValue(p, out var d)) c.Response.OutputStream.Write(d); else c.Response.StatusCode = 404; c.Response.Close(); } });
+    var from = new UpdateSource($"http://127.0.0.1:{sitePort}/l/", $"http://127.0.0.1:{sitePort}/f/v{{version}}/", pub); using var uh = new System.Net.Http.HttpClient();
+    Check("Bijwerken: nog niets uitgegeven", await Updater.CheckAsync(uh, from) is null);
+    var next = Offer("9.1.0"); web["/r/FreeW3-update.json"] = next.Text; web["/r/FreeW3-update.sig"] = System.Text.Encoding.ASCII.GetBytes(next.Sign + "\n"); web["/f/v9.1.0/FreeW3-9.1.0-x64.msi"] = msi;
+    var seenOffer = await Updater.CheckAsync(uh, from); var ufolder = await Updater.DownloadAsync(uh, from, seenOffer!, udir, null, default); Check("Bijwerken: opgehaald en nagekeken", seenOffer is { Version: "9.1.0" } && File.ReadAllBytes(Path.Combine(ufolder, "FreeW3-9.1.0-x64.msi")).SequenceEqual(msi));
+    Check("Bijwerken: veilige kopie", Updater.Prepare(ufolder, Path.Combine(udir, "veilig"), pub, now20).Version == "9.1.0"); Secrets.Wipe(Path.Combine(udir, "veilig"));
+    // Het hulpproces draait op de schermdraad: daar komt niets terug zolang die draad wacht.
+    bool ready = false; var ui = new Thread(() => { SynchronizationContext.SetSynchronizationContext(new Stuck()); Updater.Prepare(ufolder, Path.Combine(udir, "veilig"), pub, now20); ready = true; }) { IsBackground = true }; ui.Start(); ui.Join(10000); Check("Bijwerken: blokkeert de schermdraad niet", ready); Secrets.Wipe(Path.Combine(udir, "veilig"));
+    // Malware van dezelfde gebruiker verwisselt de MSI tussen het downloaden en het installeren.
+    var bad = (byte[])msi.Clone(); bad[1000] ^= 1; File.WriteAllBytes(Path.Combine(ufolder, "FreeW3-9.1.0-x64.msi"), bad); bool swapped = false; try { Updater.Prepare(ufolder, Path.Combine(udir, "veilig"), pub, now20); } catch (InvalidDataException) { swapped = true; } Check("Bijwerken: verwisselde MSI geweigerd", swapped && !Directory.Exists(Path.Combine(udir, "veilig")));
+    foreach (var (what, content) in new[] { ("beschadigd", bad), ("te groot", (byte[])[.. msi, 1]), ("te klein", msi[..^1]) }) { web["/f/v9.1.0/FreeW3-9.1.0-x64.msi"] = content; bool no = false; try { await Updater.DownloadAsync(uh, from, seenOffer!, udir, null, default); } catch (InvalidDataException) { no = true; } Check($"Bijwerken: {what} geweigerd", no && !Directory.Exists(Path.Combine(udir, "freew3"))); }
+    site.Stop(); Directory.Delete(udir, true);
+    static int seedFree() { using var l = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp); l.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)); return ((System.Net.IPEndPoint)l.LocalEndPoint!).Port; }
+}
+
 // ---- SSH ----
 SshHostKey Judge(string type, string print, params string[] known) => SshHostKey.Judge(type, print, known);
 Check("SSH: serversleutel beoordelen", Judge("ssh-ed25519", "abc").Trust == SshTrust.New && Judge("rsa-sha2-256", "abc", "rsa-sha2-512 SHA256:abc").Trust == SshTrust.Known && Judge("ssh-ed25519", "xyz", "ssh-ed25519 SHA256:abc").Trust == SshTrust.Changed && Judge("ecdsa-sha2-nistp256", "nieuw", "ssh-ed25519 SHA256:abc").Trust == SshTrust.Changed);
@@ -746,3 +805,8 @@ Check("Tekst herkennen", FileKinds.LooksLikeText(System.Text.Encoding.UTF8.GetBy
 
 Console.WriteLine($"{count - failed}/{count} geslaagd");
 return failed == 0 ? 0 : 1;
+
+/// <summary>Meldt meteen, zonder omweg langs een andere draad.</summary>
+sealed class Direct(Action<double> report) : IProgress<double> { public void Report(double value) => report(value); }
+
+class Stuck : SynchronizationContext { public override void Post(SendOrPostCallback d, object? state) { } }

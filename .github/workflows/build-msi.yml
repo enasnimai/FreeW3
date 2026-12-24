@@ -2,6 +2,11 @@ name: Build Windows MSI
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Deze versie ondertekenen en uitgeven
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -85,3 +90,29 @@ jobs:
           name: ${{ env.MSI_NAME }}-MSI
           path: .\${{ env.MSI_NAME }}.msi
           if-no-files-found: error
+
+  # Alleen als je er zelf om vraagt, en alleen vanaf main.
+  release:
+    if: ${{ inputs.release && github.ref == 'refs/heads/main' }}
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: msi
+          merge-multiple: true
+      - name: Sign and publish
+        shell: pwsh
+        env:
+          SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:SIGNING_KEY) { throw "Het geheim UPDATE_SIGNING_KEY ontbreekt." }
+          $version = ([xml](Get-Content installer\Product.wxs)).Wix.Package.Version
+          .\tools\onderteken.ps1 -Msi "msi\FreeW3-$version-x64.msi" -Version $version -Out uit
+          gh release create "v$version" (Get-ChildItem uit).FullName --title "FreeW3 $version" --notes-file uit-notes.md --target $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw "Uitgeven mislukte" }

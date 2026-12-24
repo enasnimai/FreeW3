@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 0.20.0
+- **Back-up:** instellingen, favorieten, regels, geschiedenis, SSH-servers, extensies en bestanden in één versleuteld bestand, met een eigen wachtwoord. FreeW3 leest elke back-up na. Terugzetten kan ook op een andere pc.
+- **Zelf bijwerken:** FreeW3 zoekt elke dag naar een nieuwe versie en installeert ze als je op Update klikt. Alleen versies met de juiste handtekening worden aanvaard.
+
 ## 0.19.1
 - Eigen achtergrond op de startpagina, licentie (GPL-3.0) en de licenties van alle onderdelen in de installatie.
 

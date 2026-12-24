@@ -37,6 +37,7 @@ public partial class MainWindow
         if (_strictMode) FollowPlaces();
         if (_browser is not null && _settings.AutoUpdateEngine && DateTime.UtcNow - _settings.LastEngineCheckUtc > TimeSpan.FromHours(24))
             await CheckEngineAsync();
+        if (_settings.AutoUpdateApp && DateTime.UtcNow - _settings.LastAppCheckUtc > TimeSpan.FromHours(24)) await CheckAppAsync(asked: false);
     }
 
     // ---- Motor starten en herstarten ----
@@ -477,6 +478,7 @@ public partial class MainWindow
 
     private async void EngineButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_offer is not null && !_engineRestartNeeded) { await InstallAppAsync(); return; }
         if (_engineRestartNeeded || _environment is null || _tab?.Inner is null && _browser is null)
             await RunExclusiveAsync(async () =>
             {
@@ -488,7 +490,11 @@ public partial class MainWindow
                 }
                 await StartBrowserAsync();
             });
-        else await CheckEngineAsync();
+        else
+        {
+            await CheckEngineAsync();
+            await CheckAppAsync(asked: true);
+        }
     }
 
     private async Task CheckEngineAsync()
@@ -581,8 +587,8 @@ public partial class MainWindow
         SetCaption(NetworkButton, "Netwerk");
         SetCaption(ToolsButton, "Tools");
         foreach (var shortcut in Shortcuts()) shortcut.Visibility = ToolsButton.Visibility;
-        SetCaption(EngineButton, _engineRestartNeeded ? "Update: herstart" : "Update");
-        EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded ? "AccentButtonStyle" : "DefaultButtonStyle");
+        SetCaption(EngineButton, _engineRestartNeeded ? "Update: herstart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
+        EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded || _offer is not null ? "AccentButtonStyle" : "DefaultButtonStyle");
         if (_settings.VpnEnabled && _route is null) VpnButton.SetResourceReference(BackgroundProperty, "SystemFillColorCriticalBrush");
         else VpnButton.ClearValue(BackgroundProperty);
     }

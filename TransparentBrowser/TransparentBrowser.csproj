@@ -8,7 +8,7 @@
     <RootNamespace>TransparentBrowser</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <Version>0.19.1</Version>
+    <Version>0.20.0</Version>
     <AssemblyName>FreeW3</AssemblyName>
     <Product>FreeW3</Product>
     <AssemblyTitle>FreeW3</AssemblyTitle>
@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="app.ico" />
+    <EmbeddedResource Include="update.json" LogicalName="update.json" />
     <EmbeddedResource Include="start\*" LogicalName="start/%(Filename)%(Extension)" />
     <Content Include="editor\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

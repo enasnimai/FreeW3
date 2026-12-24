@@ -38,10 +38,10 @@ public sealed class FileStore
     public event Action? Changed;
 
 
-    public async Task<StoredFile> AddAsync(Stream data, string name, string from, CancellationToken stop = default)
+    public async Task<StoredFile> AddAsync(Stream data, string name, string from, CancellationToken stop = default, DateTime? added = null)
     {
         Directory.CreateDirectory(_folder);
-        var file = new StoredFile { Id = Guid.NewGuid().ToString("N"), Name = Unique(FileKinds.CleanName(name)), Added = DateTime.Now, From = from, Key = RandomNumberGenerator.GetBytes(32) };
+        var file = new StoredFile { Id = Guid.NewGuid().ToString("N"), Name = Unique(FileKinds.CleanName(name)), Added = added ?? DateTime.Now, From = from, Key = RandomNumberGenerator.GetBytes(32) };
         try { file.Size = await Task.Run(() => SealedFile.WriteAsync(data, PathOf(file.Id), file.Key, stop), stop); }
         catch { TryDelete(PathOf(file.Id)); throw; }
         _files.Add(file);

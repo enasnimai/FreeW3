@@ -47,6 +47,7 @@ public partial class SettingsWindow : Window
         SuggestBox.IsChecked = settings.SearchSuggestions;
         ThirdPartyBox.IsChecked = settings.BlockThirdPartyCookies;
         BasicsBox.IsChecked = settings.IctBasics;
+        BackupText.Text = "Alles in één versleuteld bestand, ook om naar een andere pc te verhuizen. " + (settings.LastBackup == default ? "Je maakte nog geen back-up. Gaat deze pc stuk, dan ben je je bestanden in FreeW3 kwijt." : $"Laatste back-up: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
         LogBox.IsChecked = settings.Logging;
         ContainerBox.IsChecked = settings.Container;
         WindowsAppsBox.IsChecked = settings.WindowsApps;
@@ -101,6 +102,8 @@ public partial class SettingsWindow : Window
     public string After { get; private set; } = "";
     private void LockSet_Click(object sender, RoutedEventArgs e) { After = "slot"; Close(); }
     private void LockRemove_Click(object sender, RoutedEventArgs e) { After = "slotaf"; Close(); }
+    private void Backup_Click(object sender, RoutedEventArgs e) { After = "backup"; Close(); }
+    private void Restore_Click(object sender, RoutedEventArgs e) { After = "herstel"; Close(); }
     private void Config_Click(object sender, RoutedEventArgs e) { After = "config"; Close(); }
     private void LogView_Click(object sender, RoutedEventArgs e) { After = "log"; Close(); }
 

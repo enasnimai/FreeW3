@@ -214,9 +214,11 @@ public static class SealedFile
         private long _index;
         private bool _done;
 
-        public Writer(string path, byte[] key)
+        /// <param name="head">Leesbare kop voor de versleutelde delen.</param>
+        public Writer(string path, byte[] key, byte[]? head = null)
         {
             _file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
+            if (head is not null) _file.Write(head);
             _aes = new AesGcm(key, Tag);
         }
 
@@ -277,7 +279,8 @@ public static class SealedFile
         return nonce;
     }
 
-    public static Stream OpenRead(string path, byte[] key) => new Reader(path, key);
+    /// <param name="head">Zoveel bytes kop overslaan.</param>
+    public static Stream OpenRead(string path, byte[] key, int head = 0) => new Reader(path, key, head);
 
     private sealed class Reader : Stream
     {
@@ -285,14 +288,16 @@ public static class SealedFile
         private readonly AesGcm _aes;
         private readonly byte[] _part = new byte[Part];
         private readonly long _length, _parts;
+        private readonly int _head;
         private long _index = -1, _position;
 
-        public Reader(string path, byte[] key)
+        public Reader(string path, byte[] key, int head)
         {
+            _head = head;
             _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             _aes = new AesGcm(key, Tag);
-            _parts = Math.Max(1, (_file.Length + Part + Tag - 1) / (Part + Tag));
-            _length = _file.Length - _parts * Tag;
+            _parts = Math.Max(1, (_file.Length - head + Part + Tag - 1) / (Part + Tag));
+            _length = _file.Length - head - _parts * Tag;
             if (_length < 0) throw new InvalidDataException("Het bestand is onvolledig.");
         }
 
@@ -318,7 +323,7 @@ public static class SealedFile
             if (index == _index) return;
             int size = (int)Math.Min(Part, _length - index * Part);
             var data = new byte[size + Tag];
-            _file.Position = index * (Part + Tag);
+            _file.Position = _head + index * (Part + Tag);
             _file.ReadExactly(data);
             _index = -1;
             try { _aes.Decrypt(Nonce(index, index == _parts - 1), data.AsSpan(0, size), data.AsSpan(size), _part.AsSpan(0, size)); }

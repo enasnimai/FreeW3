@@ -4,3 +4,6 @@ publish/
 .vs/
 *.msi
 *.wixpdb
+update-proef/
+installer/Proef.wxs
+uit-notes.md

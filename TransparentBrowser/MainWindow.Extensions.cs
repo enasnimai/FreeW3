@@ -223,6 +223,8 @@ public partial class MainWindow
         {
             case "slot": ChangeLock(); return;
             case "slotaf": RemoveLock(); return;
+            case "backup": MakeBackup(); return;
+            case "herstel": RestoreBackup(); return;
             case "config": await OpenConfigAsync(); return;
             case "log": await ShowLogAsync(); return;
         }

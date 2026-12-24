@@ -1,0 +1,5 @@
+{
+  "latest": "https://github.com/enasnimai/FreeW3/releases/latest/download/",
+  "files": "https://github.com/enasnimai/FreeW3/releases/download/v{version}/",
+  "key": ""
+}

@@ -128,6 +128,8 @@ public sealed class BrowserSettings
     public string EngineFeaturesOn { get; set; } = "";
     public string EngineFeaturesOff { get; set; } = "";
     public bool AutoUpdateEngine { get; set; } = true;
+    public bool AutoUpdateApp { get; set; } = true; // Alleen zoeken; installeren doe je zelf.
+    public DateTime LastAppCheckUtc { get; set; }
     public bool KeepPages { get; set; } = true;
     public bool KeepTools { get; set; } = true;
     public bool KeepExpert { get; set; } = true;
@@ -135,6 +137,7 @@ public sealed class BrowserSettings
     public List<string> ToolShortcuts { get; set; } = new();
     public bool ShowPlaces { get; set; } = true; // Land en provider in het netwerkpaneel.
     public string WakeAddress { get; set; } = "";
+    public DateTime LastBackup { get; set; }
     public DateTime LastEngineCheckUtc { get; set; }
 
     private string _path = "";

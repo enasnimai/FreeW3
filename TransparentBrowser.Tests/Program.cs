@@ -732,6 +732,8 @@ bool refusedBySocks = false; try { await Socks.ConnectAsync(socksRoute, "nergens
     var next = Offer("9.1.0"); web["/r/FreeW3-update.json"] = next.Text; web["/r/FreeW3-update.sig"] = System.Text.Encoding.ASCII.GetBytes(next.Sign + "\n"); web["/f/v9.1.0/FreeW3-9.1.0-x64.msi"] = msi;
     var seenOffer = await Updater.CheckAsync(uh, from); var ufolder = await Updater.DownloadAsync(uh, from, seenOffer!, udir, null, default); Check("Bijwerken: opgehaald en nagekeken", seenOffer is { Version: "9.1.0" } && File.ReadAllBytes(Path.Combine(ufolder, "FreeW3-9.1.0-x64.msi")).SequenceEqual(msi));
     Check("Bijwerken: veilige kopie", Updater.Prepare(ufolder, Path.Combine(udir, "veilig"), pub, now20).Version == "9.1.0"); Secrets.Wipe(Path.Combine(udir, "veilig"));
+    // Het hulpproces draait op de schermdraad: daar komt niets terug zolang die draad wacht.
+    bool ready = false; var ui = new Thread(() => { SynchronizationContext.SetSynchronizationContext(new Stuck()); Updater.Prepare(ufolder, Path.Combine(udir, "veilig"), pub, now20); ready = true; }) { IsBackground = true }; ui.Start(); ui.Join(10000); Check("Bijwerken: blokkeert de schermdraad niet", ready); Secrets.Wipe(Path.Combine(udir, "veilig"));
     // Malware van dezelfde gebruiker verwisselt de MSI tussen het downloaden en het installeren.
     var bad = (byte[])msi.Clone(); bad[1000] ^= 1; File.WriteAllBytes(Path.Combine(ufolder, "FreeW3-9.1.0-x64.msi"), bad); bool swapped = false; try { Updater.Prepare(ufolder, Path.Combine(udir, "veilig"), pub, now20); } catch (InvalidDataException) { swapped = true; } Check("Bijwerken: verwisselde MSI geweigerd", swapped && !Directory.Exists(Path.Combine(udir, "veilig")));
     foreach (var (what, content) in new[] { ("beschadigd", bad), ("te groot", (byte[])[.. msi, 1]), ("te klein", msi[..^1]) }) { web["/f/v9.1.0/FreeW3-9.1.0-x64.msi"] = content; bool no = false; try { await Updater.DownloadAsync(uh, from, seenOffer!, udir, null, default); } catch (InvalidDataException) { no = true; } Check($"Bijwerken: {what} geweigerd", no && !Directory.Exists(Path.Combine(udir, "freew3"))); }
@@ -806,3 +808,5 @@ return failed == 0 ? 0 : 1;
 
 /// <summary>Meldt meteen, zonder omweg langs een andere draad.</summary>
 sealed class Direct(Action<double> report) : IProgress<double> { public void Report(double value) => report(value); }
+
+class Stuck : SynchronizationContext { public override void Post(SendOrPostCallback d, object? state) { } }

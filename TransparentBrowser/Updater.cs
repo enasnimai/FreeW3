@@ -161,7 +161,7 @@ public static class Updater
             var offer = Read(File.ReadAllBytes(Path.Combine(safe, ManifestName)), File.ReadAllText(Path.Combine(safe, SignatureName)), key, current) ?? throw new InvalidDataException("Deze versie is niet nieuwer.");
             File.Copy(Path.Combine(folder, offer.File), Path.Combine(safe, offer.File));
             using var file = File.OpenRead(Path.Combine(safe, offer.File));
-            MatchAsync(file, offer).GetAwaiter().GetResult();
+            Task.Run(() => MatchAsync(file, offer)).GetAwaiter().GetResult(); // Task.Run: op de schermdraad zou dit op zichzelf wachten.
             return offer;
         }
         catch { Secrets.Wipe(safe); throw; }

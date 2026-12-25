@@ -170,8 +170,12 @@
                 </DockPanel>
                 <Grid x:Name="ButtonArea" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Button x:Name="EngineButton" Tag="&#xE895;" Grid.Column="1" VerticalAlignment="Top" Margin="6,0,0,6" Click="EngineButton_Click"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="ResetButton" Tag="&#xE75C;" Margin="6,0,0,6" Click="Reset_Click" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Wis cookies, cache en alle andere gegevens van de open site, en laad ze opnieuw. Je wordt er afgemeld. Andere sites blijven zoals ze zijn."/>
+                    <Button x:Name="EngineButton" Tag="&#xE895;" Margin="6,0,0,6" Click="EngineButton_Click"
                             ToolTip="Zoek naar een nieuwe FreeW3 en een nieuwere motor (Edge WebView2)"/>
+                </StackPanel>
                 <WrapPanel x:Name="ButtonBar" Margin="-6,0,0,0">
                     <Button x:Name="AdBlockButton" Tag="&#xE83D;" Margin="6,0,0,6" Click="AdBlockButton_Click"
                             ToolTip="Klik: adblocker aan of uit. Rechtsklik: meer opties.">

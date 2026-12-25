@@ -2,6 +2,7 @@
 
 ## 0.20.1
 - Tools die je naar de balk sleept, blijven ook in Basic staan.
+- Knop **Reset**, links van Update: wist cookies, cache en opgeslagen gegevens van de open site en laadt ze opnieuw. Andere sites blijven zoals ze zijn.
 
 ## 0.20.0
 - **Back-up:** instellingen, favorieten, regels, geschiedenis, SSH-servers, extensies en bestanden in één versleuteld bestand, met een eigen wachtwoord. FreeW3 leest elke back-up na. Terugzetten kan ook op een andere pc.

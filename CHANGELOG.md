@@ -1,6 +1,6 @@
 # Wijzigingen
 
-## 0.20.1
+## 0.21.0
 - Tools die je naar de balk sleept, blijven ook in Basic staan.
 - Knop **Reset**, links van Update: wist cookies, cache en opgeslagen gegevens van de open site en laadt ze opnieuw. Andere sites blijven zoals ze zijn.
 - **Reclame blokkeren** in het rechtermuismenu: alleen dit, de hele groep, of alles van die adverteerder. Ongedaan maken kan bij de knop Adblock.

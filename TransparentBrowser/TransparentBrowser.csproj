@@ -8,7 +8,7 @@
     <RootNamespace>TransparentBrowser</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <Version>0.20.0</Version>
+    <Version>0.20.1</Version>
     <AssemblyName>FreeW3</AssemblyName>
     <Product>FreeW3</Product>
     <AssemblyTitle>FreeW3</AssemblyTitle>

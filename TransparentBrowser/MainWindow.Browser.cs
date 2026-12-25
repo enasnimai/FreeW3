@@ -586,7 +586,6 @@ public partial class MainWindow
         SetCaption(LockButton, "Op slot");
         SetCaption(NetworkButton, "Netwerk");
         SetCaption(ToolsButton, "Tools");
-        foreach (var shortcut in Shortcuts()) shortcut.Visibility = ToolsButton.Visibility;
         SetCaption(EngineButton, _engineRestartNeeded ? "Update: herstart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
         EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded || _offer is not null ? "AccentButtonStyle" : "DefaultButtonStyle");
         if (_settings.VpnEnabled && _route is null) VpnButton.SetResourceReference(BackgroundProperty, "SystemFillColorCriticalBrush");

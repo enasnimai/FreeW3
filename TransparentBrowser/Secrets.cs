@@ -36,7 +36,7 @@ public static class Secrets
 
     /// <summary>De losse bestanden met gegevens van jou. gevoelig: zonder slot houdt Windows ze versleuteld.</summary>
     private static IEnumerable<(string Path, bool Sensitive)> Files(string root) =>
-        new (string, bool)[] { ("settings.json", false), ("permissions.json", false), ("geschiedenis.dat", true), ("downloads.dat", true), ("bestanden/index.dat", true), ("torrents/lijst.dat", true), ("ssh.dat", true) }
+        new (string, bool)[] { ("settings.json", false), ("permissions.json", false), ("geschiedenis.dat", true), ("downloads.dat", true), ("bestanden/index.dat", true), ("torrents/lijst.dat", true), ("ssh.dat", true), ("wachtwoorden.dat", true) }
             .Select(f => (System.IO.Path.Combine(root, f.Item1), f.Item2)).Where(f => File.Exists(f.Item1));
 
     /// <summary>Versleutelt elk bestand met de nieuwste sleutel. Afgebroken? Dan gaat het bij de volgende start gewoon verder.</summary>

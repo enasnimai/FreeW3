@@ -158,6 +158,8 @@
                     </Button>
                     <Button x:Name="FavoritesButton" DockPanel.Dock="Right" Content="&#xE728;" Style="{StaticResource Icon}" Click="Favorites_Click"
                             ToolTip="Favorieten" AutomationProperties.Name="Favorieten"/>
+                    <Button x:Name="KeyButton" DockPanel.Dock="Right" Content="&#xE8D7;" Style="{StaticResource Icon}" Click="Key_Click"
+                            ToolTip="Wachtwoord invullen of bewaren" AutomationProperties.Name="Wachtwoorden"/>
                     <Button x:Name="FavoriteButton" DockPanel.Dock="Right" Content="&#xE734;" Style="{StaticResource Icon}" Click="Favorite_Click"
                             ToolTip="Deze pagina bewaren of verwijderen bij favorieten" AutomationProperties.Name="Favoriet"/>
                     <Button DockPanel.Dock="Right" Content="Ga" Width="50" Height="34" Style="{DynamicResource AccentButtonStyle}" Margin="6,0,4,0" Click="GoButton_Click"/>

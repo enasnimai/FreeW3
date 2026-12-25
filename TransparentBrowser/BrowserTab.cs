@@ -18,7 +18,7 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Een hulpmiddel of de geschiedenis in plaats van een website; dat overleeft een herstart van de motor.</summary>
     public System.Windows.FrameworkElement? Inner { get; init; }
     public ToolPage? Page => Inner as ToolPage;
-    public string Glyph => Page?.Tool.Icon ?? (Inner switch { HistoryPage => "\uE81C", CookiePage => "\uE8EC", FavoritesPage => "\uE728", FirewallPage => "\uEA18", ComponentsPage => "\uE74C", FilesPage => "\uE8B7", PlayerPage => "\uE768", TorrentPage => "\uE896", IrcPage => "\uE8BD", SshPage => "\uE756", ConfigPage => "\uE9E9", _ => "" });
+    public string Glyph => Page?.Tool.Icon ?? (Inner switch { HistoryPage => "\uE81C", CookiePage => "\uE8EC", FavoritesPage => "\uE728", FirewallPage => "\uEA18", ComponentsPage => "\uE74C", FilesPage => "\uE8B7", PlayerPage => "\uE768", TorrentPage => "\uE896", IrcPage => "\uE8BD", PasswordPage => "\uE8D7", SshPage => "\uE756", ConfigPage => "\uE9E9", _ => "" });
 
     /// <summary>Het eigen venster, als dit tabblad losgemaakt is.</summary>
     public TabWindow? Float { get; set; }

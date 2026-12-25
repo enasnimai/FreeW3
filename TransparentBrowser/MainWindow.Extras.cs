@@ -31,6 +31,7 @@ public partial class MainWindow
         Add("Bestand van de pc openen…", "Ctrl+O", AskOpenFile);
         Add("Bestanden in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
+        Add("Wachtwoorden", "", () => _ = ShowPasswordsAsync());
         Add("SSH-terminal", "", () => _ = ShowSshAsync());
         Add("Torrents", "", () => _ = ShowTorrentsAsync());
         Add("IRC", "", () => _ = ShowIrcAsync());

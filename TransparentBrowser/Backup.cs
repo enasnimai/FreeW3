@@ -21,7 +21,7 @@ public static class Backup
     private const string Staging = "herstel";
     private static readonly byte[] Magic = "FW3B"u8.ToArray();
     // Naam in de back-up, en of het bestand zonder slot door Windows beschermd wordt.
-    private static readonly (string Name, bool Sensitive)[] Loose = [("settings.json", false), ("permissions.json", false), ("geschiedenis.dat", true), ("ssh.dat", true)];
+    private static readonly (string Name, bool Sensitive)[] Loose = [("settings.json", false), ("permissions.json", false), ("geschiedenis.dat", true), ("ssh.dat", true), ("wachtwoorden.dat", true)];
     private static readonly string[] Plain = ["filters/eigen-filters.txt", "startpagina/achtergrond.jpg"];
 
     private sealed record Kept(string Name, DateTime Added, string From, long Size);

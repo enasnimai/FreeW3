@@ -843,6 +843,25 @@ foreach (bool local in (bool[])[true, false])
     await taker.StopAsync(); using var again = new Torrents(bRoot, bStore, bOptions); Check($"Torrent: keuzes en tellers bewaard ({again.Saved[0].Label} {again.Saved[0].Sequential} {again.Saved[0].SeedAfter} {again.Saved[0].Down} {again.Saved[0].Done})", again.Saved[0] is { Label: "proef", Sequential: true, SeedAfter: 2, Down: > 3_000_000 } && again.Saved[0].Done != default);
 }
 await seeder.StopAllAsync(TimeSpan.FromSeconds(1)); seeder.Dispose(); Directory.Delete(tdir, true);
+// ---- Wachtwoordkluis ----
+{
+    var kluis = Path.Combine(Path.GetTempPath(), $"fw3ww-{Guid.NewGuid():N}.dat"); var book = PasswordBook.Load(kluis);
+    Check("Kluis: bewaren en wijzigen", book.Put("https://www.site.be/login?x=1", "ik", "oud") && !book.Put("https://site.be/", "ik", "oud") && book.Put("https://site.be/", "ik", "GEHEIMWOORD") && book.Logins.Count == 1 && PasswordBook.Load(kluis).Logins[0] is { Password: "GEHEIMWOORD", Url: "https://www.site.be/" });
+    Check("Kluis: niets leesbaar op schijf", !System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(kluis)).Contains("GEHEIM") && !$"{book.Logins[0]}".Contains("GEHEIM"));
+    book.Put("https://a.github.io/", "x", "p1"); book.Put("http://192.168.1.5:8080/", "admin", "p2"); book.Put("https://mail.site.be/", "ander", "p3");
+    Check("Kluis: alleen op het juiste adres", book.For("https://site.be/x").Select(l => l.User).SequenceEqual(["ik", "ander"]) && book.For("https://site.be.evil.com/").Count == 0 && book.For("https://evilsite.be/").Count == 0 && book.For("http://site.be/").Count == 0 && book.For("https://b.github.io/").Count == 0
+        && book.For("http://192.168.1.5:8080/a").Count == 1 && book.For("http://192.168.1.5/").Count == 0 && book.For("https://site.be:8443/").Count == 0 && book.For("about:blank").Count == 0);
+    var chrome = "\uFEFFname,url,username,password,note\r\nSite,https://site.be/login,ik,\"nieuw,\"\"x\"\"\",\r\nHLN,https://www.hln.be/,jan,\"a\nb\",\"twee\r\nregels\"\r\nApp,android://abc@com.app/,u,p,\r\nIo,https://a.github.io/,x,p1,\r\n";
+    var theirs = PasswordBook.Read(chrome, out int skipped); var cmp = book.Compare(theirs, skipped);
+    Check("Kluis: vergelijken met Chrome", theirs.Count == 3 && skipped == 1 && cmp.New is [{ Host: "hln.be", Password: "a\nb", Note: "twee\r\nregels" }] && cmp.Different is [{ Theirs.Password: "nieuw,\"x\"" }] && cmp.Same == 1 && cmp.OnlyMine.Count == 2);
+    var again = PasswordBook.Read(PasswordBook.Write(theirs), out _); Check("Kluis: heen en terug zonder verlies", again.Count == 3 && again.Zip(theirs).All(p => p.First.Key == p.Second.Key && p.First.Password == p.Second.Password && p.First.Note == p.Second.Note && p.First.Url == p.Second.Url));
+    Check("Kluis: Firefox en Bitwarden", PasswordBook.Read("\"url\",\"username\",\"password\",\"httpRealm\"\n\"https://a.be\",\"u\",\"p\",\"\"", out _).Count == 1 && PasswordBook.Read("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,,login,A,,,0,\"https://a.be,https://b.be\",u,p,", out _) is [{ Host: "a.be", User: "u", Password: "p" }]);
+    bool wrongList = false; try { PasswordBook.Read("a,b\n1,2", out _); } catch (InvalidDataException) { wrongList = true; } Check("Kluis: vreemd bestand geweigerd", wrongList);
+    var made = Enumerable.Range(0, 200).Select(_ => PasswordBook.Generate()).ToList(); Check("Kluis: sterke wachtwoorden", made.Distinct().Count() == 200 && made.All(m => m.Length == 20 && m.Any(char.IsDigit) && m.Any(char.IsUpper) && m.Any(char.IsLower) && m.Any(c => !char.IsLetterOrDigit(c))));
+    book.Put("https://z.be/", "z", "p1"); Check("Kluis: waarschuwt", book.Advice(book.Logins[0]).Length > 0); File.Delete(kluis);
+    var kwaad = LoginScript.Fill("a.be", "</script>", "\"};alert(1);//", false); Check("Kluis: een wachtwoord wordt nooit code", !kwaad.Contains("\"};alert") && !kwaad.Contains("</script>")); if (Environment.GetEnvironmentVariable("FREEW3_SCRIPTS") is { } to) { File.WriteAllText(Path.Combine(to, "vul.js"), LoginScript.Fill("proef.test", "jan@x.be", "p\"w'</script>", false)); File.WriteAllText(Path.Combine(to, "nieuw.js"), LoginScript.Fill("proef.test", "", "Nieuw1!", true)); File.WriteAllText(Path.Combine(to, "fout.js"), LoginScript.Fill("ander.test", "a", "b", false)); File.WriteAllText(Path.Combine(to, "lees.js"), LoginScript.Take("proef.test")); }
+}
+
 // ---- Video's van het web ----
 {
     Check("Video: herkennen", FoundVideo.From("https://a.be/film.mp4?x=1", 206, "video/mp4", "100", "bytes 0-99/50000000") is { Size: 50000000, Kind: VideoKind.File } && FoundVideo.From("https://a.be/l", 200, "application/vnd.apple.mpegurl; charset=utf-8", "", "") is { Kind: VideoKind.Playlist }

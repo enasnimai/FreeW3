@@ -295,7 +295,9 @@ public partial class MainWindow
         if (DocPage.Of(core.Source) is { OfficeName: { } office } document)
         {
             DocText.Text = $"{office}, om te lezen omgezet door LibreOffice.";
-            Add("DocEdit", "Bewerken in LibreOffice", () => EditOffice(document.Office, document.OfficeStored));
+            // LibreOffice werkt op een leesbaar bestand; dat hoort niet bij iets uit de container.
+            if (document.Office is { } path) Add("DocEdit", "Bewerken in LibreOffice", () => EditOffice(path, null));
+            else DocText.Text += " Bewerken kan niet: dan zou het leesbaar op schijf staan. Exporteer het eerst als je dat wel wilt.";
         }
         else if (tab.NeedsVlc && DocPage.Of(core.Source) is { Kind: FileKind.Media } media)
         {

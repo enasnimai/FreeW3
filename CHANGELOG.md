@@ -1,5 +1,18 @@
 # Wijzigingen
 
+## 0.21.0
+**Dit is beta v1.**
+
+- Tools die je naar de balk sleept, blijven ook in Basic staan.
+- Knop **Reset**, links van Update: wist cookies, cache en opgeslagen gegevens van de open site en laadt ze opnieuw. Andere sites blijven zoals ze zijn.
+- **Reclame blokkeren** in het rechtermuismenu: alleen dit, de hele groep, of alles van die adverteerder. Ongedaan maken kan bij de knop Adblock.
+- **Video opslaan** in het rechtermuismenu, voor gewone bestanden en open streams. De video komt rechtstreeks versleuteld in Bestanden. Beveiligde video's en live-uitzendingen kunnen niet.
+- **Wachtwoordkluis** met een sleutelknop om in te vullen en te bewaren, en vergelijken met Chrome en Edge in twee richtingen.
+- **Torrents** uitgebreid: wachtrij, limieten, tijdplan, bestanden kiezen, delen tot een doel, trackers, bronnen, grafiek, RSS, blokkeerlijst en zelf torrents maken.
+- **Toestellen in je netwerk:** rechtsklik op een toestel voor SSH, extern bureaublad, de webpagina, een poorttest of Wake-on-LAN.
+- **Privacy uitzetten** sluit alle tabbladen en vensters van de privésessie en wist hun geschiedenis. Wat ervoor open was, komt terug.
+- Office-bestanden uit de container worden niet meer leesbaar op schijf gezet om ze te bewerken.
+
 ## 0.20.0
 - **Back-up:** instellingen, favorieten, regels, geschiedenis, SSH-servers, extensies en bestanden in één versleuteld bestand, met een eigen wachtwoord. FreeW3 leest elke back-up na. Terugzetten kan ook op een andere pc.
 - **Zelf bijwerken:** FreeW3 zoekt elke dag naar een nieuwe versie en installeert ze als je op Update klikt. Alleen versies met de juiste handtekening worden aanvaard.

@@ -11,9 +11,6 @@ public partial class MainWindow
 {
     private VlcSuite? _vlcSuite;
     private VlcSuite Vlc => _vlcSuite ??= new VlcSuite(DataFolder);
-    private Torrents? _torrents;
-    private readonly DispatcherTimer _torrentTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private bool _torrentBusy;
 
     private static void StopInner(BrowserTab tab)
     {
@@ -34,6 +31,7 @@ public partial class MainWindow
         Add("Bestand van de pc openen…", "Ctrl+O", AskOpenFile);
         Add("Bestanden in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
+        Add("Wachtwoorden", "", () => _ = ShowPasswordsAsync());
         Add("SSH-terminal", "", () => _ = ShowSshAsync());
         Add("Torrents", "", () => _ = ShowTorrentsAsync());
         Add("IRC", "", () => _ = ShowIrcAsync());
@@ -59,74 +57,6 @@ public partial class MainWindow
         if (document.Stored is { } stored && AllTabs.FirstOrDefault(t => t.Inner is PlayerPage p && p.File == stored) is { } open) { await ShowTabAsync(open); return; }
         try { await OpenInnerAsync(new PlayerPage(folder, document.Open(), document.Stored), document.Name); StatusText.Text = $"{document.Name}, afgespeeld door VLC."; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Afspelen lukte niet: {ex.Message}"; }
-    }
-
-    // ---- Torrents ----
-
-    private Torrents TorrentEngine
-    {
-        get
-        {
-            if (_torrents is not null) return _torrents;
-            _torrents = new Torrents(DataFolder, Files);
-            _torrents.Problem += text => Dispatcher.InvokeAsync(() => { StatusText.Text = text; });
-            _torrents.Finished += file => Dispatcher.InvokeAsync(() => ShowDownloaded(file));
-            _torrentTimer.Tick += async (_, _) =>
-            {
-                if (_torrentBusy) return;
-                _torrentBusy = true;
-                try
-                {
-                    await _torrents.CheckFinishedAsync();
-                    foreach (var page in AllTabs.Select(t => t.Inner).OfType<TorrentPage>()) if (page.IsVisible) page.Refresh();
-                }
-                finally { _torrentBusy = false; }
-            };
-            _torrentTimer.Start();
-            return _torrents;
-        }
-    }
-
-    /// <summary>Bij het starten verder met wat nog niet klaar was.</summary>
-    private async Task ResumeTorrentsAsync()
-    {
-        try { if (File.Exists(Path.Combine(DataFolder, "torrents", "lijst.dat")) && TorrentEngine.Any) await RestartTorrentsAsync(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"De torrents zijn niet te lezen: {ex.Message}"; }
-    }
-
-    /// <summary>Start of stopt volgens de VPN. Ook aanroepen als de VPN verandert.</summary>
-    private async Task RestartTorrentsAsync()
-    {
-        if (_torrents is not { } torrents) return;
-        bool allowed = _settings.VpnEnabled ? _route is not null && _route.Scheme is "socks5" or "http" : !_settings.TorrentOnlyVpn;
-        if (allowed && torrents.Any) await torrents.StartAsync(_route); else await torrents.StopAsync();
-    }
-
-    private string TorrentStatus() => _torrents is not { } t || !t.Any ? "Geen torrents. Klik op een magneetlink op een site, of plak er hierboven een."
-        : t.Running ? _route is null ? "Zonder VPN: je echte IP-adres is zichtbaar voor anderen in dezelfde torrent." : "Door de VPN."
-        : _settings.VpnEnabled ? "Gestopt: de VPN is niet verbonden." : "Gestopt: zet de VPN aan, of haal hierboven het vinkje weg.";
-
-    private async Task ShowTorrentsAsync()
-    {
-        if (AllTabs.FirstOrDefault(t => t.Inner is TorrentPage) is { } open) { await ShowTabAsync(open); return; }
-        try { await OpenInnerAsync(new TorrentPage(TorrentEngine, _settings, text => AddTorrentAsync(text, null), PickTorrentAsync, RestartTorrentsAsync, TorrentStatus), "Torrents"); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"De torrents zijn niet te lezen: {ex.Message}"; }
-    }
-
-    private async Task PickTorrentAsync()
-    {
-        var dialog = new OpenFileDialog { Title = "Torrent-bestand", Filter = "Torrents|*.torrent" };
-        if (dialog.ShowDialog(this) == true) await AddTorrentAsync("", await File.ReadAllBytesAsync(dialog.FileName));
-    }
-
-    private async Task AddTorrentAsync(string magnet, byte[]? file)
-    {
-        await ShowTorrentsAsync();
-        var page = AllTabs.Select(t => t.Inner).OfType<TorrentPage>().FirstOrDefault();
-        var problem = await TorrentEngine.AddAsync(magnet, file);
-        if (problem is null && !TorrentEngine.Running) await RestartTorrentsAsync();
-        page?.Refresh();
-        if (problem is not null) page?.Say(problem);
     }
 
     /// <summary>Een magneetlink op een site. Andere programma's start een site nooit zonder dat Windows het vraagt.</summary>
@@ -162,11 +92,12 @@ public partial class MainWindow
 
     // Elke verbinding heeft haar eigen tabblad.
     private SshBook? _sshBook;
-    private async Task ShowSshAsync()
+    private async Task ShowSshAsync(string host = "")
     {
-        if (AllTabs.FirstOrDefault(t => t.Inner is SshPage { Connected: false }) is { } open) { await ShowTabAsync(open); return; }
+        if (AllTabs.FirstOrDefault(t => t.Inner is SshPage { Connected: false }) is { } open) { await ShowTabAsync(open); if (host.Length > 0) ((SshPage)open.Inner!).Prepare(host); return; }
         SshPage? page = null;
         page = new SshPage(_sshBook ??= SshBook.Load(Path.Combine(DataFolder, "ssh.dat")), () => (!_settings.VpnEnabled || _route is not null, _route), () => _environment, title => { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) tab.Title = title; });
         await OpenInnerAsync(page, "SSH-terminal");
+        if (host.Length > 0) page.Prepare(host);
     }
 }

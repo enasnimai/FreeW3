@@ -43,6 +43,6 @@ public static class StartPage
         if (stream is null || file.File is not ("over.html" or "help.html")) return (stream, headers);
         using var reader = new StreamReader(stream);
         var version = typeof(StartPage).Assembly.GetName().Version?.ToString(2) ?? "";
-        return (new MemoryStream(System.Text.Encoding.UTF8.GetBytes(reader.ReadToEnd().Replace("{versie}", version))), headers);
+        return (new MemoryStream(System.Text.Encoding.UTF8.GetBytes(reader.ReadToEnd().Replace("{versie}", $"beta v1 ({version})"))), headers);
     }
 }

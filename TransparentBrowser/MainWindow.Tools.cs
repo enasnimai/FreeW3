@@ -56,6 +56,7 @@ public partial class MainWindow
         catch (FormatException ex) { StatusText.Text = ex.Message; }
     }
 
+    /// <summary>Wat je zelf op de balk zet, blijft ook in Basic staan.</summary>
     private void ShowShortcuts()
     {
         foreach (var old in ButtonBar.Children.OfType<Button>().Where(b => b.DataContext is Tool).ToList()) ButtonBar.Children.Remove(old);
@@ -80,7 +81,7 @@ public partial class MainWindow
         button.Click += (_, _) => { ToolsPopup.IsOpen = false; OpenTool(tool); };
 
         bool pinned = _settings.ToolShortcuts.Contains(tool.Id);
-        var pin = new MenuItem { Header = pinned ? "Snelkoppeling verwijderen" : "Snelkoppeling naast Tools" };
+        var pin = new MenuItem { Header = pinned ? "Van de balk halen" : "Op de balk zetten" };
         pin.Click += (_, _) => PlaceShortcut(tool.Id, pinned ? null : _settings.ToolShortcuts.Count);
         button.ContextMenu = new ContextMenu { Items = { pin } };
 
@@ -128,8 +129,10 @@ public partial class MainWindow
         // Een streepje toont waar de snelkoppeling komt.
         var shortcuts = Shortcuts();
         int index = DropIndex(e);
-        var before = index == 0 ? ToolsButton : shortcuts[index - 1];
-        var place = before.TranslatePoint(new Point(before.ActualWidth + 2, 0), ButtonArea);
+        // In Basic is de knop Tools er niet; dan komt het streepje voor de eerste snelkoppeling.
+        var place = index > 0 ? shortcuts[index - 1].TranslatePoint(new Point(shortcuts[index - 1].ActualWidth + 2, 0), ButtonArea)
+            : _strictMode || shortcuts.Count == 0 ? ToolsButton.TranslatePoint(new Point(ToolsButton.ActualWidth + 2, 0), ButtonArea)
+            : shortcuts[0].TranslatePoint(new Point(-4, 0), ButtonArea);
         DropMark.Margin = new Thickness(place.X, place.Y, 0, 0);
         DropMark.Visibility = Visibility.Visible;
     }
@@ -182,7 +185,7 @@ public partial class MainWindow
         }
         var page = new ToolPage(tool, () => _settings.VpnEnabled && tool.Reach == Reach.Direct
             ? "De VPN staat aan, maar geldt alleen voor surfen. Dit hulpmiddel gaat er buitenom en toont je echte IP-adres aan de andere kant." : null,
-            SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}") };
+            SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}"), RowMenu = tool.Id == "lan" ? DeviceMenu : null };
         await OpenInnerAsync(page, tool.Name);
         page.StartIfReady(inputs is not null);
     }

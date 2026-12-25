@@ -53,6 +53,48 @@ public partial class MainWindow
         return true;
     });
 
+    // ---- De knop Reset: alles van de open site ----
+
+    private bool _resetting;
+
+    private async void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_resetting || VisiblePage is not { } core || !Uri.TryCreate(core.Source, UriKind.Absolute, out var uri)) return;
+        var site = Domains.Registrable(uri.IdnHost.ToLowerInvariant());
+        if (_settings.ProtectedCookieSites.Contains(site)
+            && MessageBox.Show(this, $"{site} is beschermd bij Cookies. Toch alles van deze site wissen? Je wordt er afgemeld.", "Site resetten", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        _resetting = true;
+        SiteResetButton.IsEnabled = false;
+        StatusText.Text = $"Alles van {site} wissen…";
+        try
+        {
+            // Ook wat anderen binnen deze site bewaren, zoals een ingebed kader, hoort erbij.
+            var cookies = (await LoadCookiesAsync()).Where(c => c.Site == site || c.Within.Length > 0 && Domains.Registrable(c.Within) == site).ToList();
+            await RemoveCookiesAsync(cookies, [site]);
+            await core.CallDevToolsProtocolMethodAsync("Storage.clearDataForOrigin", JsonSerializer.Serialize(new { origin = uri.GetLeftPart(UriPartial.Authority), storageTypes = "all" }));
+            // Opnieuw laden zonder cache: elk bestand komt vers binnen en vervangt het oude. Het script loopt voor dat van de pagina,
+            // en wist ook wat de oude pagina bij het weggaan nog snel bewaarde.
+            await core.CallDevToolsProtocolMethodAsync("Page.enable", "{}");
+            void Loaded(object? s, CoreWebView2NavigationCompletedEventArgs done)
+            {
+                core.NavigationCompleted -= Loaded;
+                _ = core.CallDevToolsProtocolMethodAsync("Page.disable", "{}");
+                StatusText.Text = done.IsSuccess ? $"{site} is gereset: cookies ({cookies.Count}), cache en opgeslagen gegevens zijn weg." : $"{site} is gereset, maar de pagina laadt niet: {done.WebErrorStatus}.";
+            }
+            core.NavigationCompleted += Loaded;
+            await core.CallDevToolsProtocolMethodAsync("Page.reload", JsonSerializer.Serialize(new { ignoreCache = true, scriptToEvaluateOnLoad = "try{localStorage.clear();sessionStorage.clear()}catch{}" }));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            StatusText.Text = $"Resetten lukte niet: {ex.Message}";
+        }
+        finally
+        {
+            _resetting = false;
+            ShowNavigation();
+        }
+    }
+
     private bool ClearsOnExit => _settings.ClearCookiesOnExit && !_settings.PrivacyEnabled && _environment is not null;
 
     private async Task ClearOnExitAsync()

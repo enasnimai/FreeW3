@@ -24,6 +24,24 @@ public sealed class FilterListStore(string folder)
         return FilterEngine.Load(texts);
     }
 
+    /// <summary>Een regel uit het rechtermuismenu; geldt ook na een herstart.</summary>
+    public void Remember(string rule)
+    {
+        var text = File.Exists(OwnFilters) ? File.ReadAllText(OwnFilters) : "";
+        File.WriteAllText(OwnFilters, $"{text.TrimEnd()}\n{rule}\n".TrimStart());
+    }
+
+    public bool Forget(string rule)
+    {
+        if (!File.Exists(OwnFilters)) return false;
+        var lines = File.ReadAllLines(OwnFilters).ToList();
+        int at = lines.LastIndexOf(rule);
+        if (at < 0) return false;
+        lines.RemoveAt(at);
+        File.WriteAllLines(OwnFilters, lines);
+        return true;
+    }
+
     public bool NeedsUpdate(IEnumerable<string> urls) =>
         urls.Any(u => !File.Exists(CachePath(u)) || DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(u)) > MaxAge);
 

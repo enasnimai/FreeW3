@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # Zonder onderdeel tussen haken loopt de volledige test in vier delen tegelijk.
-        deel: ${{ fromJSON((inputs.quick || contains(github.event.head_commit.message, '[')) && '["alles"]' || '["deel1","deel2","deel3","deel4"]') }}
+        deel: ${{ fromJSON(contains(github.event.head_commit.message, '(deel 1 en 3)') && '["deel1","deel3"]' || (inputs.quick || contains(github.event.head_commit.message, '[')) && '["alles"]' || '["deel1","deel2","deel3","deel4"]') }}
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -66,6 +66,9 @@ jobs:
       - if: ${{ (contains(github.event.head_commit.message, '[extra]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel4', matrix.deel) }}
         shell: powershell
         run: .\test\extra.ps1
+      - if: ${{ (contains(github.event.head_commit.message, '[extra]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel4', matrix.deel) }}
+        shell: powershell
+        run: .\test\nieuw021.ps1
       - if: ${{ (contains(github.event.head_commit.message, '[config]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !contains(github.event.head_commit.message, '[extra]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel2', matrix.deel) }}
         shell: powershell
         run: .\test\config.ps1

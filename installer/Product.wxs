@@ -2,7 +2,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="FreeW3"
            Manufacturer="FreeW3"
-           Version="0.20.0"
+           Version="0.21.0"
            UpgradeCode="D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781">
     <SummaryInformation Description="FreeW3 for Windows" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of FreeW3 is already installed." />

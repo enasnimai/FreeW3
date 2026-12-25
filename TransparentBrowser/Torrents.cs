@@ -23,16 +23,43 @@ public sealed class SavedTorrent
     public byte[] Key { get; set; } = [];
     public DateTime Added { get; set; }
     public bool Paused { get; set; }
+    public bool Forced { get; set; }                               // Buiten de wachtrij om.
+    public bool Choose { get; set; }                               // Eerst bestanden kiezen zodra de inhoud van de magneetlink bekend is.
+    public string Label { get; set; } = "";
+    public Dictionary<int, int> Priorities { get; set; } = [];     // Per bestand; wat er niet in staat, is gewoon.
+    public bool Sequential { get; set; }
+    public int MaxDown { get; set; }
+    public int MaxUp { get; set; }
+    public int? SeedAfter { get; set; }                            // null: zoals bij Instellingen.
+    public List<string> MoreTrackers { get; set; } = [];
+    public List<string> LessTrackers { get; set; } = [];
+    public bool Own { get; set; }                                  // Zelf gemaakt: de bestanden zijn van jou en gaan niet naar Bestanden.
+    public List<int> Delivered { get; set; } = [];
+    public DateTime Done { get; set; }
+    public long Down { get; set; }
+    public long Up { get; set; }
+    public int Seeded { get; set; }                                // Seconden.
 }
 
 /// <summary>Wat het tabblad van een torrent toont.</summary>
 public sealed record TorrentRow(string Id, string Name, string State, string Done, string Size, string Down, string Up, int Peers)
 {
+    public int Number { get; init; }
+    public string Ratio { get; init; } = "";
+    public string Left { get; init; } = "";
+    public string Label { get; init; } = "";
+    public string Added { get; init; } = "";
+    public TorrentGroup Group { get; init; }
     public override string ToString() => Name;
 }
 
+public enum TorrentGroup { Downloading, Sharing, Waiting, Paused, Finished, Problem }
+public sealed record TorrentFileRow(int Index, string Name, string Size, string Done, string Priority) { public override string ToString() => Name; }
+public sealed record TorrentPeerRow(string Address, string Client, string Has, string Down, string Up, string Traits) { public override string ToString() => $"{Address}  {Client}"; }
+public sealed record TorrentTrackerRow(string Address, string State, string Sources) { public override string ToString() => Address; }
+
 /// <summary>
-/// Torrents (MonoTorrent). Onvolledige bestanden staan versleuteld op schijf; klaar gaan ze naar Bestanden. FreeW3 luistert niet op een poort.
+/// Torrents (MonoTorrent). Onvolledige bestanden staan versleuteld op schijf; elk bestand dat klaar is, gaat naar Bestanden.
 /// Met de VPN aan gaat alles door de tunnel, en valt die weg, dan stopt het verkeer: er is geen andere weg.
 /// </summary>
 public sealed class Torrents : IDisposable
@@ -42,42 +69,83 @@ public sealed class Torrents : IDisposable
     private readonly List<SavedTorrent> _saved;
     private readonly Dictionary<string, TorrentManager> _running = [];
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly HashSet<string> _finishing = [];
+    private readonly HashSet<string> _finishing = [], _asked = [], _extended = [];
+    private readonly Dictionary<string, (long Down, long Up)> _counted = [];
+    private readonly Dictionary<string, Queue<(long Down, long Up)>> _speeds = [];
+    private readonly TorrentOptions _options;
     private ClientEngine? _engine;
     private VpnRoute? _route;
+    private IpFilter? _filter;
+    private (int, int, bool) _limits;
+    private DateTime _lastTick, _lastSave = DateTime.UtcNow;
+    private volatile bool _changed;
 
     /// <summary>Alleen in tests: ook toestellen op het eigen netwerk als bron toelaten.</summary>
     public bool AllowLocalPeers { get; init; }
     public event Action<StoredFile>? Finished;
     public event Action<string>? Problem;
+    /// <summary>De inhoud van een magneetlink is bekend; de gebruiker wilde eerst kiezen.</summary>
+    public event Action<SavedTorrent>? Choosing;
+    /// <summary>De laatste download is klaar.</summary>
+    public event Action? AllDone;
 
-    public Torrents(string root, FileStore files)
+    public Torrents(string root, FileStore files, TorrentOptions? options = null)
     {
-        (_folder, _files) = (Path.Combine(root, "torrents"), files);
+        (_folder, _files, _options) = (Path.Combine(root, "torrents"), files, options ?? new());
         _saved = File.Exists(ListFile) ? JsonSerializer.Deserialize<List<SavedTorrent>>(Secrets.Unprotect(File.ReadAllBytes(ListFile))) ?? [] : [];
         if (Directory.Exists(_folder)) foreach (var folder in Directory.GetDirectories(_folder)) if (_saved.All(t => t.Id != Path.GetFileName(folder))) TryDelete(folder);
     }
 
     private string ListFile => Path.Combine(_folder, "lijst.dat");
-    private void Save() => Secrets.Write(ListFile, Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(_saved)));
+    public string FilterFile => Path.Combine(_folder, "blokkeerlijst.dat");
+    private void Save() { _changed = false; _lastSave = DateTime.UtcNow; Secrets.Write(ListFile, Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(_saved))); }
+    public void Remember() => Save();
     public bool Any => _saved.Count > 0;
     public bool Running => _engine is not null;
+    public bool ViaVpn => _route is not null;
+    public int Blocked => _filter?.Count ?? 0;
+    /// <summary>Is er nog iets aan het binnenkomen?</summary>
+    public bool Busy => _running.Any(r => r.Value.State is TorrentState.Downloading or TorrentState.Metadata or TorrentState.Hashing);
+    public (long Down, long Up) Speed => _engine is { } e ? (e.TotalDownloadRate, e.TotalUploadRate) : (0, 0);
+    public IReadOnlyCollection<(long Down, long Up)> SpeedsOf(string id) => _speeds.TryGetValue(id, out var q) ? q : [];
 
     // ---- Starten en stoppen ----
 
-    public async Task StartAsync(VpnRoute? route, int maxUpload = 0, int maxDownload = 0)
+    private EngineSettings Settings(VpnRoute? route)
+    {
+        var (down, up, _) = _options.Limits(DateTime.Now);
+        // Binnenkomende verbindingen kunnen niet door de tunnel; met de VPN aan luistert FreeW3 daarom nooit.
+        bool listen = route is null && _options.Listen;
+        return new EngineSettingsBuilder
+        {
+            AllowLocalPeerDiscovery = false, AllowPortForwarding = listen && _options.Upnp, AutoSaveLoadDhtCache = false, AutoSaveLoadFastResume = false, AutoSaveLoadMagnetLinkMetadata = false,
+            CacheDirectory = Path.Combine(_folder, "werk"),
+            ListenEndPoints = listen ? new() { ["ipv4"] = new(IPAddress.Any, _options.Port), ["ipv6"] = new(IPAddress.IPv6Any, _options.Port) } : [],
+            DhtEndPoint = route is null && _options.Dht ? new IPEndPoint(IPAddress.Any, 0) : null, // DHT is UDP en kan niet door de tunnel.
+            MaximumUploadRate = up * 1024, MaximumDownloadRate = down * 1024, MaximumConnections = _options.MaxConnections, DiskCacheBytes = _options.CacheMb * 1024 * 1024,
+            AllowedEncryption = _options.Encryption switch
+            {
+                0 => [EncryptionType.PlainText, EncryptionType.RC4Header, EncryptionType.RC4Full],
+                1 => [EncryptionType.RC4Header, EncryptionType.RC4Full, EncryptionType.PlainText],
+                _ => [EncryptionType.RC4Full, EncryptionType.RC4Header]
+            }
+        }.ToSettings();
+    }
+
+    private MonoTorrent.Client.TorrentSettings Settings(SavedTorrent saved) => new TorrentSettingsBuilder
+    {
+        CreateContainingDirectory = false, AllowDht = _route is null && _options.Dht, AllowPeerExchange = _options.Exchange, MaximumConnections = _options.MaxPerTorrent,
+        UploadSlots = _options.UploadSlots, MaximumDownloadRate = saved.MaxDown * 1024, MaximumUploadRate = saved.MaxUp * 1024
+    }.ToSettings();
+
+    public async Task StartAsync(VpnRoute? route)
     {
         await _gate.WaitAsync();
         try
         {
             await StopInsideAsync();
             _route = route;
-            var settings = new EngineSettingsBuilder
-            {
-                AllowLocalPeerDiscovery = false, AllowPortForwarding = false, AutoSaveLoadDhtCache = false, AutoSaveLoadFastResume = false, AutoSaveLoadMagnetLinkMetadata = false,
-                CacheDirectory = Path.Combine(_folder, "werk"), ListenEndPoints = [], DhtEndPoint = route is null ? new IPEndPoint(IPAddress.Any, 0) : null, // DHT is UDP en kan niet door de tunnel.
-                MaximumUploadRate = maxUpload * 1024, MaximumDownloadRate = maxDownload * 1024, MaximumConnections = 80
-            };
+            LoadFilter();
             var connector = new Connector(this);
             var factories = Factories.Default
                 .WithSocketConnectorCreator(() => connector)
@@ -86,9 +154,54 @@ public sealed class Torrents : IDisposable
                 .WithHttpClientCreator(_ => VpnRoute.CreateHttpClient(route))
                 .WithPieceWriterCreator(most => new SealedWriter(_folder, KeyOf, most));
             if (route is not null) factories = factories.WithTrackerCreator("udp", _ => throw new NotSupportedException("UDP kan niet door de VPN."));
-            _engine = new ClientEngine(settings.ToSettings(), factories);
+            _limits = _options.Limits(DateTime.Now);
+            _engine = new ClientEngine(Settings(route), factories);
+            // Geldt ook voor wie bij ons aanklopt.
+            _engine.ConnectionManager.BanPeer += (_, e) => { if (Refuses(e.Peer.ConnectionUri.Host)) e.BanPeer = true; };
             foreach (var torrent in _saved.ToList()) await AddInsideAsync(torrent);
+            await QueueInsideAsync();
         }
+        finally { _gate.Release(); }
+    }
+
+    private bool Refuses(string host) => !AllowLocalPeers && Firewall.IsLocal(host) || _filter?.Blocks(host) == true;
+
+    private void LoadFilter()
+    {
+        _filter = null;
+        if (!_options.UseBlocklist || !File.Exists(FilterFile)) return;
+        try { using var data = File.OpenRead(FilterFile); _filter = IpFilter.Parse(data); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { Problem?.Invoke($"De blokkeerlijst is niet te lezen: {ex.Message}"); }
+    }
+
+    /// <summary>Kijkt een nieuwe blokkeerlijst na en bewaart ze pas als ze klopt.</summary>
+    public int SetFilter(Stream data)
+    {
+        using var copy = new MemoryStream();
+        data.CopyTo(copy);
+        copy.Position = 0;
+        int count = IpFilter.Parse(copy).Count;
+        Directory.CreateDirectory(_folder);
+        File.WriteAllBytes(FilterFile, copy.ToArray());
+        LoadFilter();
+        return count;
+    }
+
+    /// <summary>De instellingen zijn gewijzigd: toepassen zonder te herstarten.</summary>
+    public async Task ApplyAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            LoadFilter();
+            if (_engine is null) return;
+            _limits = _options.Limits(DateTime.Now);
+            await _engine.UpdateSettingsAsync(Settings(_route));
+            foreach (var saved in _saved) if (_running.TryGetValue(saved.Id, out var manager)) await manager.UpdateSettingsAsync(Settings(saved));
+            _extended.Clear();
+            await QueueInsideAsync();
+        }
+        catch (Exception ex) when (ex is TorrentException or ArgumentException or InvalidOperationException or SocketException) { Problem?.Invoke($"Toepassen lukte niet: {ex.Message}"); }
         finally { _gate.Release(); }
     }
 
@@ -101,33 +214,97 @@ public sealed class Torrents : IDisposable
     private async Task StopInsideAsync()
     {
         if (_engine is not { } engine) return;
+        Count(0);
+        if (_changed) Save();
         _engine = null;
         _running.Clear();
+        _counted.Clear();
+        _extended.Clear();
+        _speeds.Clear();
         try { await engine.StopAllAsync(TimeSpan.FromSeconds(3)); } catch (Exception ex) when (ex is TorrentException or IOException or OperationCanceledException or InvalidOperationException) { }
         engine.Dispose();
     }
+
+    private static readonly System.Reflection.EventInfo? MetadataEvent = typeof(TorrentManager).GetEvent("MetadataReceived", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
     private async Task AddInsideAsync(SavedTorrent saved)
     {
         try
         {
             var folder = Path.Combine(_folder, saved.Id);
-            var settings = new TorrentSettingsBuilder { CreateContainingDirectory = false, AllowDht = _route is null, AllowPeerExchange = true, MaximumConnections = 50 }.ToSettings();
-            var manager = saved.File.Length > 0 ? await _engine!.AddAsync(await Torrent.LoadAsync(saved.File), folder, settings) : await _engine!.AddAsync(MagnetLink.Parse(saved.Magnet), folder, settings);
+            var manager = saved.File.Length > 0 ? await _engine!.AddAsync(await Torrent.LoadAsync(saved.File), folder, Settings(saved)) : await _engine!.AddAsync(MagnetLink.Parse(saved.Magnet), folder, Settings(saved));
+            // Zo hoeft een magneetlink zijn inhoud maar één keer op te zoeken. MonoTorrent zou ze anders leesbaar op schijf zetten.
+            if (saved.File.Length == 0) MetadataEvent?.GetAddMethod(true)?.Invoke(manager, [(EventHandler<ReadOnlyMemory<byte>>)((_, data) => { saved.File = data.ToArray(); if (manager.Torrent is { } t) saved.Name = Clean(t.Name); _changed = true; })]);
+            await ChooseOrderAsync(manager, saved);
+            await PrioritiseAsync(manager, saved);
             _running[saved.Id] = manager;
-            if (!saved.Paused) await manager.StartAsync();
         }
         catch (Exception ex) when (ex is TorrentException or FormatException or IOException or InvalidOperationException) { Problem?.Invoke($"{saved.Name}: {ex.Message}"); }
+    }
+
+    private static Task ChooseOrderAsync(TorrentManager manager, SavedTorrent saved) =>
+        manager.ChangePickerAsync(new MonoTorrent.PiecePicking.StandardPieceRequester(new MonoTorrent.PiecePicking.PieceRequesterSettings(allowRandomised: !saved.Sequential, allowRarestFirst: !saved.Sequential)));
+
+    private static async Task PrioritiseAsync(TorrentManager manager, SavedTorrent saved)
+    {
+        if (!manager.HasMetadata) return;
+        for (int i = 0; i < manager.Files.Count; i++) await manager.SetFilePriorityAsync(manager.Files[i], (Priority)saved.Priorities.GetValueOrDefault(i, (int)Priority.Normal));
+    }
+
+    // ---- De wachtrij ----
+
+    /// <summary>Wie mag er lopen? Bovenaan de lijst gaat voor. Zuiver rekenwerk, los van de motor.</summary>
+    public static HashSet<string> Turn(IEnumerable<SavedTorrent> list, TorrentOptions options, bool stopped, Func<SavedTorrent, bool> shares)
+    {
+        var turn = new HashSet<string>();
+        if (stopped) return turn;
+        int downloads = 0, seeds = 0;
+        foreach (var t in list)
+        {
+            if (t.Paused) continue;
+            bool done = t.Done != default;
+            if (done && !shares(t)) continue;
+            if (t.Forced || (done ? seeds < Math.Max(1, options.MaxSeeds) : downloads < Math.Max(1, options.MaxDownloads))) { turn.Add(t.Id); if (!t.Forced) { if (done) seeds++; else downloads++; } }
+        }
+        return turn;
+    }
+
+    private bool Shares(SavedTorrent saved) => (saved.Own ? 2 : saved.SeedAfter ?? _options.SeedAfter) switch
+    {
+        0 => false,
+        1 => !((_options.SeedRatio > 0 && saved.Up * 100 >= SizeOf(saved) * _options.SeedRatio) || (_options.SeedMinutes > 0 && saved.Seeded >= _options.SeedMinutes * 60) || (_options.SeedRatio <= 0 && _options.SeedMinutes <= 0)),
+        _ => true
+    };
+
+    /// <summary>Hoeveel je van deze torrent wilt hebben.</summary>
+    private long SizeOf(SavedTorrent saved) => _running.TryGetValue(saved.Id, out var m) && m.Torrent is not null ? Math.Max(1, m.Files.Where(f => f.Priority != Priority.DoNotDownload).Sum(f => f.Length)) : Math.Max(1, saved.Down);
+
+    private async Task QueueInsideAsync()
+    {
+        if (_engine is null) return;
+        var turn = Turn(_saved, _options, _limits.Item3, Shares);
+        foreach (var saved in _saved.ToList())
+        {
+            if (!_running.TryGetValue(saved.Id, out var manager) || _finishing.Contains(saved.Id)) continue;
+            bool run = turn.Contains(saved.Id) && !(saved.Choose && manager.HasMetadata);
+            try
+            {
+                if (run && (manager.State is TorrentState.Stopped or TorrentState.Paused)) await manager.StartAsync();
+                else if (!run && manager.State is not (TorrentState.Stopped or TorrentState.Stopping or TorrentState.Error)) await manager.StopAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (Exception ex) when (ex is TorrentException or InvalidOperationException or OperationCanceledException) { }
+        }
     }
 
     // ---- Toevoegen en bedienen ----
 
     public static bool IsMagnet(string text) => MagnetLink.TryParse(text.Trim(), out _);
 
+    /// <param name="setup">Keuzes vooraf: bestanden, label, gepauzeerd…</param>
     /// <returns>Een foutmelding, of null.</returns>
-    public async Task<string?> AddAsync(string magnet, byte[]? file)
+    public async Task<string?> AddAsync(string magnet, byte[]? file, Action<SavedTorrent>? setup = null)
     {
-        var saved = new SavedTorrent { Id = Guid.NewGuid().ToString("N"), Key = RandomNumberGenerator.GetBytes(32), Added = DateTime.Now };
+        var saved = new SavedTorrent { Id = Guid.NewGuid().ToString("N"), Key = RandomNumberGenerator.GetBytes(32), Added = DateTime.Now, Paused = _options.StartPaused };
         string hash;
         if (file is not null)
         {
@@ -140,12 +317,13 @@ public sealed class Torrents : IDisposable
             (saved.Magnet, saved.Name, hash) = (magnet.Trim(), Clean(link.Name ?? "Magneetlink"), link.InfoHashes.V1OrV2.ToHex());
         }
         if (_saved.Any(s => HashOf(s) == hash)) return "Deze torrent staat al in je lijst.";
+        setup?.Invoke(saved);
         await _gate.WaitAsync();
         try
         {
             _saved.Add(saved);
             Save();
-            if (_engine is not null) await AddInsideAsync(saved);
+            if (_engine is not null) { await AddInsideAsync(saved); await QueueInsideAsync(); }
         }
         finally { _gate.Release(); }
         return null;
@@ -154,14 +332,49 @@ public sealed class Torrents : IDisposable
     private static string HashOf(SavedTorrent s) => s.File.Length > 0 ? Torrent.TryLoad(s.File, out var t) ? t.InfoHashes.V1OrV2.ToHex() : "" : MagnetLink.TryParse(s.Magnet, out var m) ? m.InfoHashes.V1OrV2.ToHex() : "";
     private static string Clean(string name) => FileKinds.CleanName(name);
 
-    public async Task PauseAsync(string id, bool pause)
+    public Task PauseAsync(string id, bool pause) => ChangeAsync(id, s => { s.Paused = pause; if (pause) s.Forced = false; });
+    public Task ForceAsync(string id) => ChangeAsync(id, s => (s.Paused, s.Forced) = (false, true));
+
+    /// <summary>Wijzigt een torrent en laat de wachtrij opnieuw kiezen.</summary>
+    public async Task ChangeAsync(string id, Action<SavedTorrent> change)
     {
-        if (_saved.FirstOrDefault(t => t.Id == id) is not { } saved) return;
-        saved.Paused = pause;
-        Save();
-        if (!_running.TryGetValue(id, out var manager)) return;
-        try { if (pause) await manager.StopAsync(TimeSpan.FromSeconds(3)); else await manager.StartAsync(); }
-        catch (Exception ex) when (ex is TorrentException or InvalidOperationException) { Problem?.Invoke($"{saved.Name}: {ex.Message}"); }
+        await _gate.WaitAsync();
+        try
+        {
+            if (_saved.FirstOrDefault(t => t.Id == id) is not { } saved) return;
+            bool order = saved.Sequential;
+            change(saved);
+            Save();
+            if (_running.TryGetValue(id, out var manager))
+            {
+                await manager.UpdateSettingsAsync(Settings(saved));
+                if (order != saved.Sequential) { await HaltAsync(manager); await ChooseOrderAsync(manager, saved); }
+            }
+            await QueueInsideAsync();
+        }
+        catch (Exception ex) when (ex is TorrentException or InvalidOperationException) { Problem?.Invoke(ex.Message); }
+        finally { _gate.Release(); }
+    }
+
+    private static async Task HaltAsync(TorrentManager manager) { if (manager.State != TorrentState.Stopped) await manager.StopAsync(TimeSpan.FromSeconds(3)); }
+
+    /// <summary>Kiest per bestand: niet, laag, gewoon of hoog.</summary>
+    public async Task PrioritiseAsync(string id, IReadOnlyDictionary<int, int> priorities)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_saved.FirstOrDefault(t => t.Id == id) is not { } saved) return;
+            foreach (var (index, value) in priorities) if (value == (int)Priority.Normal) saved.Priorities.Remove(index); else saved.Priorities[index] = value;
+            saved.Choose = false;
+            _asked.Remove(id);
+            // Kwam er iets bij dat nog niet binnen is, dan is de torrent niet meer klaar.
+            if (saved.Done != default && !saved.Own && _running.TryGetValue(id, out var m) && Enumerable.Range(0, m.Files.Count).Any(i => saved.Priorities.GetValueOrDefault(i, 4) != 0 && !saved.Delivered.Contains(i) && !IsPadding(m.Files[i]))) saved.Done = default;
+            Save();
+            if (_running.TryGetValue(id, out var manager)) await PrioritiseAsync(manager, saved);
+            await QueueInsideAsync();
+        }
+        finally { _gate.Release(); }
     }
 
     public async Task RemoveAsync(string id)
@@ -170,49 +383,267 @@ public sealed class Torrents : IDisposable
         try
         {
             if (_running.Remove(id, out var manager) && _engine is { } engine)
-                try { await manager.StopAsync(TimeSpan.FromSeconds(3)); await engine.RemoveAsync(manager); } catch (Exception ex) when (ex is TorrentException or InvalidOperationException) { }
+                try { await HaltAsync(manager); await engine.RemoveAsync(manager); } catch (Exception ex) when (ex is TorrentException or InvalidOperationException) { }
             _saved.RemoveAll(t => t.Id == id);
+            _counted.Remove(id); _speeds.Remove(id); _asked.Remove(id); _extended.Remove(id);
             Save();
             TryDelete(Path.Combine(_folder, id));
+            await QueueInsideAsync();
         }
         finally { _gate.Release(); }
     }
 
-    public List<TorrentRow> Rows() => _saved.OrderBy(s => s.Added).Select(s =>
+    /// <summary>Hoger of lager in de wachtrij; int.MinValue is helemaal bovenaan.</summary>
+    public async Task MoveAsync(string id, int by)
     {
-        if (!_running.TryGetValue(s.Id, out var m)) return new TorrentRow(s.Id, s.Name, "staat stil", "", "", "", "", 0);
-        var name = m.Torrent is { } t ? Clean(t.Name) : s.Name;
-        var state = _finishing.Contains(s.Id) ? "naar Bestanden…" : m.State switch
+        await _gate.WaitAsync();
+        try
         {
-            TorrentState.Metadata => "gegevens zoeken", TorrentState.Hashing or TorrentState.FetchingHashes => "nakijken", TorrentState.Downloading => m.OpenConnections == 0 ? "bronnen zoeken" : "downloaden",
-            TorrentState.Seeding => "klaar", TorrentState.Stopped or TorrentState.Paused => "gepauzeerd", TorrentState.Stopping => "stopt…", TorrentState.Error => $"fout: {m.Error?.Exception.Message}", _ => "start…"
-        };
-        return new TorrentRow(s.Id, name, state, m.Torrent is null ? "" : $"{m.PartialProgress:0.0}%", m.Torrent is null ? "" : FileKinds.SizeText(m.Torrent.Size), $"{FileKinds.SizeText(m.Monitor.DownloadRate)}/s", $"{FileKinds.SizeText(m.Monitor.UploadRate)}/s", m.OpenConnections);
-    }).ToList();
-
-    /// <summary>Elke seconde: wat klaar is, gaat naar Bestanden en verdwijnt uit de lijst.</summary>
-    public async Task CheckFinishedAsync()
-    {
-        foreach (var (id, manager) in _running.Where(r => r.Value is { Complete: true, State: TorrentState.Seeding, Torrent: not null } && _finishing.Add(r.Key)).ToList())
-        {
-            try
-            {
-                var saved = _saved.First(t => t.Id == id);
-                await manager.StopAsync(TimeSpan.FromSeconds(3));
-                foreach (var file in manager.Files.Where(f => f.Length >= 0 && !f.Path.Contains(".pad")))
-                {
-                    await using var data = SealedWriter.OpenRead(_folder, file.FullPath, saved.Key, file.Length);
-                    var added = await _files.AddAsync(data, Path.GetFileName(file.Path.Replace('\\', '/')), "torrent " + saved.Name);
-                    Finished?.Invoke(added);
-                }
-                await RemoveAsync(id);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TorrentException or InvalidOperationException) { Problem?.Invoke($"Overzetten naar Bestanden lukte niet: {ex.Message}"); }
-            finally { _finishing.Remove(id); }
+            int at = _saved.FindIndex(t => t.Id == id);
+            if (at < 0) return;
+            var saved = _saved[at];
+            _saved.RemoveAt(at);
+            _saved.Insert((int)Math.Clamp((long)at + by, 0, _saved.Count), saved);
+            Save();
+            await QueueInsideAsync();
         }
+        finally { _gate.Release(); }
     }
 
-    /// <summary>Een bron rechtstreeks opgeven; gebruikt in tests.</summary>
+    /// <summary>Leest alles opnieuw van schijf en vergelijkt het met de torrent.</summary>
+    public async Task RecheckAsync(string id)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_running.TryGetValue(id, out var manager) || !manager.HasMetadata) return;
+            await HaltAsync(manager);
+            await manager.SetNeedsHashCheckAsync();
+            await manager.HashCheckAsync(false);
+            await QueueInsideAsync();
+        }
+        catch (Exception ex) when (ex is TorrentException or InvalidOperationException) { Problem?.Invoke($"Nakijken lukte niet: {ex.Message}"); }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>Vraagt de trackers en DHT meteen om nieuwe bronnen.</summary>
+    public async Task AnnounceAsync(string id)
+    {
+        if (!_running.TryGetValue(id, out var manager)) return;
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            if (manager.CanUseDht) await manager.DhtAnnounceAsync();
+            await manager.TrackerManager.AnnounceAsync(limit.Token);
+        }
+        catch (Exception ex) when (ex is TorrentException or InvalidOperationException or OperationCanceledException) { }
+    }
+
+    public bool IsPrivate(string id) => _running.TryGetValue(id, out var m) && m.Torrent?.IsPrivate == true;
+
+    public Task ChangeTrackersAsync(string id, IEnumerable<string> add, IEnumerable<string> remove) => ChangeAsync(id, s =>
+    {
+        foreach (var url in add) { s.LessTrackers.Remove(url); if (!s.MoreTrackers.Contains(url)) s.MoreTrackers.Add(url); }
+        foreach (var url in remove) { s.MoreTrackers.Remove(url); if (!s.LessTrackers.Contains(url)) s.LessTrackers.Add(url); }
+        _extended.Remove(id);
+    });
+
+    /// <summary>Eigen trackers erbij en ongewenste eraf. Een besloten torrent mag alleen zijn eigen trackers gebruiken, dus dat kan pas als de inhoud bekend is.</summary>
+    private async Task ExtendAsync(SavedTorrent saved, TorrentManager manager)
+    {
+        if (manager.Torrent is null || !_extended.Add(saved.Id) || manager.Torrent.IsPrivate || manager.TrackerManager.Private) return;
+        var have = manager.TrackerManager.Tiers.SelectMany(t => t.Trackers).ToList();
+        foreach (var tracker in have.Where(t => saved.LessTrackers.Contains(t.Uri.OriginalString))) await manager.TrackerManager.RemoveTrackerAsync(tracker);
+        foreach (var url in TorrentOptions.Trackers(_options.ExtraTrackers).Concat(saved.MoreTrackers).Distinct().Where(u => !saved.LessTrackers.Contains(u) && have.All(h => h.Uri.OriginalString != u)))
+            try { await manager.TrackerManager.AddTrackerAsync(new Uri(url)); } catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException) { } // UDP kan niet door de VPN.
+    }
+
+    // ---- Een eigen torrent ----
+
+    public static async Task<byte[]> MakeAsync(string path, IReadOnlyList<string> trackers, string comment, bool closed, Action<double>? progress, CancellationToken stop)
+    {
+        var maker = new TorrentCreator(TorrentType.V1Only) { Comment = comment, Private = closed, CreatedBy = "" };
+        maker.PieceLength = TorrentCreator.RecommendedPieceSize(new TorrentFileSource(path).Files);
+        foreach (var tracker in trackers) maker.Announces.Add([tracker]);
+        if (progress is not null) maker.Hashed += (_, e) => progress(e.OverallCompletion);
+        return (await maker.CreateAsync(new TorrentFileSource(path), stop)).Encode();
+    }
+
+    /// <summary>Deelt eigen bestanden. FreeW3 maakt een versleutelde kopie; het origineel blijft onaangeroerd.</summary>
+    public async Task<string?> ShareAsync(byte[] torrent, string path)
+    {
+        if (_engine is null) return "Torrents staan stil. Zet eerst de VPN aan, of laat torrents zonder VPN toe.";
+        SavedTorrent? own = null;
+        if (await AddAsync("", torrent, s => (s.Own, s.Paused, own) = (true, true, s)) is { } problem) return problem;
+        try
+        {
+            foreach (var file in _running[own!.Id].Files.Where(f => f.Length > 0))
+            {
+                await using var from = File.OpenRead(File.Exists(path) ? path : Path.Combine(path, file.Path));
+                await SealedWriter.ImportAsync(_folder, file.FullPath, own.Key, from);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await RemoveAsync(own!.Id); return ex.Message; }
+        await ChangeAsync(own.Id, s => (s.Paused, s.Done) = (false, DateTime.Now));
+        return null;
+    }
+
+    // ---- Tonen ----
+
+    private static string Rate(long bytes) => bytes == 0 ? "" : $"{FileKinds.SizeText(bytes)}/s";
+    private static string Span(double seconds) => seconds switch { < 60 => $"{seconds:0} s", < 3600 => $"{seconds / 60:0} min", < 86400 => $"{(int)(seconds / 3600)} u {(int)(seconds / 60) % 60} min", < 8640000 => $"{(int)(seconds / 86400)} d {(int)(seconds / 3600) % 24} u", _ => "∞" };
+
+    public List<TorrentRow> Rows() => _saved.Select((s, i) =>
+    {
+        var row = new TorrentRow(s.Id, s.Name, "staat stil", "", "", "", "", 0) { Number = i + 1, Label = s.Label, Added = $"{s.Added:dd/MM/yyyy HH:mm}", Group = s.Paused ? TorrentGroup.Paused : TorrentGroup.Waiting };
+        if (!_running.TryGetValue(s.Id, out var m)) return row;
+        bool asks = s.Choose && m.HasMetadata, idle = m.State is TorrentState.Stopped or TorrentState.Paused;
+        var (state, group) = _finishing.Contains(s.Id) ? ("naar Bestanden…", TorrentGroup.Downloading) : m.State switch
+        {
+            TorrentState.Error => ($"fout: {m.Error?.Exception.Message}", TorrentGroup.Problem),
+            _ when asks => ("kies de bestanden", TorrentGroup.Waiting),
+            _ when idle && s.Done != default && (s.Paused || !Shares(s)) => ("klaar", TorrentGroup.Finished),
+            _ when idle && s.Paused => ("gepauzeerd", TorrentGroup.Paused),
+            _ when idle => (_limits.Item3 ? "gepland stil" : "in de wachtrij", TorrentGroup.Waiting),
+            TorrentState.Metadata => ("inhoud zoeken", TorrentGroup.Downloading), TorrentState.Hashing or TorrentState.FetchingHashes => ("nakijken", TorrentGroup.Downloading),
+            TorrentState.Downloading => (m.OpenConnections == 0 ? "bronnen zoeken" : "downloaden", TorrentGroup.Downloading),
+            TorrentState.Seeding => ("delen", TorrentGroup.Sharing), TorrentState.Stopping => ("stopt…", TorrentGroup.Paused), _ => ("start…", TorrentGroup.Waiting)
+        };
+        long size = m.Torrent is null ? 0 : SizeOf(s), down = m.Monitor.DownloadRate;
+        double done = m.PartialProgress;
+        return row with
+        {
+            Name = m.Torrent is { } t ? Clean(t.Name) : s.Name, State = state, Group = group, Done = m.Torrent is null ? "" : $"{done:0.0}%", Size = m.Torrent is null ? "" : FileKinds.SizeText(size), Down = Rate(down), Up = Rate(m.Monitor.UploadRate), Peers = m.OpenConnections,
+            Ratio = m.Torrent is null ? "" : $"{(double)s.Up / size:0.00}", Left = m.State == TorrentState.Downloading && done < 100 ? down > 0 ? Span(size * (1 - done / 100) / down) : "∞" : ""
+        };
+    }).ToList();
+
+    private static bool IsPadding(ITorrentManagerFile file) => file.Path.Contains(".pad");
+    public static readonly (int Value, string Text)[] Levels = [(0, "niet"), (2, "laag"), (4, "gewoon"), (8, "hoog")];
+
+    public List<TorrentFileRow> FilesOf(string id) => _running.TryGetValue(id, out var m) && m.Torrent is not null
+        ? m.Files.Select((f, i) => (f, i)).Where(x => !IsPadding(x.f)).Select(x => new TorrentFileRow(x.i, x.f.Path, FileKinds.SizeText(x.f.Length), x.f.Length == 0 ? "100%" : $"{x.f.BitField.PercentComplete:0}%", Levels.FirstOrDefault(l => l.Value == (int)x.f.Priority, Levels[2]).Text)).ToList() : [];
+
+    public async Task<List<TorrentPeerRow>> PeersOfAsync(string id) => _running.TryGetValue(id, out var m)
+        ? (await m.GetPeersAsync()).Select(p => new TorrentPeerRow($"{p.Uri.Host}:{p.Uri.Port}", p.ClientApp.Client.ToString(), $"{p.BitField.PercentComplete:0}%", Rate(p.Monitor.DownloadRate), Rate(p.Monitor.UploadRate),
+            string.Join(", ", new[] { p.ConnectionDirection == Direction.Incoming ? "klopte zelf aan" : "", p.EncryptionType == EncryptionType.PlainText ? "" : "versleuteld", p.IsSeeder ? "heeft alles" : "" }.Where(x => x.Length > 0)))).OrderByDescending(p => p.Has.Length).ToList() : [];
+
+    public List<TorrentTrackerRow> TrackersOf(string id)
+    {
+        if (!_running.TryGetValue(id, out var m)) return [];
+        var rows = m.TrackerManager.Tiers.SelectMany(t => t.Trackers.Select(k => new TorrentTrackerRow(k.Uri.OriginalString,
+            k.Status switch { MonoTorrent.Trackers.TrackerState.Ok => "werkt", MonoTorrent.Trackers.TrackerState.Connecting => "verbinden…", MonoTorrent.Trackers.TrackerState.Offline => "antwoordt niet", MonoTorrent.Trackers.TrackerState.InvalidResponse => $"fout: {k.FailureMessage}", _ => "nog niet gevraagd" },
+            t.ScrapeInfo.Values.FirstOrDefault() is var s && s.Complete + s.Incomplete > 0 ? $"{s.Complete} volledig, {s.Incomplete} bezig" : ""))).ToList();
+        rows.Add(new("DHT", m.CanUseDht && _engine?.Settings.DhtEndPoint is not null ? "aan" : _route is not null ? "kan niet door de VPN" : "uit", ""));
+        rows.Add(new("Bronnen via bronnen (PEX)", m.Settings.AllowPeerExchange && m.Torrent?.IsPrivate != true ? "aan" : "uit", ""));
+        return rows;
+    }
+
+    /// <summary>Alles over één torrent, als tekst.</summary>
+    public async Task<string> AboutAsync(string id)
+    {
+        if (_saved.FirstOrDefault(t => t.Id == id) is not { } s) return "";
+        var lines = new List<string> { $"Binnengehaald: {FileKinds.SizeText(s.Down)}    Gedeeld: {FileKinds.SizeText(s.Up)}    Tijd gedeeld: {Span(s.Seeded)}" };
+        if (_running.TryGetValue(id, out var m))
+        {
+            var peers = await m.GetPeersAsync();
+            if (m.Torrent is { } t)
+            {
+                var copies = new int[m.Bitfield.Length];
+                foreach (var peer in peers) for (int i = 0; i < copies.Length && i < peer.BitField.Length; i++) if (peer.BitField[i]) copies[i]++;
+                int least = copies.Min();
+                lines.Add($"Beschikbaar bij verbonden bronnen: {least + (double)copies.Count(c => c > least) / copies.Length:0.00} kopieën");
+                lines.Add($"Stukken: {m.Bitfield.TrueCount} van {m.Bitfield.Length}, elk {FileKinds.SizeText(t.PieceLength)}    Afgekeurd: {m.HashFails}");
+                if (t.IsPrivate) lines.Add("Besloten torrent: alleen de eigen trackers, geen DHT.");
+                if (t.Comment.Length > 0) lines.Add($"Opmerking: {t.Comment}");
+                if (t.CreatedBy.Length > 0 || t.CreationDate.Year > 1980) lines.Add($"Gemaakt: {t.CreationDate:dd/MM/yyyy} {t.CreatedBy}");
+            }
+            lines.Add($"Bronnen: {m.OpenConnections} verbonden, {m.Peers.Available} bekend");
+            lines.Add($"Hash: {m.InfoHashes.V1OrV2.ToHex().ToLowerInvariant()}");
+        }
+        lines.Add($"Toegevoegd: {s.Added:dd/MM/yyyy HH:mm}" + (s.Done == default ? "" : $"    Klaar: {s.Done:dd/MM/yyyy HH:mm}"));
+        return string.Join("\n", lines);
+    }
+
+    public string MagnetOf(string id)
+    {
+        if (_saved.FirstOrDefault(t => t.Id == id) is not { } s) return "";
+        if (s.Magnet.Length > 0) return s.Magnet;
+        if (!Torrent.TryLoad(s.File, out var t)) return "";
+        return new MagnetLink(t.InfoHashes, t.Name, t.IsPrivate ? null : t.AnnounceUrls.SelectMany(u => u).ToList()).ToV1String();
+    }
+
+    // ---- Elke seconde ----
+
+    private void Count(double seconds)
+    {
+        foreach (var saved in _saved)
+        {
+            if (!_running.TryGetValue(saved.Id, out var m)) continue;
+            var (down, up) = _counted.GetValueOrDefault(saved.Id);
+            var now = (m.Monitor.DataBytesReceived, m.Monitor.DataBytesSent);
+            if (now.DataBytesReceived < down || now.DataBytesSent < up) (down, up) = (0, 0); // De motor telt na een nieuwe start weer vanaf nul.
+            if (now != (down, up)) { saved.Down += now.DataBytesReceived - down; saved.Up += now.DataBytesSent - up; _counted[saved.Id] = now; _changed = true; }
+            if (m.State == TorrentState.Seeding && seconds > 0) { saved.Seeded += (int)Math.Round(seconds); _changed = true; }
+            if (seconds > 0) Note(saved.Id, m.Monitor.DownloadRate, m.Monitor.UploadRate);
+        }
+        if (seconds > 0) Note("", Speed.Down, Speed.Up);
+        void Note(string id, long d, long u) { if (!_speeds.TryGetValue(id, out var q)) _speeds[id] = q = new(); q.Enqueue((d, u)); if (q.Count > 300) q.Dequeue(); }
+    }
+
+    /// <summary>Elke seconde: wat klaar is, gaat naar Bestanden; de wachtrij en het tijdplan schuiven op.</summary>
+    public async Task CheckFinishedAsync()
+    {
+        if (_engine is null) return;
+        var now = DateTime.UtcNow;
+        double passed = _lastTick == default ? 1 : Math.Min(5, (now - _lastTick).TotalSeconds);
+        _lastTick = now;
+        Count(passed);
+        if (_limits != _options.Limits(DateTime.Now)) await ApplyAsync();
+        bool finished = false;
+        foreach (var (id, manager) in _running.ToList())
+        {
+            if (_saved.FirstOrDefault(t => t.Id == id) is not { } saved || manager.Torrent is null) continue;
+            if (saved.Choose) { if (_asked.Add(id)) { await QueueAsync(); Choosing?.Invoke(saved); } continue; }
+            await ExtendAsync(saved, manager);
+            if (saved.Own || saved.Done != default || manager.State is not (TorrentState.Downloading or TorrentState.Seeding)) continue;
+            if (!_finishing.Add(id)) continue;
+            try
+            {
+                bool all = true;
+                for (int i = 0; i < manager.Files.Count; i++)
+                {
+                    var file = manager.Files[i];
+                    if (saved.Delivered.Contains(i) || file.Priority == Priority.DoNotDownload || IsPadding(file)) continue;
+                    if (file.Length > 0 && !file.BitField.AllTrue) { all = false; continue; }
+                    if (_engine is { } engine) await engine.DiskManager.FlushAsync(manager);
+                    StoredFile added;
+                    await using (var data = SealedWriter.OpenRead(_folder, file.FullPath, saved.Key, file.Length)) added = await _files.AddAsync(data, Path.GetFileName(file.Path.Replace('\\', '/')), "torrent " + saved.Name);
+                    saved.Delivered.Add(i);
+                    Save();
+                    Finished?.Invoke(added);
+                }
+                if (!all || manager.State != TorrentState.Seeding) continue;
+                (saved.Done, finished) = (DateTime.Now, true);
+                Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TorrentException or InvalidOperationException)
+            {
+                saved.Paused = true; // Anders probeert het elke seconde opnieuw.
+                Problem?.Invoke($"Overzetten naar Bestanden lukte niet: {ex.Message}");
+            }
+            finally { _finishing.Remove(id); }
+        }
+        // Klaar met delen: uit de lijst, tenzij je alles wilt houden.
+        foreach (var saved in _saved.Where(s => s.Done != default && !s.Own && !s.Paused && !Shares(s)).ToList())
+            if (_options.KeepFinished) { if (_running.TryGetValue(saved.Id, out var m) && m.State != TorrentState.Stopped) await QueueAsync(); } else await RemoveAsync(saved.Id);
+        if (finished) { await QueueAsync(); if (_saved.All(s => s.Done != default || s.Paused)) AllDone?.Invoke(); }
+        if (_changed && DateTime.UtcNow - _lastSave > TimeSpan.FromMinutes(1)) Save();
+    }
+
+    private async Task QueueAsync() { await _gate.WaitAsync(); try { await QueueInsideAsync(); } finally { _gate.Release(); } }
+
+    /// <summary>Een bron rechtstreeks opgeven.</summary>
     public async Task AddPeerAsync(string id, string address) { if (_running.TryGetValue(id, out var manager)) await manager.AddPeerAsync(new PeerInfo(new Uri(address))); }
     public IReadOnlyList<SavedTorrent> Saved => _saved;
 
@@ -223,6 +654,8 @@ public sealed class Torrents : IDisposable
     public void Dispose()
     {
         if (_engine is not { } engine) return;
+        Count(0);
+        if (_changed) try { Save(); } catch (IOException) { }
         _engine = null;
         try { engine.StopAllAsync(TimeSpan.FromSeconds(1)).Wait(1500); } catch (AggregateException) { }
         engine.Dispose();
@@ -233,7 +666,7 @@ public sealed class Torrents : IDisposable
         public async ReusableTask<Socket> ConnectAsync(Uri uri, CancellationToken token)
         {
             // Een vreemde torrent mag niet bij toestellen in je thuisnetwerk aankloppen.
-            if (!owner.AllowLocalPeers && Firewall.IsLocal(uri.IdnHost)) throw new SocketException((int)SocketError.AccessDenied);
+            if (owner.Refuses(uri.IdnHost)) throw new SocketException((int)SocketError.AccessDenied);
             try { return await Socks.ConnectAsync(owner._route, uri.IdnHost.Trim('[', ']'), uri.Port, token).ConfigureAwait(false); }
             catch (IOException) { throw new SocketException((int)SocketError.HostUnreachable); }
         }
@@ -324,6 +757,17 @@ public sealed class Torrents : IDisposable
         public ReusableTask MoveAsync(ITorrentManagerFile file, string fullPath, bool overwrite) => throw new NotSupportedException();
         public ReusableTask SetMaximumOpenFilesAsync(int maximumOpenFiles) { MaximumOpenFiles = Math.Max(1, maximumOpenFiles); return ReusableTask.CompletedTask; }
         public void Dispose() { foreach (var stream in _open.Values) stream.Dispose(); _open.Clear(); }
+
+        /// <summary>Zet een gewoon bestand versleuteld op zijn plaats, om het te delen.</summary>
+        public static async Task ImportAsync(string root, string fullPath, byte[] key, Stream from)
+        {
+            var (_, disk, start) = Place(root, fullPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(disk)!);
+            await using var to = new FileStream(disk, FileMode.Create, FileAccess.Write);
+            var buffer = new byte[1 << 20];
+            long at = 0;
+            for (int n; (n = await from.ReadAtLeastAsync(buffer, buffer.Length, false)) > 0; at += n) { Mask(key, start, at, buffer.AsSpan(0, n)); await to.WriteAsync(buffer.AsMemory(0, n)); }
+        }
 
         public static Stream OpenRead(string root, string fullPath, byte[] key, long length)
         {

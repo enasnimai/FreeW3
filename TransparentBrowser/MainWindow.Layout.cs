@@ -29,6 +29,7 @@ public partial class MainWindow
         ShowInstallButton();
         BackButton.IsEnabled = core?.CanGoBack == true;
         ForwardButton.IsEnabled = core?.CanGoForward == true;
+        SiteResetButton.IsEnabled = !_resetting && VisiblePage is not null;
         FavoriteButton.Content = _settings.Favorites.Any(f => f.Url == core?.Source) ? "\uE735" : "\uE734";
     }
 

@@ -187,6 +187,7 @@ public partial class MainWindow
             _ = GuardSocketsAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
             tab.Unsaved = tab.NeedsVlc = false;
+            tab.Videos.Clear();
             (tab.Blocked, tab.Refused, tab.FirewallCode) = (0, 0, "");
             (tab.Answer, tab.Security) = (null, "");
             tab.Float?.Refresh();
@@ -195,7 +196,8 @@ public partial class MainWindow
             ShowAddress(args.Uri);
             ShowPanel();
         };
-        core.WebResourceResponseReceived += (_, args) => OnAnswer(tab, args);
+        core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
@@ -296,7 +298,9 @@ public partial class MainWindow
             using var json = JsonDocument.Parse(args.WebMessageAsJson);
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("tb", out var kind)
-                || kind.ValueKind != JsonValueKind.String || kind.GetString() != "hide") return;
+                || kind.ValueKind != JsonValueKind.String) return;
+            if (kind.GetString() == "pick") { OnPicked(core, root.GetProperty("selector").GetString() ?? ""); return; }
+            if (kind.GetString() != "hide") return;
             List<string> Names(string name) => root.GetProperty(name).EnumerateArray().Select(x => x.GetString() ?? "").ToList();
             var css = _filters.HidingCss(args.Source, Names("classes"), Names("ids"), root.GetProperty("first").GetBoolean());
             if (css.Length > 0) reply(JsonSerializer.Serialize(new { tbCss = css }));
@@ -338,6 +342,7 @@ public partial class MainWindow
     {
         AllowSiteItem.IsEnabled = IsWebUri(_browser?.CoreWebView2?.Source ?? "");
         AllowSiteItem.IsChecked = _settings.IsSiteAllowed(_browser?.CoreWebView2?.Source);
+        UndoBlockItem.IsEnabled = _ownBlocks.Count > 0;
     }
 
     private void AllowSite_Click(object sender, RoutedEventArgs e)
@@ -445,12 +450,39 @@ public partial class MainWindow
         await StopBrowserAsync();
         EndExpertSession(); // Een sessie is helemaal privé of helemaal niet.
         _firewallHits.Clear();
+        if (_settings.PrivacyEnabled) ClosePrivateTabs();
+        else _beforePrivate = _tabs.Concat(_floats.Select(f => f.Tab)).Where(t => t.Inner is null && t.StartUrl is not null && !DocPage.Is(t.StartUrl)).Select(t => t.StartUrl!).ToList();
         _settings.PrivacyEnabled = !_settings.PrivacyEnabled;
         if (_strictMode) StartExpertSession();
         _settings.Save();
         if (_settings.VpnEnabled && _route is null) return; // VPN niet verbonden: niets laden.
         await StartBrowserAsync();
     });
+
+    private List<string> _beforePrivate = [];
+
+    /// <summary>Privacy gaat uit: alles wat daarin openstond, sluit. Wat er daarvoor open was, komt terug. De motor moet gestopt zijn.</summary>
+    private void ClosePrivateTabs()
+    {
+        static bool Leaves(BrowserTab tab) => tab.Inner is null or ToolPage or PlayerPage or IrcPage or SshPage; // Bestanden, Cookies, Torrents en zo tonen niets uit de sessie.
+        foreach (var window in _floats.Where(f => Leaves(f.Tab)).ToList()) window.Close();
+        foreach (var tab in _tabs.Where(Leaves).ToList())
+        {
+            _tabs.Remove(tab);
+            tab.Shut();
+            tab.Page?.Stop();
+            StopInner(tab);
+            if (tab.Inner is { } inner) BrowserHost.Children.Remove(inner);
+            if (DocPage.Of(tab.StartUrl) is { } document) DocPage.Remove(document);
+        }
+        _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
+        _history.Remove(_history.Entries.Where(e => e.Private).ToList());
+        _traffic.Clear();
+        for (int i = 0; i < _beforePrivate.Count; i++)
+            _tabs.Insert(i, new BrowserTab(_beforePrivate[i]) { Title = StartPage.Is(_beforePrivate[i]) ? StartPage.TitleOf(_beforePrivate[i]) : new Uri(_beforePrivate[i]).Host });
+        (_beforePrivate, _resume) = ([], 0);
+        if (_tabs.All(t => t.Inner is not null)) _tabs.Insert(0, new BrowserTab(_settings.HomePage) { Title = StartPage.Is(_settings.HomePage) ? StartPage.TitleOf(_settings.HomePage) : new Uri(_settings.HomePage).Host });
+    }
 
     private void ApplyTrackingLevel(CoreWebView2 core) => core.Profile.PreferredTrackingPreventionLevel =
         _settings.PrivacyEnabled ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced;
@@ -586,7 +618,7 @@ public partial class MainWindow
         SetCaption(LockButton, "Op slot");
         SetCaption(NetworkButton, "Netwerk");
         SetCaption(ToolsButton, "Tools");
-        foreach (var shortcut in Shortcuts()) shortcut.Visibility = ToolsButton.Visibility;
+        SetCaption(SiteResetButton, "Reset");
         SetCaption(EngineButton, _engineRestartNeeded ? "Update: herstart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
         EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded || _offer is not null ? "AccentButtonStyle" : "DefaultButtonStyle");
         if (_settings.VpnEnabled && _route is null) VpnButton.SetResourceReference(BackgroundProperty, "SystemFillColorCriticalBrush");

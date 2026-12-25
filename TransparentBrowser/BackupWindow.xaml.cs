@@ -26,7 +26,7 @@ public partial class BackupWindow : Window
         bool make = source is null;
         Title = HeadText.Text = make ? "Back-up maken" : "Back-up terugzetten";
         IntroText.Text = make
-            ? "Instellingen, favorieten, firewallregels, SSH-servers met hun sleutels en extensies gaan altijd mee.\n\nNiet in de back-up: cookies en wachtwoorden die de browsermotor bewaart (je meldt je opnieuw aan), je WireGuard-bestand, onvolledige torrents, en LibreOffice en VLC."
+            ? "Instellingen, favorieten, firewallregels, SSH-servers met hun sleutels, de wachtwoordkluis en extensies gaan altijd mee.\n\nNiet in de back-up: cookies en wachtwoorden die de browsermotor bewaart (je meldt je opnieuw aan), je WireGuard-bestand, onvolledige torrents, en LibreOffice en VLC."
             : $"{Path.GetFileName(source)}\n\nJe instellingen, favorieten, regels, geschiedenis, SSH-servers en extensies worden vervangen door die uit de back-up. Bestanden in FreeW3 blijven staan; die uit de back-up komen erbij.";
         FilesBox.Content = $"Bestanden in FreeW3 ({store.Files.Count}, samen {FileKinds.SizeText(store.Files.Sum(f => f.Size))})";
         PasswordLabel.Text = make ? "Wachtwoord voor deze back-up. Zonder dit wachtwoord kan niemand hem nog openen, ook jij niet." : "Wachtwoord van de back-up";

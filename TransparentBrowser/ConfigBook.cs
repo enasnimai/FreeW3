@@ -114,7 +114,7 @@ public static class ConfigBook
         new("Logging", "Logboek bijhouden, zonder bezochte adressen."),
         new("KeepPages", "Bezochte pagina's in de geschiedenis."), new("KeepTools", "Resultaten van tools in de geschiedenis."), new("KeepExpert", "Sessies in Pro Mode in de geschiedenis."),
         new("HistoryDays", "Hoeveel dagen de geschiedenis blijft. 0 is altijd.") { Min = 0, Max = 3650 },
-        new("TorrentOnlyVpn", "Torrents werken alleen met de VPN aan."),
+        new("TorrentOnlyVpn", "Torrents werken alleen met de VPN aan."), new("Torrent", "Snelheid, wachtrij, delen en de rest.") { Elsewhere = "Torrents, Instellingen", Internal = true, Hidden = true },
         new("IrcServer", "Server voor IRC.") { Check = Host }, new("IrcPort", "Poort voor IRC.") { Min = 1, Max = 65535 }, new("IrcSecure", "Versleuteld verbinden met IRC."), new("IrcNick", "Bijnaam op IRC.") { Check = Word }, new("IrcChannels", "Kanalen om te openen.") { Check = Short },
         new("ToolShortcuts", "Snelkoppelingen naast Tools.") { Elsewhere = "het menu Tools" }, new("WakeAddress", "Laatst gebruikt MAC-adres bij Wake-on-LAN.") { Elsewhere = "Wake-on-LAN" },
         new("ShowPlaces", "Land en provider in het netwerkpaneel."), new("TrafficFloating", "Netwerkpaneel in een los venster.") { Elsewhere = "het netwerkpaneel", Internal = true }, new("TrafficMaximized", "Los netwerkpaneel op volledige grootte.") { Elsewhere = "het netwerkpaneel", Internal = true },

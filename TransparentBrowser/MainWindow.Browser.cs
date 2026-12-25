@@ -445,12 +445,39 @@ public partial class MainWindow
         await StopBrowserAsync();
         EndExpertSession(); // Een sessie is helemaal privé of helemaal niet.
         _firewallHits.Clear();
+        if (_settings.PrivacyEnabled) ClosePrivateTabs();
+        else _beforePrivate = _tabs.Concat(_floats.Select(f => f.Tab)).Where(t => t.Inner is null && t.StartUrl is not null && !DocPage.Is(t.StartUrl)).Select(t => t.StartUrl!).ToList();
         _settings.PrivacyEnabled = !_settings.PrivacyEnabled;
         if (_strictMode) StartExpertSession();
         _settings.Save();
         if (_settings.VpnEnabled && _route is null) return; // VPN niet verbonden: niets laden.
         await StartBrowserAsync();
     });
+
+    private List<string> _beforePrivate = [];
+
+    /// <summary>Privacy gaat uit: alles wat daarin openstond, sluit. Wat er daarvoor open was, komt terug. De motor moet gestopt zijn.</summary>
+    private void ClosePrivateTabs()
+    {
+        static bool Leaves(BrowserTab tab) => tab.Inner is null or ToolPage or PlayerPage or IrcPage or SshPage; // Bestanden, Cookies, Torrents en zo tonen niets uit de sessie.
+        foreach (var window in _floats.Where(f => Leaves(f.Tab)).ToList()) window.Close();
+        foreach (var tab in _tabs.Where(Leaves).ToList())
+        {
+            _tabs.Remove(tab);
+            tab.Shut();
+            tab.Page?.Stop();
+            StopInner(tab);
+            if (tab.Inner is { } inner) BrowserHost.Children.Remove(inner);
+            if (DocPage.Of(tab.StartUrl) is { } document) DocPage.Remove(document);
+        }
+        _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
+        _history.Remove(_history.Entries.Where(e => e.Private).ToList());
+        _traffic.Clear();
+        for (int i = 0; i < _beforePrivate.Count; i++)
+            _tabs.Insert(i, new BrowserTab(_beforePrivate[i]) { Title = StartPage.Is(_beforePrivate[i]) ? StartPage.TitleOf(_beforePrivate[i]) : new Uri(_beforePrivate[i]).Host });
+        (_beforePrivate, _resume) = ([], 0);
+        if (_tabs.All(t => t.Inner is not null)) _tabs.Insert(0, new BrowserTab(_settings.HomePage) { Title = StartPage.Is(_settings.HomePage) ? StartPage.TitleOf(_settings.HomePage) : new Uri(_settings.HomePage).Host });
+    }
 
     private void ApplyTrackingLevel(CoreWebView2 core) => core.Profile.PreferredTrackingPreventionLevel =
         _settings.PrivacyEnabled ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced;

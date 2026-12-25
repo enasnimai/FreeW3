@@ -22,6 +22,7 @@
     <Compile Include="..\TransparentBrowser\IrcClient.cs" />
     <Compile Include="..\TransparentBrowser\SshSession.cs" />
     <Compile Include="..\TransparentBrowser\Torrents.cs" />
+    <Compile Include="..\TransparentBrowser\TorrentOptions.cs" />
     <Compile Include="..\TransparentBrowser\CookieRule.cs" />
     <Compile Include="..\TransparentBrowser\FavoriteBook.cs" />
     <Compile Include="..\TransparentBrowser\Firewall.cs" />

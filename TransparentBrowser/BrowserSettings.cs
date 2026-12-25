@@ -108,6 +108,7 @@ public sealed class BrowserSettings
     /// <summary>Mogen programma's van Windows een bestand uit de container openen?</summary>
     public bool WindowsApps { get; set; }
     public bool TorrentOnlyVpn { get; set; } = true;
+    public TorrentOptions Torrent { get; set; } = new();
     public string IrcServer { get; set; } = "irc.libera.chat";
     public int IrcPort { get; set; } = 6697;
     public string IrcNick { get; set; } = "";

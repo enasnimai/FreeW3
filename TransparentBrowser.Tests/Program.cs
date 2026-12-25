@@ -799,6 +799,49 @@ foreach (bool local in (bool[])[true, false])
         for (int i = 0; i < 80 && (local ? knocks == 0 : i < 40); i++) await Task.Delay(100);
         Check(local ? "Torrent: de proef merkt een verbinding met een toestel thuis" : "Torrent: klopt niet aan bij toestellen thuis", local ? knocks > 0 : knocks == 0 && seed.OpenConnections == 0);
     }
+// ---- Torrent: instellingen, wachtrij, kiezen en zelf delen ----
+{
+    var plan = new TorrentOptions { Planned = true, PlanFrom = "22:00", PlanTo = "06:00", PlanDays = 1, MaxDown = 900, SlowDown = 100, SlowUp = 10 }; // Alleen maandagnacht.
+    Check("Torrent: tijdplan over middernacht", plan.InPlan(new(2026, 12, 21, 23, 0, 0)) && plan.InPlan(new(2026, 12, 22, 5, 59, 0)) && !plan.InPlan(new(2026, 12, 22, 6, 0, 0)) && !plan.InPlan(new(2026, 12, 22, 23, 0, 0)) && !plan.InPlan(new(2026, 12, 21, 5, 0, 0)));
+    Check("Torrent: snelheid volgens plan", plan.Limits(new(2026, 12, 21, 23, 0, 0)) == (100, 10, false) && plan.Limits(new(2026, 12, 22, 12, 0, 0)) == (900, 0, false)); plan.PlanStops = true; Check("Torrent: stil volgens plan", plan.Limits(new(2026, 12, 21, 23, 0, 0)).Stop);
+    IpFilter Filter(string x) => IpFilter.Parse(new MemoryStream(System.Text.Encoding.Latin1.GetBytes(x)));
+    var filter = Filter("# lijst\n001.002.003.000 - 001.002.003.255 , 000 , slecht\n010.000.000.000 - 010.255.255.255 , 200 , mag\nBedrijf: x:5.6.7.8-5.6.7.9\n9.9.0.0/16\n8.8.8.8\nonzin\n");
+    Check("Torrent: blokkeerlijst", filter.Count == 4 && filter.Blocks("1.2.3.77") && !filter.Blocks("1.2.4.0") && !filter.Blocks("10.1.1.1") && filter.Blocks("5.6.7.9") && !filter.Blocks("5.6.7.10") && filter.Blocks("9.9.255.1") && filter.Blocks("::ffff:8.8.8.8") && !filter.Blocks("8.8.8.9") && !filter.Blocks("voorbeeld.be"));
+    using (var packed = new MemoryStream()) { using (var gz = new System.IO.Compression.GZipStream(packed, System.IO.Compression.CompressionMode.Compress, true)) gz.Write("1.1.1.1\n"u8); packed.Position = 0; Check("Torrent: blokkeerlijst in gzip", IpFilter.Parse(packed).Blocks("1.1.1.1")); }
+    bool noList = false; try { Filter("<html>niet gevonden</html>"); } catch (InvalidDataException) { noList = true; } Check("Torrent: geen blokkeerlijst geweigerd", noList);
+    var feed = FeedItem.Parse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<?xml version='1.0'?><!DOCTYPE a [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><rss xmlns:t='http://x/'><channel><title>K</title><item><title>Debian 13 amd64</title><link>https://a.be/1</link><enclosure url='https://a.be/1.torrent'/></item><item><title>Debian 12 beta</title><link>https://a.be/2</link><t:torrent><t:magnetURI>magnet:?xt=urn:btih:abc</t:magnetURI></t:torrent></item><item><title>Fout</title><link>file:///c:/x</link></item></channel></rss>")));
+    Check("Torrent: RSS lezen", feed.Count == 2 && feed[0].Link.EndsWith(".torrent") && feed[1].Link.StartsWith("magnet:") && feed[0].Fits("debian amd64", "beta") && !feed[1].Fits("debian", "beta") && feed[1].Fits("*", "") && !feed[0].Fits("", ""));
+    SavedTorrent Q(string id, bool paused = false, bool forced = false, bool ready = false) => new() { Id = id, Paused = paused, Forced = forced, Done = ready ? DateTime.Now : default };
+    var queue = new[] { Q("a"), Q("b", paused: true), Q("c"), Q("d"), Q("e", forced: true), Q("s1", ready: true), Q("s2", ready: true) };
+    Check("Torrent: wachtrij", Torrents.Turn(queue, new() { MaxDownloads = 2, MaxSeeds = 1 }, false, _ => true).SetEquals(["a", "c", "e", "s1"]) && Torrents.Turn(queue, new(), true, _ => true).Count == 0 && Torrents.Turn(queue, new() { MaxDownloads = 1 }, false, _ => false).SetEquals(["a", "e"]));
+
+    int FreePort() { using var l = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp); l.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)); return ((System.Net.IPEndPoint)l.LocalEndPoint!).Port; }
+    int sharePort = FreePort(); string aRoot = Path.Combine(tdir, "geef"), bRoot = Path.Combine(tdir, "krijg");
+    var made = await Torrents.MakeAsync(Path.Combine(tdir, "bron"), ["http://127.0.0.1:9/announce"], "mijn opmerking", false, null, default);
+    using var giver = new Torrents(aRoot, new FileStore(aRoot), new() { Listen = true, Port = sharePort, Dht = false }) { AllowLocalPeers = true }; giver.Problem += m => Console.WriteLine("   geef: " + m);
+    Check("Torrent: delen vraagt een draaiende motor", await giver.ShareAsync(made, Path.Combine(tdir, "bron")) is not null && !giver.Any);
+    await giver.StartAsync(null); var refused = await giver.ShareAsync(made, Path.Combine(tdir, "bron")); for (int i = 0; i < 100 && giver.Rows()[0].State != "delen"; i++) { await giver.CheckFinishedAsync(); await Task.Delay(100); }
+    Check($"Torrent: zelf gemaakt en gedeeld ({refused} {giver.Rows()[0].State} {giver.Rows()[0].Done})", refused is null && giver.Rows()[0] is { State: "delen", Group: TorrentGroup.Sharing });
+    Check("Torrent: eigen bestanden staan versleuteld klaar", Directory.GetFiles(aRoot, "*", SearchOption.AllDirectories).All(f => !System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(f)).Contains("TORRENTGEHEIM")));
+
+    var bStore = new FileStore(bRoot); var bOptions = new TorrentOptions { Dht = false, KeepFinished = true, Encryption = 2 }; bool allDone = false; SavedTorrent? asked = null;
+    using var taker = new Torrents(bRoot, bStore, bOptions) { AllowLocalPeers = true }; taker.Problem += m => Console.WriteLine("   krijg: " + m); taker.AllDone += () => allDone = true; taker.Choosing += s => asked = s;
+    async Task Run(Func<bool> until) { for (int i = 0; i < 300 && !until(); i++) { if (i % 20 == 0) foreach (var s in taker.Saved.ToList()) await taker.AddPeerAsync(s.Id, $"ipv4://127.0.0.1:{sharePort}"); await taker.CheckFinishedAsync(); await giver.CheckFinishedAsync(); await Task.Delay(100); } }
+    var link = giver.MagnetOf(giver.Saved[0].Id); await taker.StartAsync(null);
+    await taker.AddAsync(link, null, s => { s.Choose = true; s.Label = "proef"; s.Sequential = true; }); await Run(() => asked is not null); var bid = taker.Saved[0].Id;
+    Check($"Torrent: magneetlink vraagt eerst welke bestanden ({taker.Rows()[0].State})", asked is not null && taker.Rows()[0].State == "kies de bestanden" && bStore.Files.Count == 0 && taker.Saved[0].File.Length > 0);
+    var names = taker.FilesOf(bid); await taker.PrioritiseAsync(bid, names.ToDictionary(f => f.Index, f => f.Name.EndsWith("lees.txt") ? 8 : 0)); await Run(() => allDone);
+    Check($"Torrent: alleen het gekozen bestand kwam binnen ({string.Join(' ', bStore.Files.Select(f => f.Name))}, {taker.Rows()[0].State})", bStore.Files.Count == 1 && bStore.Files[0].Name == "lees.txt" && taker.Rows()[0] is { State: "klaar", Label: "proef" });
+    allDone = false; await taker.PrioritiseAsync(bid, names.ToDictionary(f => f.Index, _ => 4)); await Run(() => allDone);
+    Check($"Torrent: later de rest erbij, niets dubbel ({string.Join(' ', bStore.Files.Select(f => f.Name))})", allDone && bStore.Files.Count == 3 && All(bStore.Open(bStore.Files.First(f => f.Name == "groot.bin"))).AsSpan().SequenceEqual(tdata));
+    Check($"Torrent: teller {taker.Saved[0].Down} / {giver.Saved[0].Up}", taker.Saved[0].Down >= 3_200_000 && giver.Saved[0].Up >= 3_200_000 && (await taker.AboutAsync(bid)).Contains("Hash:"));
+    await taker.ChangeAsync(bid, s => s.SeedAfter = 2); for (int i = 0; i < 50 && taker.Rows()[0].State != "delen"; i++) await Task.Delay(100); Check($"Torrent: blijven delen op verzoek ({taker.Rows()[0].State})", taker.Rows()[0].State == "delen");
+    await taker.RecheckAsync(bid); for (int i = 0; i < 50 && taker.Rows()[0].State != "delen"; i++) await Task.Delay(100); Check($"Torrent: opnieuw nakijken ({taker.Rows()[0].Done})", taker.Rows()[0].Done.StartsWith("100"));
+    await taker.ChangeTrackersAsync(bid, ["http://127.0.0.1:9/extra"], ["http://127.0.0.1:9/announce"]); await taker.CheckFinishedAsync(); var trackers = taker.TrackersOf(bid).Select(x => x.Address).ToList(); Check($"Torrent: trackers wijzigen ({string.Join(' ', trackers)})", trackers.Contains("http://127.0.0.1:9/extra") && !trackers.Contains("http://127.0.0.1:9/announce"));
+    bOptions.MaxDown = 77; bOptions.UseBlocklist = true; taker.SetFilter(new MemoryStream("127.0.0.0/8\n"u8.ToArray())); await taker.ApplyAsync(); Check("Torrent: instellingen meteen van kracht", taker.Blocked == 1);
+    bOptions.Planned = true; bOptions.PlanFrom = bOptions.PlanTo = "00:00"; bOptions.PlanStops = true; await taker.CheckFinishedAsync(); for (int i = 0; i < 50 && taker.Rows()[0].State != "gepland stil"; i++) await Task.Delay(100); Check($"Torrent: plan legt stil ({taker.Rows()[0].State})", taker.Rows()[0].State == "gepland stil");
+    await taker.StopAsync(); using var again = new Torrents(bRoot, bStore, bOptions); Check($"Torrent: keuzes en tellers bewaard ({again.Saved[0].Label} {again.Saved[0].Sequential} {again.Saved[0].SeedAfter} {again.Saved[0].Down} {again.Saved[0].Done})", again.Saved[0] is { Label: "proef", Sequential: true, SeedAfter: 2, Down: > 3_000_000 } && again.Saved[0].Done != default);
+}
 await seeder.StopAllAsync(TimeSpan.FromSeconds(1)); seeder.Dispose(); Directory.Delete(tdir, true);
 Check("Soorten: programma's en scripts herkend", FileKinds.Of("setup.EXE") == FileKind.Program && FileKinds.CanRun("a.ps1") && FileKinds.Of("a.ps1") == FileKind.Text && !FileKinds.CanRun("a.txt") && FileKinds.CanRun("snel.lnk") && FileKinds.Of("x.onbekend") == FileKind.Unknown && FileKinds.CanRun("a.docm"));
 Check("Tekst herkennen", FileKinds.LooksLikeText(System.Text.Encoding.UTF8.GetBytes("gewone tekst é\r\n")) && !FileKinds.LooksLikeText([0x4D, 0x5A, 0, 3]) && !FileKinds.LooksLikeText([1, 2, 3, 4, 5, 6]) && FileKinds.LooksLikeText([]));

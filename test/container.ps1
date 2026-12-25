@@ -58,7 +58,7 @@ $srv = Start-Job -ArgumentList $geheim, $koek { param($geheim, $koek) $l = New-O
   $c.Response.OutputStream.Write($b,0,$b.Length); $c.Response.Close() } }
 function Lek($wat) { $f = @(Get-ChildItem $data -Recurse -File -Force -ErrorAction SilentlyContinue | ? { $_.Length -lt 60MB } | ? { try { $s = [IO.File]::Open($_.FullName,'Open','Read','ReadWrite'); $m = New-Object IO.MemoryStream; $s.CopyTo($m); $s.Close(); [Text.Encoding]::GetEncoding(28591).GetString($m.ToArray()).Contains($wat) } catch { $false } }); "$($f.Count) $(($f | select -First 3 | % { $_.FullName.Replace($data,'') }) -join ' ')" }
 function Sluit { [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 60; $i++) { if (-not (Get-Process FreeW3 -ErrorAction SilentlyContinue)) { break }; sleep 1 }; Say "   gesloten na $i s" }
-function Main { Win 'FreeW3 0*' }
+function Main { Win 'FreeW3 beta*' }
 function Slot { DWin 'FreeW3 is op slot' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
@@ -86,7 +86,7 @@ Inst 'LockSetButton'; $w = DWin 'Slot op FreeW3'; sleep 6; Say "toestel: $((Id $
 Val $w 'FirstBox' 'paard batterij nietje lamp'; Val $w 'SecondBox' 'paard batterij nietje lamp'; Say "$((Id $w 'StrengthText').Current.Name)"; Shot 'sl-kies'; Click (Id $w 'NextButton'); sleep 1; $code = (Id $w 'CodeText').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value; Say "code: $($code.Length) tekens; knop voor bevestigen: $((Id $w 'NextButton').Current.IsEnabled)"; Shot 'sl-code'
 (Id $w 'KeptBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep 1; Click (Id $w 'NextButton'); sleep 8; Say "status: $(Status)"; Say "instellingen: $([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$data\settings.json")[0..3])); wachtwoord of code op schijf: $(Lek 'nietje') / $(Lek $code)"
 Say '== op slot tijdens gebruik'
-Click (Id (Main) 'LockButton') ; sleep 1; $w = Slot; Say "slotscherm: $([bool]$w) hoofdvenster zichtbaar: $([bool](Win 'FreeW3 0*'))"; Shot 'sl-scherm'; Open1 $w 'SecretBox' 'fout'; Say "fout: $((Id $w 'MessageText').Current.Name)"; Open1 $w 'SecretBox' 'paard batterij nietje lamp'; Say "open: $([bool](Main)) $(Address)"
+Click (Id (Main) 'LockButton') ; sleep 1; $w = Slot; Say "slotscherm: $([bool]$w) hoofdvenster zichtbaar: $([bool](Win 'FreeW3 beta*'))"; Shot 'sl-scherm'; Open1 $w 'SecretBox' 'fout'; Say "fout: $((Id $w 'MessageText').Current.Name)"; Open1 $w 'SecretBox' 'paard batterij nietje lamp'; Say "open: $([bool](Main)) $(Address)"
 Say '== sluiten versleutelt het profiel'
 Say "cookie leesbaar terwijl FreeW3 draait (door Windows versleuteld): $(Lek $koek)"
 Go 'http://localhost:8504/geschiedenis-test'; sleep 3; Sluit; Say "mappen: $((Get-ChildItem $data).Name -join ', ')"; Say "geschiedenis leesbaar: $(Lek 'geschiedenis-test'); inhoud: $(Lek $geheim)"

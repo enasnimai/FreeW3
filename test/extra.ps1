@@ -52,7 +52,7 @@ function Weg { Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -
 Weg
 
 function Sluit { [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 60; $i++) { if (-not (Get-Process FreeW3 -ErrorAction SilentlyContinue)) { break }; sleep 1 }; Say "   gesloten na $i s" }
-function Main { Win 'FreeW3 0*' }
+function Main { Win 'FreeW3 beta*' }
 function Slot { DWin 'FreeW3 is op slot' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }

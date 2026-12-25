@@ -54,6 +54,18 @@ public partial class ToolPage : UserControl
 
     public Tool Tool => _tool;
     public Action? HelpAsked { get; init; }
+
+    /// <summary>Wat je met één resultaat kunt doen, in het rechtermuismenu.</summary>
+    public Func<ToolRow, ContextMenu?>? RowMenu { get; init; }
+
+    private void Results_MenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (RowMenu is null) return;
+        e.Handled = true;
+        if (Results.SelectedItem is not ToolRow row || RowMenu(row) is not { } menu) return;
+        menu.PlacementTarget = Results;
+        menu.IsOpen = true;
+    }
     private void Help_Click(object sender, RoutedEventArgs e) => HelpAsked?.Invoke();
 
     /// <summary>De privémodus stond aan toen dit begon.</summary>

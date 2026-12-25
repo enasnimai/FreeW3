@@ -92,11 +92,12 @@ public partial class MainWindow
 
     // Elke verbinding heeft haar eigen tabblad.
     private SshBook? _sshBook;
-    private async Task ShowSshAsync()
+    private async Task ShowSshAsync(string host = "")
     {
-        if (AllTabs.FirstOrDefault(t => t.Inner is SshPage { Connected: false }) is { } open) { await ShowTabAsync(open); return; }
+        if (AllTabs.FirstOrDefault(t => t.Inner is SshPage { Connected: false }) is { } open) { await ShowTabAsync(open); if (host.Length > 0) ((SshPage)open.Inner!).Prepare(host); return; }
         SshPage? page = null;
         page = new SshPage(_sshBook ??= SshBook.Load(Path.Combine(DataFolder, "ssh.dat")), () => (!_settings.VpnEnabled || _route is not null, _route), () => _environment, title => { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) tab.Title = title; });
         await OpenInnerAsync(page, "SSH-terminal");
+        if (host.Length > 0) page.Prepare(host);
     }
 }

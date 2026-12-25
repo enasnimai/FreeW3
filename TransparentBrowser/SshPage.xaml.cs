@@ -45,6 +45,15 @@ public partial class SshPage : UserControl
     /// <param name="source">Waar de toets vandaan komt; WPF weet zelf niet altijd dat het scherm van de motor de focus heeft.</param>
     public bool Takes(object source) => _session is not null && _view is { } view && (ReferenceEquals(source, view) || view.IsKeyboardFocusWithin);
 
+    /// <summary>Vult het adres in; een bewaarde server met dat adres gaat voor. Verbinden doe je zelf.</summary>
+    public void Prepare(string host)
+    {
+        if (_book.Servers.FirstOrDefault(s => s.Host.Equals(host, StringComparison.OrdinalIgnoreCase)) is { } known) { ShowServers(known); return; }
+        New_Click(this, new());
+        HostBox.Text = host;
+        UserBox.Focus();
+    }
+
     // ---- Servers ----
 
     private void ShowServers(SshServer? chosen = null)

@@ -185,7 +185,7 @@ public partial class MainWindow
         }
         var page = new ToolPage(tool, () => _settings.VpnEnabled && tool.Reach == Reach.Direct
             ? "De VPN staat aan, maar geldt alleen voor surfen. Dit hulpmiddel gaat er buitenom en toont je echte IP-adres aan de andere kant." : null,
-            SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}") };
+            SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}"), RowMenu = tool.Id == "lan" ? DeviceMenu : null };
         await OpenInnerAsync(page, tool.Name);
         page.StartIfReady(inputs is not null);
     }

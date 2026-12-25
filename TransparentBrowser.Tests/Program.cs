@@ -815,6 +815,7 @@ foreach (bool local in (bool[])[true, false])
     var queue = new[] { Q("a"), Q("b", paused: true), Q("c"), Q("d"), Q("e", forced: true), Q("s1", ready: true), Q("s2", ready: true) };
     Check("Torrent: wachtrij", Torrents.Turn(queue, new() { MaxDownloads = 2, MaxSeeds = 1 }, false, _ => true).SetEquals(["a", "c", "e", "s1"]) && Torrents.Turn(queue, new(), true, _ => true).Count == 0 && Torrents.Turn(queue, new() { MaxDownloads = 1 }, false, _ => false).SetEquals(["a", "e"]));
 
+    byte[] Shared(string f) { using var open = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); using var copy = new MemoryStream(); open.CopyTo(copy); return copy.ToArray(); } // De motor heeft het bestand open.
     int FreePort() { using var l = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp); l.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)); return ((System.Net.IPEndPoint)l.LocalEndPoint!).Port; }
     int sharePort = FreePort(); string aRoot = Path.Combine(tdir, "geef"), bRoot = Path.Combine(tdir, "krijg");
     var made = await Torrents.MakeAsync(Path.Combine(tdir, "bron"), ["http://127.0.0.1:9/announce"], "mijn opmerking", false, null, default);
@@ -822,7 +823,7 @@ foreach (bool local in (bool[])[true, false])
     Check("Torrent: delen vraagt een draaiende motor", await giver.ShareAsync(made, Path.Combine(tdir, "bron")) is not null && !giver.Any);
     await giver.StartAsync(null); var refused = await giver.ShareAsync(made, Path.Combine(tdir, "bron")); for (int i = 0; i < 100 && giver.Rows()[0].State != "delen"; i++) { await giver.CheckFinishedAsync(); await Task.Delay(100); }
     Check($"Torrent: zelf gemaakt en gedeeld ({refused} {giver.Rows()[0].State} {giver.Rows()[0].Done})", refused is null && giver.Rows()[0] is { State: "delen", Group: TorrentGroup.Sharing });
-    Check("Torrent: eigen bestanden staan versleuteld klaar", Directory.GetFiles(aRoot, "*", SearchOption.AllDirectories).All(f => !System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(f)).Contains("TORRENTGEHEIM")));
+    Check("Torrent: eigen bestanden staan versleuteld klaar", Directory.GetFiles(aRoot, "*", SearchOption.AllDirectories).All(f => !System.Text.Encoding.Latin1.GetString(Shared(f)).Contains("TORRENTGEHEIM")));
 
     var bStore = new FileStore(bRoot); var bOptions = new TorrentOptions { Dht = false, KeepFinished = true, Encryption = 2 }; bool allDone = false; SavedTorrent? asked = null;
     using var taker = new Torrents(bRoot, bStore, bOptions) { AllowLocalPeers = true }; taker.Problem += m => Console.WriteLine("   krijg: " + m); taker.AllDone += () => allDone = true; taker.Choosing += s => asked = s;

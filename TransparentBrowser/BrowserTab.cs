@@ -29,6 +29,8 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     public Task? Ready { get; set; }
     public string MainNavigation { get; set; } = "";
     public int Blocked { get; set; }
+    /// <summary>Video's die deze pagina ophaalde, de laatste achteraan.</summary>
+    public List<FoundVideo> Videos { get; } = [];
 
     /// <summary>Wat de server op de pagina zelf antwoordde, en hoe de verbinding beveiligd is (alleen bekend in Pro Mode).</summary>
     public SiteAnswer? Answer { get; set; }

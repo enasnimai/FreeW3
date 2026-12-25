@@ -187,6 +187,7 @@ public partial class MainWindow
             _ = GuardSocketsAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
             tab.Unsaved = tab.NeedsVlc = false;
+            tab.Videos.Clear();
             (tab.Blocked, tab.Refused, tab.FirewallCode) = (0, 0, "");
             (tab.Answer, tab.Security) = (null, "");
             tab.Float?.Refresh();
@@ -195,8 +196,8 @@ public partial class MainWindow
             ShowAddress(args.Uri);
             ShowPanel();
         };
-        core.WebResourceResponseReceived += (_, args) => OnAnswer(tab, args);
-        core.ContextMenuRequested += (_, args) => OfferBlocking(tab, core, args);
+        core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }

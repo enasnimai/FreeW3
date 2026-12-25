@@ -4,6 +4,7 @@
 - Tools die je naar de balk sleept, blijven ook in Basic staan.
 - Knop **Reset**, links van Update: wist cookies, cache en opgeslagen gegevens van de open site en laadt ze opnieuw. Andere sites blijven zoals ze zijn.
 - **Reclame blokkeren** in het rechtermuismenu: alleen dit, de hele groep, of alles van die adverteerder. Ongedaan maken kan bij de knop Adblock.
+- **Video opslaan** in het rechtermuismenu, voor gewone bestanden en open streams. De video komt rechtstreeks versleuteld in Bestanden. Beveiligde video's en live-uitzendingen kunnen niet.
 - **Privacy uitzetten** sluit alle tabbladen en vensters van de privésessie en wist hun geschiedenis. Wat ervoor open was, komt terug.
 - Office-bestanden uit de container worden niet meer leesbaar op schijf gezet om ze te bewerken.
 

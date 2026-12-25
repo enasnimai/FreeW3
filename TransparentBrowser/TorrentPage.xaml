@@ -36,7 +36,7 @@
         </StackPanel>
         <TextBlock x:Name="StateText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <Grid>
-            <Grid.RowDefinitions><RowDefinition Height="3*" MinHeight="90"/><RowDefinition Height="Auto"/><RowDefinition Height="2*" MinHeight="120"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="90"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="150"/></Grid.RowDefinitions>
             <ListView x:Name="List" SelectionMode="Extended" ItemContainerStyle="{StaticResource Row}" SelectionChanged="Selection_Changed" KeyDown="List_KeyDown" MouseDoubleClick="List_DoubleClick" AutomationProperties.Name="Torrents">
                 <ListView.View>
                     <GridView>

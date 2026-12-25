@@ -75,7 +75,7 @@ $srv = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://loc
     default { "<title>$($q.Url.AbsolutePath)</title><h1>$($q.Url.AbsolutePath)</h1>" } }
   $b = [Text.Encoding]::UTF8.GetBytes($t); $r.OutputStream.Write($b,0,$b.Length); $r.Close() } }
 $p = Start-Process $exe -PassThru; sleep 22; (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized'); sleep 2
-Say "knoppen: reset=$((Id (Main) 'ResetButton').Current.IsEnabled) sleutel=$([bool](Id (Main) 'KeyButton'))"; Shot 'n-balk'
+Say "knoppen: reset=$((Id (Main) 'SiteResetButton').Current.IsEnabled) sleutel=$([bool](Id (Main) 'KeyButton'))"; Shot 'n-balk'
 
 Say '== kluis'; $csv = "$env:TEMP\lijst.csv"; [IO.File]::WriteAllText($csv, "name,url,username,password,note`r`nproef,http://localhost:8711/login,jan,geheim-123,`r`nander,https://voorbeeld.be/,piet,kort,`r`napp,android://x@y/,a,b,`r`n", $enc)
 Menu 'Wachtwoorden'; Say "begin: $((Id (Main) 'StateText').Current.Name)"; Click (Id (Main) 'ImportButton'); Vraag 'Vergelijken' '1'; Dialoog 'Wachtwoordenlijst' $csv; $w = DWin 'Verschillen'; Shot 'n-verschil'; Say "verschil: $(($w.FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' / ')"; Click (Nm $w 'Overnemen'); Vraag 'Leesbaar bestand wissen' '6'; sleep 2

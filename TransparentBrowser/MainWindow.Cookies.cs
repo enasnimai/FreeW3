@@ -64,7 +64,7 @@ public partial class MainWindow
         if (_settings.ProtectedCookieSites.Contains(site)
             && MessageBox.Show(this, $"{site} is beschermd bij Cookies. Toch alles van deze site wissen? Je wordt er afgemeld.", "Site resetten", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _resetting = true;
-        ResetButton.IsEnabled = false;
+        SiteResetButton.IsEnabled = false;
         StatusText.Text = $"Alles van {site} wissen…";
         try
         {

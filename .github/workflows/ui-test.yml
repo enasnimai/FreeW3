@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # Zonder onderdeel tussen haken loopt de volledige test in vier delen tegelijk.
-        deel: ${{ fromJSON((inputs.quick || contains(github.event.head_commit.message, '[')) && '["alles"]' || '["deel1","deel2","deel3","deel4"]') }}
+        deel: ${{ fromJSON(contains(github.event.head_commit.message, '(deel 1 en 3)') && '["deel1","deel3"]' || (inputs.quick || contains(github.event.head_commit.message, '[')) && '["alles"]' || '["deel1","deel2","deel3","deel4"]') }}
     runs-on: windows-latest
     timeout-minutes: 120
     steps:

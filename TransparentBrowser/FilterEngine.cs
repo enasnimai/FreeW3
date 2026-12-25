@@ -74,6 +74,9 @@ public sealed class FilterEngine
     private static string? HostOf(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.IdnHost.ToLowerInvariant() : null;
 
+    /// <summary>Een eigen regel die meteen geldt.</summary>
+    public void AddOwn(string line) => Add(line);
+
     private void Add(string line)
     {
         if (line.Length < 3 || line[0] == '!' || line.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase)) return;

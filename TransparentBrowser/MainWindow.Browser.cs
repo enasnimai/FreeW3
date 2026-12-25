@@ -196,6 +196,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => OnAnswer(tab, args);
+        core.ContextMenuRequested += (_, args) => OfferBlocking(tab, core, args);
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
@@ -296,7 +297,9 @@ public partial class MainWindow
             using var json = JsonDocument.Parse(args.WebMessageAsJson);
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("tb", out var kind)
-                || kind.ValueKind != JsonValueKind.String || kind.GetString() != "hide") return;
+                || kind.ValueKind != JsonValueKind.String) return;
+            if (kind.GetString() == "pick") { OnPicked(core, root.GetProperty("selector").GetString() ?? ""); return; }
+            if (kind.GetString() != "hide") return;
             List<string> Names(string name) => root.GetProperty(name).EnumerateArray().Select(x => x.GetString() ?? "").ToList();
             var css = _filters.HidingCss(args.Source, Names("classes"), Names("ids"), root.GetProperty("first").GetBoolean());
             if (css.Length > 0) reply(JsonSerializer.Serialize(new { tbCss = css }));
@@ -338,6 +341,7 @@ public partial class MainWindow
     {
         AllowSiteItem.IsEnabled = IsWebUri(_browser?.CoreWebView2?.Source ?? "");
         AllowSiteItem.IsChecked = _settings.IsSiteAllowed(_browser?.CoreWebView2?.Source);
+        UndoBlockItem.IsEnabled = _ownBlocks.Count > 0;
     }
 
     private void AllowSite_Click(object sender, RoutedEventArgs e)

@@ -3,39 +3,136 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="TorrentPage" AutomationProperties.Name="Torrents">
     <UserControl.Resources>
         <Style x:Key="Row" TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
-            <Setter Property="MinHeight" Value="26"/><Setter Property="Height" Value="30"/><Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="26"/><Setter Property="Height" Value="28"/><Setter Property="Padding" Value="0"/>
         </Style>
+        <Style x:Key="Bar" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Margin" Value="0,0,6,6"/><Setter Property="Padding" Value="10,4"/></Style>
     </UserControl.Resources>
-    <DockPanel Margin="16">
+    <DockPanel Margin="16,12,16,10">
         <StackPanel DockPanel.Dock="Top">
-            <TextBlock Text="Torrents" FontSize="20" FontWeight="SemiBold"/>
-            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       Text="Wat klaar is, komt versleuteld bij Bestanden en verdwijnt hier. Terwijl je downloadt, deel je stukken met anderen; download alleen wat je mag delen. Zonder VPN zien anderen in dezelfde torrent je IP-adres."/>
+            <DockPanel>
+                <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Instellingen" Margin="8,0,0,0" Click="Settings_Click"/>
+                <Button x:Name="FeedsButton" DockPanel.Dock="Right" Content="RSS" Margin="8,0,0,0" Click="Feeds_Click"/>
+                <Button x:Name="MakeButton" DockPanel.Dock="Right" Content="Torrent maken" Margin="8,0,0,0" Click="Make_Click"/>
+                <TextBlock Text="Torrents" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
             <CheckBox x:Name="VpnBox" Content="Alleen met de VPN aan (valt die weg, dan stopt alles)" Click="Vpn_Click"/>
-            <DockPanel Margin="0,8,0,0">
+            <DockPanel Margin="0,6,0,8">
                 <Button x:Name="FileButton" DockPanel.Dock="Right" Content="Torrent-bestand…" Margin="8,0,0,0" Click="File_Click"/>
                 <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Toevoegen" Margin="8,0,0,0" Style="{DynamicResource AccentButtonStyle}" Click="Add_Click"/>
-                <TextBox x:Name="MagnetBox" ToolTip="Plak hier een magneetlink" AutomationProperties.Name="Magneetlink" KeyDown="Magnet_KeyDown"/>
+                <TextBox x:Name="MagnetBox" ToolTip="Plak hier een magneetlink. Download alleen wat je mag delen." AutomationProperties.Name="Magneetlink" KeyDown="Magnet_KeyDown"/>
             </DockPanel>
-            <WrapPanel Margin="0,8,0,0">
-                <Button x:Name="PauseButton" Content="Pauzeren" Margin="0,0,8,8" Click="Pause_Click"/>
-                <Button x:Name="ResumeButton" Content="Hervatten" Margin="0,0,8,8" Click="Resume_Click"/>
-                <Button x:Name="RemoveButton" Content="Verwijderen" Margin="0,0,8,8" Click="Remove_Click"/>
+            <WrapPanel>
+                <Button x:Name="ResumeButton" Content="Hervatten" Style="{StaticResource Bar}" Click="Resume_Click"/>
+                <Button x:Name="PauseButton" Content="Pauzeren" Style="{StaticResource Bar}" Click="Pause_Click"/>
+                <Button x:Name="UpButton" Content="Hoger" ToolTip="Hoger in de wachtrij" Style="{StaticResource Bar}" Click="Up_Click"/>
+                <Button x:Name="DownButton" Content="Lager" ToolTip="Lager in de wachtrij" Style="{StaticResource Bar}" Click="Down_Click"/>
+                <Button x:Name="RemoveButton" Content="Verwijderen" Style="{StaticResource Bar}" Click="Remove_Click"/>
+                <Button x:Name="MoreButton" Content="Meer…" Style="{StaticResource Bar}" Click="More_Click"/>
+                <CheckBox x:Name="SlowBox" Content="Trage stand" Margin="8,0,10,6" ToolTip="Met de lagere snelheden uit Instellingen" Click="Slow_Click"/>
+                <ComboBox x:Name="GroupBox" Width="150" Margin="0,0,6,6" SelectionChanged="Filter_Changed" AutomationProperties.Name="Toon"/>
+                <TextBox x:Name="SearchBox" Width="150" Margin="0,0,6,6" TextChanged="Search_Changed" AutomationProperties.Name="Zoeken" ToolTip="Zoek op naam of label"/>
+                <ComboBox x:Name="DoneBox" Width="190" Margin="0,0,0,6" SelectionChanged="Done_Changed" AutomationProperties.Name="Als alles binnen is"/>
             </WrapPanel>
         </StackPanel>
-        <TextBlock x:Name="StateText" DockPanel.Dock="Bottom" Margin="0,10,0,0" TextWrapping="Wrap"/>
-        <ListView x:Name="List" SelectionMode="Single" ItemContainerStyle="{StaticResource Row}" SelectionChanged="Selection_Changed" AutomationProperties.Name="Torrents">
-            <ListView.View>
-                <GridView>
-                    <GridViewColumn Header="Naam" Width="330" DisplayMemberBinding="{Binding Name}"/>
-                    <GridViewColumn Header="Toestand" Width="150" DisplayMemberBinding="{Binding State}"/>
-                    <GridViewColumn Header="Klaar" Width="70" DisplayMemberBinding="{Binding Done}"/>
-                    <GridViewColumn Header="Grootte" Width="90" DisplayMemberBinding="{Binding Size}"/>
-                    <GridViewColumn Header="Binnen" Width="90" DisplayMemberBinding="{Binding Down}"/>
-                    <GridViewColumn Header="Gedeeld" Width="90" DisplayMemberBinding="{Binding Up}"/>
-                    <GridViewColumn Header="Bronnen" Width="70" DisplayMemberBinding="{Binding Peers}"/>
-                </GridView>
-            </ListView.View>
-        </ListView>
+        <TextBlock x:Name="StateText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="3*" MinHeight="90"/><RowDefinition Height="Auto"/><RowDefinition Height="2*" MinHeight="120"/></Grid.RowDefinitions>
+            <ListView x:Name="List" SelectionMode="Extended" ItemContainerStyle="{StaticResource Row}" SelectionChanged="Selection_Changed" KeyDown="List_KeyDown" MouseDoubleClick="List_DoubleClick" AutomationProperties.Name="Torrents">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="#" Width="34" DisplayMemberBinding="{Binding Row.Number}"/>
+                        <GridViewColumn Header="Naam" Width="290" DisplayMemberBinding="{Binding Row.Name}"/>
+                        <GridViewColumn Header="Toestand" Width="130" DisplayMemberBinding="{Binding Row.State}"/>
+                        <GridViewColumn Header="Klaar" Width="65" DisplayMemberBinding="{Binding Row.Done}"/>
+                        <GridViewColumn Header="Grootte" Width="80" DisplayMemberBinding="{Binding Row.Size}"/>
+                        <GridViewColumn Header="Binnen" Width="85" DisplayMemberBinding="{Binding Row.Down}"/>
+                        <GridViewColumn Header="Gedeeld" Width="85" DisplayMemberBinding="{Binding Row.Up}"/>
+                        <GridViewColumn Header="Nog" Width="85" DisplayMemberBinding="{Binding Row.Left}"/>
+                        <GridViewColumn Header="Bronnen" Width="65" DisplayMemberBinding="{Binding Row.Peers}"/>
+                        <GridViewColumn Header="Verhouding" Width="80" DisplayMemberBinding="{Binding Row.Ratio}"/>
+                        <GridViewColumn Header="Label" Width="90" DisplayMemberBinding="{Binding Row.Label}"/>
+                        <GridViewColumn Header="Toegevoegd" Width="120" DisplayMemberBinding="{Binding Row.Added}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <GridSplitter Grid.Row="1" Height="8" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
+            <TabControl x:Name="Details" Grid.Row="2" SelectionChanged="Details_Changed" AutomationProperties.Name="Details">
+                <TabItem Header="Overzicht" AutomationProperties.AutomationId="AboutTab">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBox x:Name="AboutText" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Margin="6" AutomationProperties.Name="Overzicht"/></ScrollViewer>
+                </TabItem>
+                <TabItem Header="Bestanden" AutomationProperties.AutomationId="FilesTab">
+                    <DockPanel Margin="6">
+                        <WrapPanel DockPanel.Dock="Top">
+                            <TextBlock Text="Voorrang:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                            <Button x:Name="SkipFile" Tag="0" Content="Niet binnenhalen" Style="{StaticResource Bar}" Click="Level_Click"/>
+                            <Button x:Name="LowFile" Tag="2" Content="Laag" Style="{StaticResource Bar}" Click="Level_Click"/>
+                            <Button x:Name="NormalFile" Tag="4" Content="Gewoon" Style="{StaticResource Bar}" Click="Level_Click"/>
+                            <Button x:Name="HighFile" Tag="8" Content="Hoog" Style="{StaticResource Bar}" Click="Level_Click"/>
+                        </WrapPanel>
+                        <ListView x:Name="FileList" SelectionMode="Extended" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="Bestanden in de torrent">
+                            <ListView.View><GridView>
+                                <GridViewColumn Header="Naam" Width="480" DisplayMemberBinding="{Binding Name}"/><GridViewColumn Header="Grootte" Width="90" DisplayMemberBinding="{Binding Size}"/>
+                                <GridViewColumn Header="Klaar" Width="70" DisplayMemberBinding="{Binding Done}"/><GridViewColumn Header="Voorrang" Width="100" DisplayMemberBinding="{Binding Priority}"/>
+                            </GridView></ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Bronnen" AutomationProperties.AutomationId="PeersTab">
+                    <DockPanel Margin="6">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button x:Name="PeerButton" DockPanel.Dock="Right" Content="Bron toevoegen" Margin="8,0,0,0" Click="Peer_Click"/>
+                            <TextBox x:Name="PeerBox" AutomationProperties.Name="Adres van een bron" ToolTip="IP-adres:poort"/>
+                        </DockPanel>
+                        <ListView x:Name="PeerList" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="Bronnen">
+                            <ListView.View><GridView>
+                                <GridViewColumn Header="Adres" Width="190" DisplayMemberBinding="{Binding Address}"/><GridViewColumn Header="Programma" Width="150" DisplayMemberBinding="{Binding Client}"/>
+                                <GridViewColumn Header="Heeft" Width="70" DisplayMemberBinding="{Binding Has}"/><GridViewColumn Header="Binnen" Width="90" DisplayMemberBinding="{Binding Down}"/>
+                                <GridViewColumn Header="Gedeeld" Width="90" DisplayMemberBinding="{Binding Up}"/><GridViewColumn Header="Kenmerken" Width="260" DisplayMemberBinding="{Binding Traits}"/>
+                            </GridView></ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Trackers" AutomationProperties.AutomationId="TrackersTab">
+                    <DockPanel Margin="6">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button x:Name="AnnounceButton" DockPanel.Dock="Right" Content="Nu vragen" Margin="8,0,0,0" Click="Announce_Click"/>
+                            <Button x:Name="TrackerRemove" DockPanel.Dock="Right" Content="Verwijderen" Margin="8,0,0,0" Click="TrackerRemove_Click"/>
+                            <Button x:Name="TrackerAdd" DockPanel.Dock="Right" Content="Toevoegen" Margin="8,0,0,0" Click="TrackerAdd_Click"/>
+                            <TextBox x:Name="TrackerBox" AutomationProperties.Name="Adres van een tracker" ToolTip="Een of meer adressen, met een spatie ertussen"/>
+                        </DockPanel>
+                        <ListView x:Name="TrackerList" SelectionMode="Extended" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="Trackers">
+                            <ListView.View><GridView>
+                                <GridViewColumn Header="Adres" Width="430" DisplayMemberBinding="{Binding Address}"/><GridViewColumn Header="Toestand" Width="230" DisplayMemberBinding="{Binding State}"/><GridViewColumn Header="Bronnen" Width="180" DisplayMemberBinding="{Binding Sources}"/>
+                            </GridView></ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Snelheid" AutomationProperties.AutomationId="SpeedTab">
+                    <DockPanel Margin="6">
+                        <TextBlock x:Name="SpeedText" DockPanel.Dock="Top" Margin="0,0,0,4"/>
+                        <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="4">
+                            <Grid x:Name="Graph" ClipToBounds="True"><Polyline x:Name="DownLine" StrokeThickness="2" Stroke="{DynamicResource AccentFillColorDefaultBrush}"/><Polyline x:Name="UpLine" StrokeThickness="2" StrokeDashArray="3 2" Stroke="{DynamicResource SystemFillColorCautionBrush}"/></Grid>
+                        </Border>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Opties" AutomationProperties.AutomationId="OptionsTab">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="OptionsPanel" Margin="6">
+                            <WrapPanel>
+                                <TextBlock Text="Binnen, hoogstens (kB/s)" VerticalAlignment="Center" Margin="0,0,8,8"/><TextBox x:Name="OwnDown" Width="80" Margin="0,0,16,8" AutomationProperties.Name="Binnen, hoogstens"/>
+                                <TextBlock Text="Delen, hoogstens (kB/s)" VerticalAlignment="Center" Margin="0,0,8,8"/><TextBox x:Name="OwnUp" Width="80" Margin="0,0,16,8" AutomationProperties.Name="Delen, hoogstens"/>
+                                <TextBlock Text="0 is onbeperkt" VerticalAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <TextBlock Text="Als hij binnen is" VerticalAlignment="Center" Margin="0,0,8,8"/><ComboBox x:Name="OwnSeed" Width="230" Margin="0,0,16,8" AutomationProperties.Name="Als hij binnen is"/>
+                                <TextBlock Text="Label" VerticalAlignment="Center" Margin="0,0,8,8"/><TextBox x:Name="OwnLabel" Width="140" Margin="0,0,0,8" AutomationProperties.Name="Label"/>
+                            </WrapPanel>
+                            <CheckBox x:Name="OwnOrder" Content="Op volgorde binnenhalen (trager, handig voor lange video's)" Margin="0,0,0,8"/>
+                            <Button x:Name="OwnSave" Content="Bewaren" Click="OwnSave_Click"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Grid>
     </DockPanel>
 </UserControl>

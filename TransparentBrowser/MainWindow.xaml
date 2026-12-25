@@ -182,6 +182,7 @@
                         <Button.ContextMenu>
                             <ContextMenu Opened="AdBlockMenu_Opened">
                                 <MenuItem x:Name="AllowSiteItem" Header="Reclame toestaan op deze site" IsCheckable="True" Click="AllowSite_Click"/>
+                                <MenuItem x:Name="UndoBlockItem" Header="Laatste eigen blokkering ongedaan maken" Click="UndoBlock_Click"/>
                                 <MenuItem Header="Filterlijsten nu bijwerken" Click="UpdateLists_Click"/>
                                 <MenuItem Header="Eigen filters bewerken" Click="OwnFilters_Click"/>
                             </ContextMenu>

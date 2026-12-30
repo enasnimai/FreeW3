@@ -75,7 +75,7 @@ public partial class ComponentsPage : UserControl
         _add[component.Name] = AddAsync;
         async Task<bool> AddAsync()
         {
-            if (busy is not null) return true;
+            if (busy is not null) return false; // Loopt al: de volgende start kijkt of het gelukt is.
             using var http = _http();
             if (http is null) { Show("The VPN is on but not connected. Nothing is downloaded."); return false; }
             http.Timeout = Timeout.InfiniteTimeSpan;

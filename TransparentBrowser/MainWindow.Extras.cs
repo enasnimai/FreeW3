@@ -48,7 +48,7 @@ public partial class MainWindow
 
     private async Task OpenPlayerAsync(string folder, Stream media, string name, StoredFile? stored, Func<Stream>? again)
     {
-        var actions = new PlayerActions(again, async (data, file) => await Files.AddAsync(data, file, $"from {name}"), file => Files.Remove([file]), PickLines, text => StatusText.Text = text, stored is null ? null : () => ExportAsync([stored]));
+        var actions = new PlayerActions(again, async (data, file) => await Files.AddAsync(data, file, $"from {name}"), PickLines, text => StatusText.Text = text, stored is null ? null : () => ExportAsync([stored]));
         var player = new PlayerPage(folder, media, name, stored, actions);
         player.FullScreenAsked += () => { if (AllTabs.FirstOrDefault(t => t.Inner == player) is { } tab) ToggleFull(tab); };
         await OpenInnerAsync(player, name);

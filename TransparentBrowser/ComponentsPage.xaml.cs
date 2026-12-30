@@ -35,7 +35,7 @@ public partial class ComponentsPage : UserControl
         ExportButton.Click += async (_, _) => await export();
     }
 
-    /// <summary>Voegt ze een voor een toe. False als er door de VPN niets opgehaald kon worden: dan is een nieuwe poging nodig.</summary>
+    /// <summary>Voegt ze een voor een toe. False als er iets mislukt is: dan is een nieuwe poging nodig. Zelf stoppen of Windows geen toestemming geven telt als een keuze.</summary>
     public async Task<bool> AddAsync(IReadOnlyList<string> names)
     {
         ExplainText.Text = $"FreeW3 now adds what you chose during installation: {string.Join(", ", names)}. You can keep browsing in another tab. {ExplainText.Text}";
@@ -81,6 +81,7 @@ public partial class ComponentsPage : UserControl
             http.Timeout = Timeout.InfiniteTimeSpan;
             using var source = busy = new CancellationTokenSource();
             string? result = null;
+            bool failed = false;
             Show("Working…");
             try
             {
@@ -96,11 +97,12 @@ public partial class ComponentsPage : UserControl
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or TimeoutException or Win32Exception)
             {
                 result = $"Could not add it: {ex.Message}";
+                failed = ex is not Win32Exception { NativeErrorCode: 1223 }; // 1223: toestemming geweigerd.
                 Log.Warn(Log.Problem, $"Component {component.Name}: {ex.Message}");
             }
             finally { busy = null; Show(result); _changed(); }
             if (_waiting is { } file && component.Program is not null && result is null) await file.Open();
-            return true;
+            return !failed;
         }
         stop.Click += (_, _) => busy?.Cancel();
         remove.Click += (_, _) =>

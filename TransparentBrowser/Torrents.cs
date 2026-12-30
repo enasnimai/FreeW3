@@ -227,6 +227,7 @@ public sealed class Torrents : IDisposable
         _counted.Clear();
         _extended.Clear();
         _speeds.Clear();
+        _alone.Clear();
         try { await engine.StopAllAsync(TimeSpan.FromSeconds(3)); } catch (Exception ex) when (ex is TorrentException or IOException or OperationCanceledException or InvalidOperationException) { }
         engine.Dispose();
     }

@@ -132,7 +132,7 @@ public sealed class VlcPlayer : IDisposable
 /// <summary>Bewaart een stuk van een film, van en tot in milliseconden, zonder het te hercoderen.</summary>
 public static class VlcCut
 {
-    /// <param name="take">Krijgt de uitvoer terwijl VLC ze maakt.</param>
+    /// <param name="take">Krijgt de uitvoer terwijl VLC ze maakt. Is die niet volledig, dan eindigt het lezen met een fout, zodat er nooit een half stuk bewaard blijft.</param>
     public static async Task<T> RunAsync<T>(string folder, Stream media, long from, long to, string mux, Func<Stream, Task<T>> take, CancellationToken stop)
     {
         using var asks = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
@@ -148,9 +148,7 @@ public static class VlcCut
         }, CancellationToken.None);
         try
         {
-            var taken = await take(process.StandardOutput.BaseStream);
-            await process.WaitForExitAsync(CancellationToken.None);
-            return taken;
+            return await take(new CutOutput(process, stop));
         }
         finally
         {
@@ -158,6 +156,37 @@ public static class VlcCut
             await answer;
         }
     }
+}
+
+/// <summary>De uitvoer van het knippen. Het einde telt pas als VLC zelf netjes klaar is en er echt beeld of geluid in zit.</summary>
+file sealed class CutOutput(Process process, CancellationToken stop) : Stream
+{
+    private const int HeadersOnly = 1_500; // Zoveel schrijft VLC ook als er niets in het formaat past.
+    private readonly Stream _from = process.StandardOutput.BaseStream;
+    private long _total;
+
+    private int Seen(int count)
+    {
+        stop.ThrowIfCancellationRequested();
+        if (count > 0) { _total += count; return count; }
+        process.WaitForExit();
+        stop.ThrowIfCancellationRequested();
+        if (process.ExitCode != 0 || _total <= HeadersOnly) throw new IOException("VLC cannot save this part.");
+        return 0;
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => count == 0 ? 0 : Seen(_from.Read(buffer, offset, count));
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default) => buffer.Length == 0 ? 0 : Seen(await _from.ReadAsync(buffer, cancel));
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancel) => ReadAsync(buffer.AsMemory(offset, count), cancel).AsTask();
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => _total; set => throw new NotSupportedException(); }
+    public override void Flush() { }
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
 /// <summary>De kant van het aparte proces: alleen libvlc, geen instellingen, geen sleutels.</summary>

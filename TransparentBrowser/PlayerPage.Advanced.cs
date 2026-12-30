@@ -12,9 +12,9 @@ namespace TransparentBrowser;
 
 /// <summary>Wat de speler van FreeW3 nodig heeft.</summary>
 /// <param name="Again">Een tweede lezer van dezelfde film, om een stuk te bewaren; null als dat niet kan.</param>
-/// <param name="Save">Bewaart versleuteld in Files en geeft de naam terug. Komt er niets binnen, dan blijft er niets staan.</param>
+/// <param name="Save">Bewaart versleuteld in Files en geeft de naam terug. Mislukt het lezen, dan blijft er niets staan.</param>
 /// <param name="PickLines">Een ondertitelbestand kiezen.</param>
-public sealed record PlayerActions(Func<Stream>? Again, Func<Stream, string, Task<StoredFile?>> Save, Action<StoredFile> Discard, Func<(string Name, byte[] Data)?> PickLines, Action<string> Say, Func<Task>? Export);
+public sealed record PlayerActions(Func<Stream>? Again, Func<Stream, string, Task<StoredFile?>> Save, Func<(string Name, byte[] Data)?> PickLines, Action<string> Say, Func<Task>? Export);
 
 // De knoppen onder Advanced.
 public partial class PlayerPage
@@ -208,11 +208,8 @@ public partial class PlayerPage
             foreach (var mux in (string[])["ts", "mkv"])
             {
                 await using var media = again();
-                try { file = await VlcCut.RunAsync(_folder, media, from, to, mux, data => _actions.Save(data, $"{name}.{mux}"), _closed.Token); }
-                catch (IOException) when (mux == "ts") { }
-                if (file is { Size: > 20_000 }) break;
-                if (file is not null) _actions.Discard(file);
-                file = null;
+                try { file = await VlcCut.RunAsync(_folder, media, from, to, mux, data => _actions.Save(data, $"{name}.{mux}"), _closed.Token); break; }
+                catch (IOException) { }
             }
             _actions.Say(file is null ? "VLC could not save this part." : $"Saved in Files: {file.Name}. It starts at the nearest full image, so sometimes a little earlier or later.");
         }

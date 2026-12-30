@@ -132,12 +132,10 @@ public partial class MainWindow
     private async Task PlayTorrentAsync(string id, TorrentFileRow file)
     {
         var name = Path.GetFileName(file.Name.Replace('\\', '/'));
-        if (Vlc.Program is not { } folder) { StatusText.Text = $"FreeW3 needs VLC for {name}. Click Add and then play it again."; await OpenComponentsAsync(); return; }
+        if (Vlc.Program is not { } folder) { await NeedAsync(Vlc, name, () => PlayTorrentAsync(id, file)); return; }
         try
         {
-            var player = new PlayerPage(folder, await TorrentEngine.PlayAsync(id, file.Index), null);
-            player.FullScreenAsked += () => { if (AllTabs.FirstOrDefault(t => t.Inner == player) is { } tab) ToggleFull(tab); };
-            await OpenInnerAsync(player, name);
+            await OpenPlayerAsync(folder, await TorrentEngine.PlayAsync(id, file.Index), name, null, null);
             StatusText.Text = $"{name}: plays while it downloads. It waits when a piece has not arrived yet.";
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or MonoTorrent.TorrentException or ArgumentException) { StatusText.Text = $"Could not play: {ex.Message}"; }

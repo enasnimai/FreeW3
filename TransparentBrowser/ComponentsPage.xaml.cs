@@ -7,17 +7,30 @@ using System.Windows.Controls;
 
 namespace TransparentBrowser;
 
+/// <summary>Een bestand dat op een onderdeel wacht.</summary>
+public sealed record WaitingFile(string Name, Func<Task> Open, Func<Task>? Export);
+
 public partial class ComponentsPage : UserControl
 {
     private readonly Func<HttpClient?> _http;
     private readonly Action _changed;
+    private readonly WaitingFile? _waiting;
 
     /// <param name="http">Een verbinding langs dezelfde weg als de browser, of null als de VPN aan staat maar niet verbonden is.</param>
-    public ComponentsPage(IEnumerable<Component> components, Func<HttpClient?> http, Action changed)
+    public ComponentsPage(IEnumerable<Component> components, Func<HttpClient?> http, Action changed, WaitingFile? waiting = null)
     {
         InitializeComponent();
-        (_http, _changed) = (http, changed);
-        foreach (var component in components) List.Children.Add(Card(component));
+        (_http, _changed, _waiting) = (http, changed, waiting);
+        foreach (var component in components)
+        {
+            List.Children.Add(Card(component));
+            if (waiting is null) continue;
+            TitleText.Text = $"{waiting.Name} needs {component.Name}";
+            ExplainText.Text = $"Click Add. {component.Name} comes straight from {component.Publisher}, is verified and lives in FreeW3's folder. After that your file opens by itself.";
+        }
+        if (waiting?.Export is not { } export) return;
+        ExportButton.Visibility = Visibility.Visible;
+        ExportButton.Click += async (_, _) => await export();
     }
 
     private Border Card(Component component)
@@ -72,6 +85,7 @@ public partial class ComponentsPage : UserControl
                 Log.Warn(Log.Problem, $"Component {component.Name}: {ex.Message}");
             }
             finally { busy = null; Show(result); _changed(); }
+            if (_waiting is { } file && component.Program is not null && result is null) await file.Open();
         };
         stop.Click += (_, _) => busy?.Cancel();
         remove.Click += (_, _) =>

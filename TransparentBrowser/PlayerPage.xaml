@@ -3,25 +3,58 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="PlayerPage" AutomationProperties.Name="Player"
         Focusable="True" FocusVisualStyle="{x:Null}" PreviewKeyDown="Page_PreviewKeyDown">
     <DockPanel x:Name="Layout" Background="Black">
-        <Border x:Name="ControlBar" DockPanel.Dock="Bottom" Padding="12,8" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+        <Border x:Name="ControlBar" DockPanel.Dock="Bottom" Padding="12,8" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
             <DockPanel>
+                <StackPanel x:Name="AdvancedPanel" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,8">
+                    <WrapPanel>
+                        <Button x:Name="RecordButton" Content="Record" Margin="0,0,6,6" Click="Record_Click" ToolTip="Save a part of the film to Files. Click at the start of the part, and again at the end."/>
+                        <Button x:Name="PictureButton" Content="Picture" Margin="0,0,6,6" Click="Picture_Click" ToolTip="Save this image to Files (Shift+S)"/>
+                        <Button x:Name="RepeatButton" Content="Repeat A–B" Margin="0,0,6,6" Click="Repeat_Click" ToolTip="Play one part over and over. Click at the start, again at the end, and a third time to stop."/>
+                        <Button x:Name="FrameButton" Content="Next frame" Margin="0,0,14,6" Click="Frame_Click" ToolTip="One image further (E)"/>
+                        <TextBlock Text="Speed" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                        <ComboBox x:Name="SpeedBox" Width="84" Margin="0,0,14,6" AutomationProperties.Name="Speed" SelectionChanged="Speed_Changed"/>
+                        <TextBlock Text="Shape" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                        <ComboBox x:Name="AspectBox" Width="112" Margin="0,0,14,6" AutomationProperties.Name="Shape of the image" SelectionChanged="Shape_Changed"/>
+                        <TextBlock Text="Crop" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                        <ComboBox x:Name="CropBox" Width="112" Margin="0,0,14,6" AutomationProperties.Name="Crop" SelectionChanged="Shape_Changed"/>
+                        <Button x:Name="LinesButton" Content="Subtitle file…" Margin="0,0,14,6" Click="Lines_Click" ToolTip="Use your own subtitles: srt, vtt, ass or ssa"/>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <TextBlock x:Name="AudioLateText" Text="Sound 0 ms" Width="118" VerticalAlignment="Center" Margin="0,0,0,6"/>
+                        <Button x:Name="AudioEarlierButton" Content="−" Width="34" Padding="0" Height="28" Margin="0,0,4,6" Click="Late_Click" Tag="audio -50" ToolTip="Sound 50 ms earlier (J)" AutomationProperties.Name="Sound earlier"/>
+                        <Button x:Name="AudioLaterButton" Content="+" Width="34" Padding="0" Height="28" Margin="0,0,18,6" Click="Late_Click" Tag="audio 50" ToolTip="Sound 50 ms later (K)" AutomationProperties.Name="Sound later"/>
+                        <TextBlock x:Name="TextLateText" Text="Subtitles 0 ms" Width="128" VerticalAlignment="Center" Margin="0,0,0,6"/>
+                        <Button x:Name="TextEarlierButton" Content="−" Width="34" Padding="0" Height="28" Margin="0,0,4,6" Click="Late_Click" Tag="text -50" ToolTip="Subtitles 50 ms earlier (G)" AutomationProperties.Name="Subtitles earlier"/>
+                        <Button x:Name="TextLaterButton" Content="+" Width="34" Padding="0" Height="28" Margin="0,0,18,6" Click="Late_Click" Tag="text 50" ToolTip="Subtitles 50 ms later (H)" AutomationProperties.Name="Subtitles later"/>
+                        <CheckBox x:Name="TuneCheck" Content="Image and sound" Margin="0,0,14,6" Checked="Tune_Toggled" Unchecked="Tune_Toggled" ToolTip="Brightness, contrast, colour and equalizer"/>
+                        <Button x:Name="ResetButton" Content="Reset all" Margin="0,0,0,6" Click="Reset_Click" ToolTip="Speed, shape, timing, image and sound back to normal"/>
+                    </WrapPanel>
+                    <WrapPanel x:Name="TunePanel" Visibility="Collapsed"/>
+                </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <ComboBox x:Name="AudioBox" Width="130" Margin="8,0,0,0" ToolTip="Audio track" AutomationProperties.Name="Audio track" SelectionChanged="Audio_Changed"/>
                     <ComboBox x:Name="SubtitleBox" Width="130" Margin="8,0,0,0" ToolTip="Subtitles" AutomationProperties.Name="Subtitles" SelectionChanged="Subtitle_Changed"/>
+                    <ToggleButton x:Name="AdvancedButton" Content="Advanced" Margin="8,0,0,0" Checked="Advanced_Toggled" Unchecked="Advanced_Toggled" ToolTip="Record, picture, repeat, speed, subtitles and more"/>
                     <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                    <Slider x:Name="VolumeSlider" Width="90" Maximum="100" Value="80" VerticalAlignment="Center" ValueChanged="Volume_Changed" AutomationProperties.Name="Volume"/>
+                    <Slider x:Name="VolumeSlider" Width="110" Maximum="200" Value="80" SmallChange="5" LargeChange="10" TickFrequency="100" TickPlacement="BottomRight" VerticalAlignment="Center" ValueChanged="Volume_Changed" AutoToolTipPlacement="TopLeft" ToolTip="Volume. Above 100% quiet films get louder, but the sound can crackle." AutomationProperties.Name="Volume"/>
                     <Button x:Name="FullButton" Width="42" Height="32" Padding="0" Margin="10,0,0,0" FontFamily="{StaticResource IconFont}" Content="&#xE740;" Click="Full_Click" ToolTip="Full screen (F)" AutomationProperties.Name="Full screen"/>
                 </StackPanel>
                 <Button x:Name="PlayButton" Width="42" Height="32" Padding="0" FontFamily="{StaticResource IconFont}" Content="&#xE769;" Click="Play_Click" AutomationProperties.Name="Play or pause"/>
+                <Button x:Name="BackSecondsButton" Width="42" Height="32" Padding="0" Margin="4,0,0,0" FontFamily="{StaticResource IconFont}" Content="&#xED3C;" Click="Jump_Click" Tag="-10" ToolTip="10 seconds back (Left)" AutomationProperties.Name="10 seconds back"/>
+                <Button x:Name="ForwardSecondsButton" Width="42" Height="32" Padding="0" Margin="4,0,0,0" FontFamily="{StaticResource IconFont}" Content="&#xED3D;" Click="Jump_Click" Tag="10" ToolTip="10 seconds forward (Right)" AutomationProperties.Name="10 seconds forward"/>
                 <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="12,0"/>
                 <Slider x:Name="TimeSlider" VerticalAlignment="Center" Maximum="1" IsMoveToPointEnabled="True" ValueChanged="Time_Changed" PreviewMouseLeftButtonUp="Time_Up" PreviewMouseLeftButtonDown="Time_Down" AutomationProperties.Name="Time"/>
             </DockPanel>
         </Border>
-        <Grid Background="Black" MouseLeftButtonDown="Screen_MouseLeftButtonDown">
+        <Grid x:Name="Stage" Background="Black" MouseLeftButtonDown="Screen_MouseLeftButtonDown" SizeChanged="Stage_SizeChanged">
             <!-- In volledig scherm ligt de bediening boven op het beeld, in een eigen venstertje: WPF kan niet over een ander venster tekenen. -->
             <Popup x:Name="FullPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Layout}" StaysOpen="True"/>
-            <Border x:Name="Screen"/>
-            <TextBlock x:Name="MessageText" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="30"/>
+            <!-- Even groot als het beeld zelf. Zwart van een ander programma wordt doorzichtig op een venster van Windows 11; de randen tekent FreeW3 daarom zelf. -->
+            <Border x:Name="Screen" Width="2" Height="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="30">
+                <TextBlock x:Name="MessageText" Foreground="White" TextAlignment="Center" TextWrapping="Wrap"/>
+                <Button x:Name="ExportButton" Content="Export to PC…" HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed" Click="Export_Click"/>
+            </StackPanel>
         </Grid>
     </DockPanel>
 </UserControl>

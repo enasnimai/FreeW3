@@ -248,20 +248,20 @@ public partial class MainWindow
             if (Checkable(file.Name)) { await CheckProgramAsync(file); return; }
             if (kind is FileKind.Program or FileKind.Unknown)
             {
-                StatusText.Text = kind == FileKind.Program ? $"{file.Name} is a program. FreeW3 never starts programs; you can only export it."
-                    : _settings.WindowsApps ? $"FreeW3 cannot show {file.Name}. In Files you can open it with a Windows app, or export it." : $"FreeW3 cannot show {file.Name}. You can export it in Files.";
                 await ShowFilesAsync();
+                await AskExportAsync(file, kind == FileKind.Program ? $"{file.Name} is a program. FreeW3 never starts programs; you can only export it."
+                    : _settings.WindowsApps ? $"FreeW3 cannot open {file.Name}. In Files you can open it with a Windows app." : $"FreeW3 cannot open {file.Name}.");
                 return;
             }
             if (kind == FileKind.Office)
             {
-                if (Zeta.Program is null && Office.Program is null) { StatusText.Text = $"FreeW3 needs ZetaOffice for {file.Name}. Click Add."; await OpenComponentsAsync(); return; }
+                if (Zeta.Program is null && Office.Program is null) { await NeedAsync(Zeta, file.Name, () => OpenStoredAsync(file), file); return; }
                 if (await OpenTabAsync(null) is { } tab) await OpenOfficeAsync(tab, null, file);
                 return;
             }
             var document = new OpenDocument(Files, file) { Kind = kind };
             if (kind == FileKind.Torrent) { using var data = new MemoryStream(); using (var from = document.Open()) from.CopyTo(data); await AddTorrentAsync("", data.ToArray()); return; }
-            if (kind == FileKind.Media && NeedsVlc(file.Name)) { await PlayAsync(document); return; }
+            if (kind == FileKind.Media && GoesToVlc(file.Name)) { await PlayAsync(document); return; }
             await OpenTabAsync(DocPage.Add(document));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { StatusText.Text = $"Could not open: {ex.Message}"; }

@@ -14,7 +14,7 @@ jobs:
     if: ${{ github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[libarchive]')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: docker run --rm -v "$PWD/tools/libarchive:/werk" -w /werk emscripten/emsdk:5.0.7 bash bouw.sh
       - run: |
           cp tools/libarchive/uit/* TransparentBrowser/editor/archief/

@@ -259,7 +259,6 @@ Components that FreeW3 only downloads when you add them, each from its own maker
 
 ZetaOffice (allotropia), based on LibreOffice: Mozilla Public License 2.0, https://zetaoffice.net
 Translation languages (Mozilla, the models of Firefox): Mozilla Public License 2.0, https://github.com/mozilla/translations
-Sandboxie Classic: GNU General Public License v3.0, https://github.com/sandboxie-plus/Sandboxie
 LibreOffice, VLC and Tor Browser: see the makers' own licenses in their folders
 
 ==============================================================================

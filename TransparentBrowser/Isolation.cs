@@ -12,53 +12,20 @@ namespace TransparentBrowser;
 /// <summary>Sandboxie Classic: een programma draaien terwijl alles wat het schrijft in een aparte map terechtkomt. Werkt ook op Windows Home.</summary>
 public sealed class Isolation(string root) : Component(root)
 {
-    private const string Feed = "https://api.github.com/repos/sandboxie-plus/Sandboxie/releases/latest", Box = "FreeW3Check";
+    private const string Box = "FreeW3Check";
     private static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Sandboxie");
     private static string Start => Path.Combine(Home, "Start.exe");
 
     public override string Name => "Sandboxie";
-    public override string Text => "Runs a downloaded program in isolation, so you can see what it does before you trust it. Adds a driver to Windows, so Windows asks for administrator rights.";
+    public override string Text => "Added by an earlier version of FreeW3. Unlike the other components it is installed in Windows itself, with a driver, and it is in your Start menu. Remove takes it away completely. FreeW3 can then still check programs, but no longer try them out with Sandboxie.";
     public override string Size => "about 3 MB";
     public override string Publisher => "NOVASYNC LABS PTE. LTD.";
     public override string? Program => File.Exists(Start) ? Start : null;
 
-    public static (string Version, string Url, string Sums)? Newest(string json)
-    {
-        try
-        {
-            using var data = JsonDocument.Parse(json);
-            string? One(string pattern) => data.RootElement.GetProperty("assets").EnumerateArray().Select(a => a.GetProperty("browser_download_url").GetString() ?? "").FirstOrDefault(u => Regex.IsMatch(u, "^https://github\\.com/sandboxie-plus/Sandboxie/releases/download/[^/]+/" + pattern + "$"));
-            return One(@"Sandboxie-Classic-x64-v[\d.]+\.exe") is { } url && One(@"sha256-checksums\.txt") is { } sums ? (Regex.Match(url, @"-v([\d.]+)\.exe$").Groups[1].Value, url, sums) : null;
-        }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
-    }
-
-    protected override async Task<(string Version, string Url, string Sha256)> LatestAsync(HttpClient http, CancellationToken stop)
-    {
-        if (RuntimeInformation.OSArchitecture != Architecture.X64) throw new InvalidDataException("Sandboxie Classic only works on 64-bit Intel and AMD PCs.");
-        var (version, url, sums) = Newest(await TextAsync(http, Feed, stop)) ?? throw new InvalidDataException("There is no version of Sandboxie Classic to be found now.");
-        return (version, url, TorSuite.SumOf(await FollowAsync(http, sums, stop), Path.GetFileName(url)) ?? throw new InvalidDataException("The Sandboxie checksum is missing."));
-    }
-
-    private static async Task<string> FollowAsync(HttpClient http, string url, CancellationToken stop)
-    {
-        using var answer = await http.GetAsync(url, stop); // GitHub stuurt door naar zijn opslag; https blijft https.
-        answer.EnsureSuccessStatusCode();
-        return await answer.Content.ReadAsStringAsync(stop);
-    }
-
-    protected override async Task UnpackAsync(string package, string folder, CancellationToken stop)
-    {
-        await ElevatedAsync(package, "/S /install", stop);
-        for (int i = 0; i < 30 && Program is null; i++) await Task.Delay(1000, stop);
-        if (Program is null) throw new InvalidDataException("Sandboxie was not installed.");
-    }
-
-    private static async Task ElevatedAsync(string program, string arguments, CancellationToken stop)
-    {
-        using var process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = true, Verb = "runas" }) ?? throw new InvalidOperationException("Windows did not start the installer.");
-        await process.WaitForExitAsync(stop);
-    }
+    /// <summary>FreeW3 zet niets op Windows zelf. Wie Sandboxie al heeft, kan het blijven gebruiken; toevoegen kan niet meer.</summary>
+    public override bool Offered => false;
+    protected override Task<(string Version, string Url, string Sha256)> LatestAsync(HttpClient http, CancellationToken stop) => throw new InvalidOperationException("FreeW3 does not install Sandboxie.");
+    protected override Task UnpackAsync(string package, string folder, CancellationToken stop) => throw new InvalidOperationException("FreeW3 does not install Sandboxie.");
 
     /// <summary>Ook de driver gaat weg; Windows vraagt daarvoor je toestemming.</summary>
     public override void Remove()

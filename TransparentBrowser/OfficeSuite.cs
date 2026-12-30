@@ -20,6 +20,9 @@ public abstract class Component(string root)
     public string? Version => File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : null;
     public abstract string? Program { get; }
 
+    /// <summary>Kan je het nog toevoegen of bijwerken?</summary>
+    public virtual bool Offered => true;
+
     /// <summary>Het programma houdt zichzelf bij; wij vervangen het dan niet.</summary>
     public virtual bool UpdatesItself => false;
 

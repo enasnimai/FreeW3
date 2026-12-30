@@ -16,7 +16,7 @@ public partial class MainWindow
         if (AllTabs.FirstOrDefault(t => t.Inner is CheckPage p && p.File == file) is { } open) { await ShowTabAsync(open); return; }
         // Eén afzondering, dus ook één programma tegelijk.
         if (AllTabs.FirstOrDefault(t => t.Inner is CheckPage { Running: true }) is { } busy) { await ShowTabAsync(busy); StatusText.Text = "Finish this check first."; return; }
-        await OpenInnerAsync(new CheckPage(new(Files, file, Isolated, DataFolder, () => CopyForCheckAsync(file), url => _ = OpenTabAsync(url), () => ExportAsync([file]), () => _ = OpenComponentsAsync())), $"Check {file.Name}");
+        await OpenInnerAsync(new CheckPage(new(Files, file, Isolated, DataFolder, () => CopyForCheckAsync(file), url => _ = OpenTabAsync(url), () => ExportAsync([file]))), $"Check {file.Name}");
         StatusText.Text = $"{file.Name} was not started.";
     }
 

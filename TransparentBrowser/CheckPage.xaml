@@ -13,8 +13,8 @@
                 <Button x:Name="CheckExportButton" Content="Export to PC" Margin="0,0,8,8" Click="Export_Click"/>
             </WrapPanel>
 
-            <TextBlock Text="Try it in isolation" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,0"/>
-            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
+            <TextBlock x:Name="IsolationHead" Text="Try it in isolation" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,0"/>
+            <TextBlock x:Name="IsolationText" TextWrapping="Wrap" Margin="0,6,0,0"
                        Text="The program really runs, but everything it writes goes into a separate folder that FreeW3 throws away afterwards. It cannot reach your documents, FreeW3 or your other browsers. Some malware notices this and behaves well, and an unknown hole could let it out: never try something you already know is infected."/>
             <CheckBox x:Name="InternetBox" Margin="0,10,0,0" Content="Give it internet (some installers download the rest)"/>
             <WrapPanel Margin="0,10,0,0">

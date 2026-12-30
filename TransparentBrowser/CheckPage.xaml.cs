@@ -93,7 +93,9 @@ public partial class CheckPage : UserControl
         // FreeW3 installeert niets op Windows: uitproberen kan alleen met wat er al is.
         bool box = _tools.Isolation.Program is not null || Running;
         IsolationHead.Visibility = IsolationText.Visibility = box || WindowsSandboxButton.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
-        if (!box) IsolationText.Text = "Your Windows has Windows Sandbox: a separate Windows without internet that disappears when you close it. FreeW3 makes no report of what the program did. An unknown hole could let malware out: never try something you already know is infected.";
+        IsolationText.Text = box
+            ? "The program really runs, but everything it writes goes into a separate folder that FreeW3 throws away afterwards. It cannot reach your documents, FreeW3 or your other browsers. Some malware notices this and behaves well, and an unknown hole could let it out: never try something you already know is infected."
+            : "Your Windows has Windows Sandbox: a separate Windows without internet that disappears when you close it. FreeW3 makes no report of what the program did. An unknown hole could let malware out: never try something you already know is infected.";
         IsolateButton.Visibility = InternetBox.Visibility = box && !_running ? Visibility.Visible : Visibility.Collapsed;
         FinishButton.Visibility = _running ? Visibility.Visible : Visibility.Collapsed;
         FinishButton.IsEnabled = !_handling;

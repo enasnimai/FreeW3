@@ -132,6 +132,9 @@ public static class Updater
             throw new InvalidDataException("The new version did not arrive correctly.");
     }
 
+    /// <summary>Mag FreeW3 uit zichzelf vragen om te installeren? Eén keer per aanmelding, en niet voor een versie die je overslaat.</summary>
+    public static bool MayAsk(UpdateOffer? offer, string skipped, string asked) => offer is not null && offer.Version != skipped && offer.Version != asked;
+
     // ---- Installeren ----
 
     /// <summary>Alleen een FreeW3 uit de MSI staat in Program Files, waar enkel beheerders schrijven.</summary>

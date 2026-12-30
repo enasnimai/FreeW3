@@ -277,7 +277,8 @@ public static class VlcChild
         private List<SubtitleLine> _lines = [];
         private string _shown = "";
         private bool _own; // Het eigen ondertitelbestand staat aan.
-        private long _late, _from = -1, _to = -1, _jump = -1;
+        private long _late, _from = -1, _to = -1, _jump = -1, _length;
+        private bool _hold; // Na de sprong meteen op pauze.
         private long _lastTime = -1, _lastTicks;
         private (int Width, int Height) _size;
 
@@ -290,10 +291,16 @@ public static class VlcChild
                 if (commands.TryTake(out var command, close ? 40 : 300)) { var parts = command.Split(' ', 2); Do(parts[0], parts.Length > 1 ? parts[1] : ""); }
                 long now = Now();
                 int state = libvlc_media_player_get_state(player);
-                if (_jump >= 0 && state == 3) { libvlc_media_player_set_time(player, _jump); (_jump, _lastTime, now) = (-1, -1, 0); }
+                if (_jump >= 0 && state == 3)
+                {
+                    libvlc_media_player_set_time(player, _jump);
+                    if (_hold) libvlc_media_player_next_frame(player); // Toont dat beeld en zet op pauze.
+                    (_jump, _lastTime, now, _hold) = (-1, -1, 0, false);
+                }
+                _length = Math.Max(_length, libvlc_media_player_get_length(player)); // Op het einde weet VLC de lengte soms niet meer.
                 if (_to > 0 && state is 3 or 5 or 6 && (now >= _to || state is 5 or 6))
                 {
-                    if (state is 5 or 6) { libvlc_media_player_stop(player); libvlc_media_player_play(player); _jump = _from; } // Springen kan pas als hij weer speelt.
+                    if (state is 5 or 6) Again(_from);
                     else libvlc_media_player_set_time(player, _from);
                     _lastTime = -1;
                 }
@@ -302,7 +309,7 @@ public static class VlcChild
                 told = Environment.TickCount64;
                 if (_size.Width == 0) _size = Size();
                 Frames.Write(_out, 'S', JsonSerializer.SerializeToUtf8Bytes(new VlcState(state switch { 1 or 2 => "laden", 3 => "speelt", 4 => "pauze", 5 or 6 => "klaar", 7 => "fout", _ => "" },
-                    Math.Max(0, libvlc_media_player_get_time(player)), Math.Max(0, libvlc_media_player_get_length(player)),
+                    Math.Max(0, libvlc_media_player_get_time(player)), _length,
                     Tracks(libvlc_audio_get_track_description(player)), libvlc_audio_get_track(player), Tracks(libvlc_video_get_spu_description(player)), libvlc_video_get_spu(player), _size.Width, _size.Height)));
             }
         }
@@ -315,6 +322,16 @@ public static class VlcChild
             return libvlc_media_player_get_state(player) == 3 ? time + Math.Min(1000, (long)((ticks - _lastTicks) * libvlc_media_player_get_rate(player))) : time;
         }
 
+        private bool Ended => libvlc_media_player_get_state(player) is 5 or 6;
+
+        /// <summary>Na het einde luistert VLC nergens meer naar: dan opnieuw starten, en springen zodra hij weer speelt.</summary>
+        private void Again(long to, bool hold = false)
+        {
+            libvlc_media_player_stop(player);
+            libvlc_media_player_play(player);
+            (_jump, _hold, _lastTime) = (Math.Clamp(to, 0, Math.Max(0, _length - 200)), hold, -1);
+        }
+
         private void Do(string name, string text)
         {
             long value = long.TryParse(text, CultureInfo.InvariantCulture, out long n) ? n : 0;
@@ -323,7 +340,7 @@ public static class VlcChild
             {
                 case "play": if (libvlc_media_player_get_state(player) is 5 or 6) libvlc_media_player_stop(player); libvlc_media_player_play(player); break;
                 case "pause": libvlc_media_player_set_pause(player, 1); break;
-                case "time": libvlc_media_player_set_time(player, value); _lastTime = -1; break;
+                case "time": if (_jump >= 0) _jump = value; else if (Ended) Again(value); else libvlc_media_player_set_time(player, value); _lastTime = -1; break;
                 case "volume": libvlc_audio_set_volume(player, (int)Math.Clamp(value, 0, 200)); break;
                 case "audio": libvlc_audio_set_track(player, (int)value); break;
                 case "subtitle": libvlc_video_set_spu(player, (int)value); break;
@@ -331,14 +348,15 @@ public static class VlcChild
                 case "frame": libvlc_media_player_next_frame(player); break; // Zet ook op pauze.
                 case "audiolate": libvlc_audio_set_delay(player, value * 1000); break;
                 case "textlate": _late = value; libvlc_video_set_spu_delay(player, value * 1000); break;
-                case "aspect": libvlc_video_set_aspect_ratio(player, text.Length == 0 ? null : text); break;
-                case "crop": libvlc_video_set_crop_geometry(player, text.Length == 0 ? null : text); break;
+                case "aspect": libvlc_video_set_aspect_ratio(player, text.Length == 0 ? null : text); Redraw(); break;
+                case "crop": libvlc_video_set_crop_geometry(player, text.Length == 0 ? null : text); Redraw(); break;
                 case "repeat": var points = Values(); (_from, _to) = points.Length == 2 && points[1] > points[0] ? ((long)points[0], (long)points[1]) : (-1, -1); break;
                 case "light": // Helderheid, contrast, kleur en gamma, in procent.
                     var light = Values();
                     if (light.Length != 4) break;
                     libvlc_video_set_adjust_int(player, 0, light.Any(v => v != 100) ? 1 : 0);
                     foreach (var (option, amount) in new[] { (2u, light[0]), (1u, light[1]), (4u, light[2]), (5u, light[3]) }) libvlc_video_set_adjust_float(player, option, amount / 100);
+                    Redraw();
                     break;
                 case "equalizer": // Voorversterking en de tien banden, in dB.
                     var bands = Values();
@@ -358,6 +376,9 @@ public static class VlcChild
                 case "stop": Environment.Exit(0); break;
             }
         }
+
+        /// <summary>Het laatste beeld blijft na het einde staan zoals het was; met een andere vorm zou het vak dan niet meer kloppen.</summary>
+        private void Redraw() { if (Ended && _jump < 0 && _size.Width > 0) Again(_length - 400, hold: true); }
 
         private void Write(string text)
         {

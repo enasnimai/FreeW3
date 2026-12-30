@@ -5,6 +5,7 @@
 - **Player:** ten seconds back and forward, volume up to 200%, and a button **Advanced**: record a part, save a picture, repeat a part, one frame further, speed from 0.25 to 4 times, sound and subtitles earlier or later, your own subtitle file, shape and crop, brightness, contrast and colour, and an equalizer. Recordings and pictures go encrypted to Files. The space around the image is now always black.
 - **Photos:** brightness, contrast, colour, sharpness, arrows, text, blur, and **Black out**, which really removes what is underneath.
 - **Torrents:** limits for speed and number are on the page itself, every torrent can have a high, normal or low priority, and FreeW3 explains it when nobody is found after a minute. The buttons no longer fall off a narrow window.
+- **Updates:** FreeW3 looks for a new version at every start and after unlocking, and asks whether you want it: **Update now**, **Later** or **Skip this version**. Nothing is installed without your yes.
 - **Installer:** a second screen offers extra components. With Secure, ZetaOffice and VLC are ticked; you decide. FreeW3 downloads them at its first start, through the VPN if that is on.
 - **Components stay inside FreeW3.** Sandboxie was the only one that was installed in Windows itself, with a driver and Start menu shortcuts. FreeW3 no longer offers it. If FreeW3 added it before, you can remove it completely under Toolbox, Components. If you installed Sandboxie yourself, FreeW3 can still use it.
 

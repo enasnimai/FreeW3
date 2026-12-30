@@ -25,8 +25,9 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - **18 network tools**, an **SSH terminal**, a pdf editor, torrents and IRC
 - **Checks programs** before you trust them, and can run them in isolation
 - **Favorites** that you can tidy up and sync with your own Nextcloud
-- Opens photos, archives and 3D models itself, and edits Word and Excel files in a tab
-- You can add ZetaOffice, VLC, Tor Browser and Sandboxie yourself
+- Opens and edits photos, shows archives and 3D models, and edits Word and Excel files in a tab
+- **Player** for almost every film and song, with recording, own subtitles and an equalizer
+- ZetaOffice, VLC, Tor Browser, LibreOffice and Sandboxie are optional: choose them in the installer or add them later
 - **Updates itself** after you say yes; every version is checked against a signature
 - **Help** that explains every part (F1)
 

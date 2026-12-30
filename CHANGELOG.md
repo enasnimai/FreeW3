@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0
+- **Files open in the right place at once.** Open a film, song, document, photo or archive from Files, Downloads or Torrents and FreeW3 picks the component. Is it missing, then one button adds it and your file opens by itself. If nothing helps, FreeW3 offers to export the file, at your own risk.
+- **Player:** ten seconds back and forward, volume up to 200%, and a button **Advanced**: record a part, save a picture, repeat a part, one frame further, speed from 0.25 to 4 times, sound and subtitles earlier or later, your own subtitle file, shape and crop, brightness, contrast and colour, and an equalizer. Recordings and pictures go encrypted to Files. The space around the image is now always black.
+- **Photos:** brightness, contrast, colour, sharpness, arrows, text, blur, and **Black out**, which really removes what is underneath.
+- **Torrents:** limits for speed and number are on the page itself, every torrent can have a high, normal or low priority, and FreeW3 explains it when nobody is found after a minute. The buttons no longer fall off a narrow window.
+- **Installer:** a second screen offers extra components. With Secure, ZetaOffice, VLC and Isolation are ticked; you decide. FreeW3 downloads them at its first start, through the VPN if that is on.
+
 ## 0.25.1
 - **Sort any list** by clicking a column title: A to Z, Z to A, then the normal order again. Sizes, dates and numbers sort by value.
 - **Traffic, right-click:** every line now has a menu. Block or allow a server for the engine, show only or hide a server, look it up, or copy the line. Lines of the engine and of FreeW3 itself showed an empty menu before.

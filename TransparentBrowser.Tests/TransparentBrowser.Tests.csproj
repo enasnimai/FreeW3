@@ -9,6 +9,7 @@
     <Compile Include="..\TransparentBrowser\Redactor.cs" />
     <Compile Include="..\TransparentBrowser\Log.cs" />
     <Compile Include="..\TransparentBrowser\ListOrder.cs" />
+    <Compile Include="..\TransparentBrowser\Subtitles.cs" />
     <Compile Include="..\TransparentBrowser\OpenRequest.cs" />
     <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
     <Compile Include="..\TransparentBrowser\DocPage.cs" />

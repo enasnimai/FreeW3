@@ -45,6 +45,8 @@ public partial class TorrentPage : UserControl
         GroupBox.SelectedIndex = 0;
         DoneBox.ItemsSource = new[] { "When done: nothing", "When done: sleep", "When done: PC off" };
         OwnSeed.ItemsSource = new[] { "Same as Settings", "Stop", "Seed until the goal", "Keep seeding" };
+        PriorityBox.ItemsSource = new[] { "Priority: high", "Priority: normal", "Priority: low" };
+        ShowLimits();
         List.ItemsSource = _lines;
         ShowWhenDone();
         _loading = false;
@@ -71,7 +73,11 @@ public partial class TorrentPage : UserControl
             int at = _lines.ToList().FindIndex(l => l.Row.Id == rows[i].Id);
             if (at < 0) _lines.Insert(i, new(rows[i])); else { if (at != i) _lines.Move(at, i); _lines[i].Row = rows[i]; }
         }
-        if (DateTime.UtcNow > _until) StateText.Text = _actions.Status();
+        if (DateTime.UtcNow > _until)
+        {
+            var alone = _torrents.Saved.FirstOrDefault(t => (Current.Length == 0 || t.Id == Current) && _torrents.Lonely(t.Id));
+            StateText.Text = alone is null ? _actions.Status() : $"{alone.Name}: {_torrents.WhyAlone(alone.Id)}\n{_actions.Status()}";
+        }
         Buttons();
     }
 
@@ -91,6 +97,12 @@ public partial class TorrentPage : UserControl
         ResumeButton.IsEnabled = chosen.Any(t => t.Paused);
         RemoveButton.IsEnabled = MoreButton.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = chosen.Count > 0;
         Details.IsEnabled = chosen.Count == 1;
+        PriorityBox.IsEnabled = chosen.Count > 0;
+        if (PriorityBox.IsDropDownOpen) return;
+        bool was = _loading;
+        _loading = true;
+        PriorityBox.SelectedIndex = chosen.Select(t => t.Priority).Distinct().ToList() is [var same] ? 1 - same : -1;
+        _loading = was;
     }
 
     private async Task ShowDetailsAsync()
@@ -146,6 +158,41 @@ public partial class TorrentPage : UserControl
 
     private async void Selection_Changed(object sender, SelectionChangedEventArgs e) { Buttons(); ShowOptions(); await ShowDetailsAsync(); }
     private async void Details_Changed(object sender, SelectionChangedEventArgs e) { if (!_loading && e.OriginalSource == Details) await ShowDetailsAsync(); }
+    private async void Priority_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || PriorityBox.SelectedIndex < 0) return;
+        int priority = 1 - PriorityBox.SelectedIndex;
+        await EachAsync(id => _torrents.ChangeAsync(id, t => t.Priority = priority));
+    }
+
+    // ---- De grenzen, zonder eerst Instellingen te openen ----
+
+    private void ShowLimits()
+    {
+        var o = _settings.Torrent;
+        (MaxDownBox.Text, MaxUpBox.Text, MaxDownloadsBox.Text, MaxSeedsBox.Text) = ($"{o.MaxDown}", $"{o.MaxUp}", $"{o.MaxDownloads}", $"{o.MaxSeeds}");
+    }
+
+    private void Limit_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) Limit_Done(sender, e); }
+
+    private async void Limit_Done(object sender, RoutedEventArgs e)
+    {
+        var o = _settings.Torrent;
+        bool Read(TextBox box, int least, int most, out int value) => int.TryParse(box.Text.Trim(), out value) && value >= least && value <= most;
+        if (!Read(MaxDownBox, 0, 2_000_000, out int down) | !Read(MaxUpBox, 0, 2_000_000, out int up) | !Read(MaxDownloadsBox, 1, 100, out int downloads) | !Read(MaxSeedsBox, 1, 100, out int seeds))
+        {
+            Say("Use whole numbers: speeds from 0 to 2000000 (0 is unlimited), and 1 to 100 torrents at the same time.");
+            ShowLimits();
+            return;
+        }
+        if ((down, up, downloads, seeds) == (o.MaxDown, o.MaxUp, o.MaxDownloads, o.MaxSeeds)) return;
+        (o.MaxDown, o.MaxUp, o.MaxDownloads, o.MaxSeeds) = (down, up, downloads, seeds);
+        _settings.Save();
+        await _torrents.ApplyAsync();
+        ShowRows();
+        Say(o.Slow ? "Saved. Slow mode is on now, with its own speeds from Settings." : "Saved.");
+    }
+
     private void Filter_Changed(object sender, SelectionChangedEventArgs e) { if (!_loading) ShowRows(); }
     private void Search_Changed(object sender, TextChangedEventArgs e) { if (!_loading) ShowRows(); }
     private void Done_Changed(object sender, SelectionChangedEventArgs e) { if (!_loading) _actions.SetDone((WhenDone)DoneBox.SelectedIndex); }
@@ -276,6 +323,7 @@ public partial class TorrentPage : UserControl
     {
         if (!TorrentWindows.Settings(Window.GetWindow(this)!, _settings.Torrent, _torrents, _actions.Http)) return;
         _settings.Save();
+        ShowLimits();
         await _torrents.ApplyAsync();
         ShowRows();
     }

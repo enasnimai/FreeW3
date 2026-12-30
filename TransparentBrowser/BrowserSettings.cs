@@ -166,6 +166,7 @@ public sealed class BrowserSettings
     public string WakeAddress { get; set; } = "";
     public DateTime LastBackup { get; set; }
     public string BackupPlace { get; set; } = "";
+    public string ExtrasDone { get; set; } = ""; // Welke keuze uit het installatieprogramma al opgehaald is.
     public DateTime LastEngineCheckUtc { get; set; }
 
     /// <summary>FreeW3 is hier nog nooit gebruikt.</summary>

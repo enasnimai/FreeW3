@@ -27,9 +27,9 @@ public partial class MainWindow
         ShowEngine();
         _ = SweepIsolationAsync();
         bool check = false;
+        var choice = SetupChoice.Read();
         if (_settings.IsNew)
         {
-            var choice = SetupChoice.Read();
             choice.Apply(_settings);
             check = choice.Check;
             _settings.Save();
@@ -42,6 +42,7 @@ public partial class MainWindow
             await UpdateFilterListsAsync(force: false);
             await StartBrowserAsync();
         });
+        await AddChosenAsync(choice);
         if (check) await OpenScanAsync();
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();

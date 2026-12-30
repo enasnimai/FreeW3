@@ -185,8 +185,26 @@ public partial class MainWindow
 
     private async Task OpenComponentsAsync()
     {
-        if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage) is { } open) { await ShowTabAsync(open); return; }
+        if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage { Waiting: null }) is { } open) { await ShowTabAsync(open); return; }
         await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, Isolated], ComponentHttp, ShowDocBar), "Components");
+    }
+
+    /// <summary>Haalt op wat in het installatieprogramma aangevinkt is. Sluit je FreeW3 intussen, dan gaat het de volgende keer verder.</summary>
+    private async Task AddChosenAsync(SetupChoice choice)
+    {
+        var wanted = choice.Wanted(_settings.ExtrasDone);
+        Component[] missing = [.. new Component[] { Zeta, Vlc, Isolated, Office, Tor }.Where(c => wanted.Contains(c.Name) && c.Program is null)];
+        if (missing.Length == 0) { Done(); return; }
+        await OpenComponentsAsync();
+        if (_tab?.Inner is ComponentsPage page) _ = AddAsync(page);
+
+        void Done()
+        {
+            if (choice.Picked.Length == 0 || choice.Picked == _settings.ExtrasDone) return;
+            _settings.ExtrasDone = choice.Picked;
+            _settings.Save();
+        }
+        async Task AddAsync(ComponentsPage page) { if (await page.AddAsync([.. missing.Select(c => c.Name)])) Done(); }
     }
 
     // ---- Bewaren ----

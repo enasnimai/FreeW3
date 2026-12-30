@@ -118,6 +118,7 @@ jobs:
     if: ${{ inputs.release && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: windows-latest
+    environment: release # Alleen vanaf main: zie Settings, Environments. Daar hoort ook de sleutel.
     permissions:
       contents: write
     steps:

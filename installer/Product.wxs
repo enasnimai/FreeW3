@@ -25,6 +25,27 @@
     <SetProperty Action="KiesStartmenuStil" Id="STARTMENU" Value="1" After="AppSearch" Sequence="execute" Condition="UILevel &lt; 5 AND NOT STARTMENU AND (NOT OLDSHORTCUTS OR OLDSHORTCUTS &lt;&lt; &quot;1&quot;)" />
     <SetProperty Action="KiesBureaubladStil" Id="DESKTOPICON" Value="1" After="KiesStartmenuStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDSHORTCUTS &gt;&gt; &quot;1&quot;" />
     <SetProperty Action="KiesStandStil" Id="SECURITYMODE" Value="[OLDMODE]" After="KiesBureaubladStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDMODE" />
+    <!-- Extra onderdelen: het installatieprogramma onthoudt enkel de keuze, FreeW3 haalt ze zelf op bij de eerste start. EXTRASPICKED is het tijdstip van de keuze. -->
+    <Property Id="EXTRASPICKED" Secure="yes" />
+    <Property Id="OLDEXTRAS"><RegistrySearch Id="OldExtras" Root="HKLM" Key="Software\FreeW3\Setup" Name="Extras" Type="raw" /></Property>
+    <Property Id="OLDPICKED"><RegistrySearch Id="OldPicked" Root="HKLM" Key="Software\FreeW3\Setup" Name="ExtrasPicked" Type="raw" /></Property>
+    <Property Id="EXTRAZETA" Secure="yes" />
+    <Property Id="EXTRAVLC" Secure="yes" />
+    <Property Id="EXTRABOX" Secure="yes" />
+    <Property Id="EXTRALIBRE" Secure="yes" />
+    <Property Id="EXTRATOR" Secure="yes" />
+    <SetProperty Action="KiesEXTRAZETAVenster" Id="EXTRAZETA" Value="1" After="KiesStandVenster" Sequence="ui" Condition="OLDEXTRAS &gt;&lt; &quot;ZetaOffice=1&quot;" />
+    <SetProperty Action="KiesEXTRAVLCVenster" Id="EXTRAVLC" Value="1" After="KiesEXTRAZETAVenster" Sequence="ui" Condition="OLDEXTRAS &gt;&lt; &quot;VLC=1&quot;" />
+    <SetProperty Action="KiesEXTRABOXVenster" Id="EXTRABOX" Value="1" After="KiesEXTRAVLCVenster" Sequence="ui" Condition="OLDEXTRAS &gt;&lt; &quot;Sandboxie=1&quot;" />
+    <SetProperty Action="KiesEXTRALIBREVenster" Id="EXTRALIBRE" Value="1" After="KiesEXTRABOXVenster" Sequence="ui" Condition="OLDEXTRAS &gt;&lt; &quot;LibreOffice=1&quot;" />
+    <SetProperty Action="KiesEXTRATORVenster" Id="EXTRATOR" Value="1" After="KiesEXTRALIBREVenster" Sequence="ui" Condition="OLDEXTRAS &gt;&lt; &quot;Tor Browser=1&quot;" />
+    <SetProperty Action="KiesExtrasStand" Id="EXTRASMODE" Value="[OLDMODE]" After="KiesEXTRATORVenster" Sequence="ui" Condition="OLDEXTRAS" />
+    <SetProperty Action="KiesEXTRAZETAStil" Id="EXTRAZETA" Value="1" After="KiesStandStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;ZetaOffice=1&quot;" />
+    <SetProperty Action="KiesEXTRAVLCStil" Id="EXTRAVLC" Value="1" After="KiesEXTRAZETAStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;VLC=1&quot;" />
+    <SetProperty Action="KiesEXTRABOXStil" Id="EXTRABOX" Value="1" After="KiesEXTRAVLCStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;Sandboxie=1&quot;" />
+    <SetProperty Action="KiesEXTRALIBREStil" Id="EXTRALIBRE" Value="1" After="KiesEXTRABOXStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;LibreOffice=1&quot;" />
+    <SetProperty Action="KiesEXTRATORStil" Id="EXTRATOR" Value="1" After="KiesEXTRALIBREStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;Tor Browser=1&quot;" />
+    <SetProperty Action="KiesExtrasStil" Id="EXTRASPICKED" Value="[OLDPICKED]" After="KiesEXTRATORStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDPICKED" />
     <UIRef Id="FreeW3UI" />
 
     <!-- Bij verwijderen: opstarttaak weg en aangepaste MAC-adressen herstellen. Niet bij een upgrade. -->
@@ -95,6 +116,8 @@
         <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Mode" Type="string" Value="[SECURITYMODE]" KeyPath="yes" />
         <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Shortcuts" Type="string" Value="[STARTMENU]x[DESKTOPICON]" />
         <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Check" Type="string" Value="yes[CHECKPC]" />
+        <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Extras" Type="string" Value="ZetaOffice=[EXTRAZETA];VLC=[EXTRAVLC];Sandboxie=[EXTRABOX];LibreOffice=[EXTRALIBRE];Tor Browser=[EXTRATOR]" />
+        <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="ExtrasPicked" Type="string" Value="[EXTRASPICKED]" />
       </Component>
     </DirectoryRef>
   </Fragment>
@@ -144,7 +167,7 @@
     </DirectoryRef>
   </Fragment>
 
-  <!-- Eén scherm met keuzes, de voortgang, en op het einde: starten en de uitleg lezen. -->
+  <!-- Twee schermen met keuzes, de voortgang, en op het einde: starten en de uitleg lezen. -->
   <Fragment>
     <CustomAction Id="StartFreeW3" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot;" Return="asyncNoWait" />
     <CustomAction Id="StartWithIntro" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --welcome" Return="asyncNoWait" />
@@ -178,8 +201,38 @@
         <Control Id="CheckHead" Type="Text" X="20" Y="194" Width="330" Height="14" Transparent="yes" Text="{\WixUI_Font_Title}Malware" />
         <Control Id="CheckBoxPc" Type="CheckBox" X="20" Y="208" Width="330" Height="28" Property="CHECKPC" CheckBoxValue="1" Text="&amp;Check this PC first, right after installing, with a fresh scanner from Microsoft (over 200 MB)" />
         <Control Id="Line" Type="Line" X="0" Y="244" Width="370" Height="0" />
+        <Control Id="Next" Type="PushButton" X="230" Y="254" Width="60" Height="17" Default="yes" Text="&amp;Next">
+          <Publish Property="EXTRAZETA" Value="1" Order="1" Condition="SECURITYMODE &lt;&gt; EXTRASMODE AND SECURITYMODE = &quot;secure&quot;" />
+          <Publish Property="EXTRAZETA" Value="{}" Order="2" Condition="SECURITYMODE &lt;&gt; EXTRASMODE AND SECURITYMODE &lt;&gt; &quot;secure&quot;" />
+          <Publish Property="EXTRAVLC" Value="1" Order="3" Condition="SECURITYMODE &lt;&gt; EXTRASMODE AND SECURITYMODE = &quot;secure&quot;" />
+          <Publish Property="EXTRAVLC" Value="{}" Order="4" Condition="SECURITYMODE &lt;&gt; EXTRASMODE AND SECURITYMODE &lt;&gt; &quot;secure&quot;" />
+          <Publish Property="EXTRABOX" Value="1" Order="5" Condition="SECURITYMODE &lt;&gt; EXTRASMODE AND SECURITYMODE = &quot;secure&quot;" />
+          <Publish Property="EXTRABOX" Value="{}" Order="6" Condition="SECURITYMODE &lt;&gt; EXTRASMODE AND SECURITYMODE &lt;&gt; &quot;secure&quot;" />
+          <Publish Property="EXTRALIBRE" Value="{}" Order="7" Condition="SECURITYMODE &lt;&gt; EXTRASMODE" />
+          <Publish Property="EXTRATOR" Value="{}" Order="8" Condition="SECURITYMODE &lt;&gt; EXTRASMODE" />
+          <Publish Property="EXTRASMODE" Value="[SECURITYMODE]" Order="9" />
+          <Publish Event="NewDialog" Value="ExtrasDlg" Order="10" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="296" Y="254" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="ExtrasDlg" Width="370" Height="290" Title="FreeW3 Browser Setup">
+        <Control Id="Head" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Extra components" />
+        <Control Id="Explain" Type="Text" X="20" Y="40" Width="330" Height="40" Transparent="yes" NoPrefix="yes" Text="FreeW3 works without them. It downloads what you tick at its first start, straight from the makers, and checks it. You can add or remove them later under Toolbox, Components." />
+        <Control Id="ExtrazetaBox" Type="CheckBox" X="20" Y="86" Width="330" Height="17" Property="EXTRAZETA" CheckBoxValue="1" Text="&amp;ZetaOffice, for Word, Excel and PowerPoint files (55 MB, 260 MB on disk)" />
+        <Control Id="ExtravlcBox" Type="CheckBox" X="20" Y="108" Width="330" Height="17" Property="EXTRAVLC" CheckBoxValue="1" Text="&amp;VLC, for almost every kind of video and music (60 MB, 200 MB on disk)" />
+        <Control Id="ExtraboxBox" Type="CheckBox" X="20" Y="130" Width="330" Height="28" Property="EXTRABOX" CheckBoxValue="1" Text="I&amp;solation (Sandboxie, 3 MB), to try a downloaded program safely. It adds a driver to Windows, so Windows asks for your permission at the first start." />
+        <Control Id="ExtralibreBox" Type="CheckBox" X="20" Y="163" Width="330" Height="17" Property="EXTRALIBRE" CheckBoxValue="1" Text="&amp;LibreOffice, a full office suite in its own window (350 MB, 1.2 GB on disk)" />
+        <Control Id="ExtratorBox" Type="CheckBox" X="20" Y="185" Width="330" Height="17" Property="EXTRATOR" CheckBoxValue="1" Text="&amp;Tor Browser, to browse anonymously (110 MB, 300 MB on disk)" />
+        <Control Id="Line" Type="Line" X="0" Y="244" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="164" Y="254" Width="60" Height="17" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="ChoicesDlg" />
+        </Control>
         <Control Id="Install" Type="PushButton" ElevationShield="yes" X="230" Y="254" Width="60" Height="17" Default="yes" Text="&amp;Install">
-          <Publish Event="EndDialog" Value="Return" />
+          <Publish Property="EXTRASPICKED" Value="[Date] [Time]" Order="1" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="296" Y="254" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="SpawnDialog" Value="CancelDlg" />

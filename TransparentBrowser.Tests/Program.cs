@@ -710,6 +710,7 @@ Check("Toestemming: per adres, ingebed apart", SiteRights.Key("https://a.be/x?y"
 // Keuzes uit het installatieprogramma, en de verse scanner.
 var scNew = new BrowserSettings(); SetupChoice.Of("relaxed", "yes1").Apply(scNew); var scSafe = new BrowserSettings(); SetupChoice.Of("iets", null).Apply(scSafe);
 Check("Installatie: soepel laat Windows-apps toe, de rest blijft", scNew is { Container: false, WindowsApps: true, AdBlockEnabled: true, FingerprintShield: true, BlockThirdPartyCookies: true } && SetupChoice.Of("relaxed", "yes1").Check);
+Check("Installatie: extra onderdelen", SetupChoice.Of("secure", "yes", "ZetaOffice=1;VLC=1;Sandboxie=;LibreOffice=;Tor Browser=1", "30/12/2026 20:00") is var scMore && scMore.Wanted("").SequenceEqual(["ZetaOffice", "VLC", "Tor Browser"]) && scMore.Wanted("30/12/2026 20:00").Count == 0 && SetupChoice.Of("secure", "yes", "VLC=1").Wanted("").Count == 0 && SetupChoice.Of(null, null).Extras.Count == 0);
 Check("Installatie: onbekend is veilig", scSafe is { Container: true, WindowsApps: false } && !SetupChoice.Of(null, "yes").Check);
 Check("Installatie: uitleg openen", OpenRequest.Parse(["--welcome"]) == StartPage.Help);
 Check("Scanner: alleen van Microsoft", SafetyScan.Trusted(new("https://definitionupdates.microsoft.com/x")) && !SafetyScan.Trusted(new("http://go.microsoft.com/")) && !SafetyScan.Trusted(new("https://microsoft.com.kwaad.be/")));

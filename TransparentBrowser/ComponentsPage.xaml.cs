@@ -15,6 +15,8 @@ public partial class ComponentsPage : UserControl
     private readonly Func<HttpClient?> _http;
     private readonly Action _changed;
     private readonly WaitingFile? _waiting;
+    private readonly Dictionary<string, Func<Task<bool>>> _add = [];
+    public WaitingFile? Waiting => _waiting;
 
     /// <param name="http">Een verbinding langs dezelfde weg als de browser, of null als de VPN aan staat maar niet verbonden is.</param>
     public ComponentsPage(IEnumerable<Component> components, Func<HttpClient?> http, Action changed, WaitingFile? waiting = null)
@@ -31,6 +33,15 @@ public partial class ComponentsPage : UserControl
         if (waiting?.Export is not { } export) return;
         ExportButton.Visibility = Visibility.Visible;
         ExportButton.Click += async (_, _) => await export();
+    }
+
+    /// <summary>Voegt ze een voor een toe. False als er door de VPN niets opgehaald kon worden: dan is een nieuwe poging nodig.</summary>
+    public async Task<bool> AddAsync(IReadOnlyList<string> names)
+    {
+        ExplainText.Text = $"FreeW3 now adds what you chose during installation: {string.Join(", ", names)}. You can keep browsing in another tab. {ExplainText.Text}";
+        bool all = true;
+        foreach (var name in names) all &= await _add[name]();
+        return all;
     }
 
     private Border Card(Component component)
@@ -60,17 +71,20 @@ public partial class ComponentsPage : UserControl
             stop.Visibility = bar.Visibility = busy is null ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        add.Click += async (_, _) =>
+        add.Click += async (_, _) => await AddAsync();
+        _add[component.Name] = AddAsync;
+        async Task<bool> AddAsync()
         {
+            if (busy is not null) return true;
             using var http = _http();
-            if (http is null) { Show("The VPN is on but not connected. Nothing is downloaded."); return; }
+            if (http is null) { Show("The VPN is on but not connected. Nothing is downloaded."); return false; }
             http.Timeout = Timeout.InfiniteTimeSpan;
             using var source = busy = new CancellationTokenSource();
             string? result = null;
             Show("Working…");
             try
             {
-                if (component.Version is { } now && now == await component.NewestAsync(http, source.Token)) { result = $"Version {now} is the latest."; return; }
+                if (component.Version is { } now && now == await component.NewestAsync(http, source.Token)) { result = $"Version {now} is the latest."; return true; }
                 await component.InstallAsync(http, new Progress<(string Text, double Part)>(p =>
                 {
                     if (busy is null) return;
@@ -86,7 +100,8 @@ public partial class ComponentsPage : UserControl
             }
             finally { busy = null; Show(result); _changed(); }
             if (_waiting is { } file && component.Program is not null && result is null) await file.Open();
-        };
+            return true;
+        }
         stop.Click += (_, _) => busy?.Cancel();
         remove.Click += (_, _) =>
         {

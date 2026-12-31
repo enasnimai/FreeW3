@@ -446,6 +446,7 @@ public partial class MainWindow
                 _route = _tunnel.Route;
             }
             Log.Info(Log.VpnOn, $"VPN connected ({(_settings.VpnMode == VpnMode.Proxy ? "proxy" : "WireGuard")}).");
+            LookOnceConnected();
             return true;
         }
         catch (Exception ex)

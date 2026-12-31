@@ -36,7 +36,7 @@ public partial class MainWindow
     }
 
     /// <summary>Wie vlak na elkaar opent en sluit, hoeft niet telkens opnieuw naar GitHub.</summary>
-    private static readonly TimeSpan BetweenSignIns = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan BetweenSignIns = TimeSpan.FromMinutes(1);
 
     /// <summary>Je hebt FreeW3 net ontgrendeld.</summary>
     private async Task SignedInAsync()
@@ -51,6 +51,36 @@ public partial class MainWindow
         // Was de VPN bij het aanmelden nog niet klaar, dan telt de eerste keer daarna als aanmelden.
         if (DateTime.UtcNow - _settings.LastAppCheckUtc > (_lookedOnce ? between : BetweenSignIns)) await CheckAppAsync(asked: false);
         await SuggestAppAsync();
+        await PrepareAppAsync();
+    }
+
+    /// <summary>De VPN is er: kon het zoeken bij het aanmelden niet, dan nu wel.</summary>
+    private void LookOnceConnected() { if (!_lookedOnce && _appTimer.IsEnabled) _ = LookAsync(BetweenSignIns); }
+
+    private Task _preparing = Task.CompletedTask;
+    private CancellationTokenSource _prepareStop = new();
+
+    /// <summary>Haalt een nieuwe versie alvast op, pas na de vraag: anders wacht die op een trage lijn. Installeren gebeurt enkel als jij dat vraagt.</summary>
+    private Task PrepareAppAsync()
+    {
+        if (!_preparing.IsCompleted) return _preparing;
+        if (_offer is not { } offer || _ready == offer || !Updater.Installed || !_settings.AutoUpdateApp || _updating || _leaving || _settings.VpnEnabled && _route is null) return Task.CompletedTask;
+        return _preparing = GetAsync(offer, _prepareStop = new());
+    }
+
+    private async Task GetAsync(UpdateOffer offer, CancellationTokenSource stop)
+    {
+        try
+        {
+            using var slow = VpnRoute.CreateHttpClient(_route);
+            slow.Timeout = TimeSpan.FromMinutes(30);
+            await Updater.DownloadAsync(slow, UpdateSource.Built, offer, UpdateFolder, null, stop.Token);
+            if (_offer == offer) _ready = offer;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException or InvalidDataException)
+        {
+            if (!stop.IsCancellationRequested) Log.Warn(Log.Problem, $"Could not download FreeW3 {offer.Version} yet: {ex.Message}"); // Bij het installeren volgt een nieuwe poging.
+        }
     }
 
     /// <summary>Stelt de nieuwe versie voor, zodra dat niemand stoort.</summary>
@@ -94,19 +124,6 @@ public partial class MainWindow
             _settings.LastAppCheckUtc = DateTime.UtcNow;
             _lookedOnce = true;
             _settings.Save();
-            if (offer is not null && _ready != offer && Updater.Installed && _settings.AutoUpdateApp)
-            {
-                // Alvast ophalen en nakijken; installeren gebeurt pas als jij dat vraagt.
-                if (asked) StatusText.Text = $"Downloading FreeW3 {offer.Version}…";
-                try
-                {
-                    using var slow = VpnRoute.CreateHttpClient(_route);
-                    slow.Timeout = TimeSpan.FromMinutes(30);
-                    await Updater.DownloadAsync(slow, UpdateSource.Built, offer, UpdateFolder, null, stop.Token);
-                    _ready = offer;
-                }
-                catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException) { Log.Warn(Log.Problem, $"Could not download FreeW3 {offer.Version} yet: {ex.Message}"); } // Bij het installeren volgt een nieuwe poging.
-            }
             (_offer, _ready) = (offer, _ready == offer ? _ready : null);
             if (_offer is not null) StatusText.Text = $"FreeW3 {_offer.Version} is here{(_ready == _offer ? " and has been verified" : "")}. Click 'Update' to install it.";
             else if (asked) StatusText.Text += $" FreeW3 {Updater.Current} is the latest version.";
@@ -133,6 +150,9 @@ public partial class MainWindow
         EngineButton.IsEnabled = false;
         try
         {
+            // Twee keer tegelijk in dezelfde map schrijven kan niet: wat al bezig was, stopt eerst.
+            _prepareStop.Cancel();
+            await _preparing;
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromMinutes(30);
             var progress = new Progress<double>(v => { if (_updating) StatusText.Text = $"Downloading FreeW3 {offer.Version}: {v:0%}"; });

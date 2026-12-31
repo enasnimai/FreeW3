@@ -122,6 +122,7 @@ public partial class MainWindow
     private void StopDirect()
     {
         _updateStop.Cancel();
+        _prepareStop.Cancel();
         _signInStop?.Cancel();
         _addingLanguage?.Cancel();
         foreach (var tab in AllTabs) if (tab.Translation is { Online: not null } job) { job.Stop.Cancel(); job.Text = "Stopped, because the connection changed. Press Translate to go on."; }

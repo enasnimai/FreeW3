@@ -72,6 +72,13 @@ public partial class MainWindow
     private void KeepPage(BrowserTab tab, CoreWebView2 core, CoreWebView2SaveAsUIShowingEventArgs args)
     {
         if (!_settings.Container) return;
+        if (tab.MenuOnItem)
+        {
+            // "Save image as", "Save link as": geen venster van Windows. De motor meldt het daarna als een gewone download, en die houden we al binnen.
+            args.SuppressDefaultDialog = true;
+            args.SaveAsFilePath = Path.Combine(WorkFolder, Path.GetFileName(args.SaveAsFilePath) is { Length: > 0 } own ? FileKinds.CleanName(own) : "file");
+            return;
+        }
         args.Cancel = true;
         bool page = args.ContentMimeType is "" or "text/html" or "application/xhtml+xml";
         Dispatcher.InvokeAsync(() => SavePageAsync(tab, core, page));

@@ -1,0 +1,28 @@
+<Window x:Class="TransparentBrowser.SavePageWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="Save page" Width="500" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="SaveTitle" Text="Save this page in FreeW3" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <StackPanel x:Name="Choices">
+            <TextBlock Text="Name" Margin="0,14,0,4"/>
+            <TextBox x:Name="PageName" AutomationProperties.Name="Name" TextChanged="Name_Changed"/>
+            <StackPanel x:Name="Formats" Margin="0,14,0,0">
+                <TextBlock Text="Save as" Margin="0,0,0,4"/>
+                <RadioButton x:Name="PdfChoice" Tag="Pdf" Content="Pdf, to read and print"/>
+                <RadioButton x:Name="HtmlChoice" Tag="Html" Content="Web page (html), one file with the pictures in it"/>
+                <RadioButton x:Name="PictureChoice" Tag="Picture" Content="Picture (png) of the whole page"/>
+                <RadioButton x:Name="TextChoice" Tag="Text" Content="Text only (txt)"/>
+            </StackPanel>
+        </StackPanel>
+        <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="4" Margin="0,14,0,0" Visibility="Collapsed" AutomationProperties.Name="Saving"/>
+        <TextBlock x:Name="SaveState" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"
+                   Text="It is stored encrypted in Files. With Export to PC you can put it on your PC later."/>
+        <DockPanel LastChildFill="False" Margin="0,16,0,0">
+            <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Width="110" IsDefault="True" Click="Save_Click"/>
+            <Button x:Name="OpenSavedButton" DockPanel.Dock="Right" Content="Open" Width="110" Visibility="Collapsed" Click="Open_Click"/>
+            <Button x:Name="ToFilesButton" DockPanel.Dock="Right" Content="Show in Files" Width="120" Margin="0,0,8,0" Visibility="Collapsed" Click="Files_Click"/>
+            <Button x:Name="CloseSaveButton" DockPanel.Dock="Right" Content="Cancel" Width="110" Margin="0,0,8,0" IsCancel="True"/>
+        </DockPanel>
+    </StackPanel>
+</Window>

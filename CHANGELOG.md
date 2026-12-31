@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.2
+- **Save as on a page** now asks how, in a window of FreeW3: pdf, web page (one html file with the pictures in it), a picture of the whole page, or text only. It stays encrypted in Files, and you can open it straight away.
+
 ## 0.27.1
 - **The installer asks which AI FreeW3 may use**, on a new installation. None is the choice until you pick another one, and you can turn on an AI later in Settings. An update changes nothing in what you chose.
 - **Save as on a page** (right-click) saved to your PC, even with "Keep downloads in FreeW3" on. The page now goes encrypted to Files, as a pdf that you can open in FreeW3.

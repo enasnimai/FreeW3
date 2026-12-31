@@ -44,8 +44,9 @@
     <SetProperty Action="KiesEXTRATORStil" Id="EXTRATOR" Value="1" After="KiesEXTRALIBREStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;Tor Browser=1&quot;" />
     <SetProperty Action="KiesExtrasStil" Id="EXTRASPICKED" Value="[OLDPICKED]" After="KiesEXTRATORStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDPICKED" />
     <!-- De AI, alleen gevraagd bij een nieuwe installatie: "naam@tijdstip van de keuze". Bijwerken neemt dit ongewijzigd over, zodat het nooit iets verandert dat je in FreeW3 koos. -->
-    <Property Id="AICHOICE" Value="none" />
+    <Property Id="AICHOICE" Value="none" Secure="yes" />
     <Property Id="AIPICKED" Secure="yes"><RegistrySearch Id="OldAi" Root="HKLM" Key="Software\FreeW3\Setup" Name="Ai" Type="raw" /></Property>
+    <SetProperty Action="KiesAiStil" Id="AIPICKED" Value="[AICHOICE]@[Date] [Time]" After="KiesExtrasStil" Sequence="execute" Condition="UILevel &lt; 5 AND NOT AIPICKED AND NOT OLDMODE" />
     <UIRef Id="FreeW3UI" />
 
     <!-- Bij verwijderen: opstarttaak weg en aangepaste MAC-adressen herstellen. Niet bij een upgrade. -->

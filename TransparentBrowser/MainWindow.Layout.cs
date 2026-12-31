@@ -61,8 +61,9 @@ public partial class MainWindow
         TrafficColumn.Width = new GridLength(open ? Math.Clamp(_settings.TrafficWidth, 160, 4000) : visible ? 32 : 0);
     }
 
-    private void HidePanel_Click(object sender, RoutedEventArgs e) { HideTraffic(true); ShowPanelButton.Focus(); StatusText.Text = "The Pro panel is hidden. Click the bar on the right to bring it back."; }
+    private void HidePanel_Click(object sender, RoutedEventArgs e) { HideTraffic(true); ShowPanelButton.Focus(); StatusText.Text = HiddenHint; }
     private void ShowPanel_Click(object sender, RoutedEventArgs e) { HideTraffic(false); HidePanelButton.Focus(); }
+    private const string HiddenHint = "The Pro panel is hidden. Click the bar on the right to bring it back.";
 
     /// <summary>Verborgen blijft Pro aan en loopt het verkeer door. Een los venster kan je niet verbergen; dat kan je verkleinen.</summary>
     private void HideTraffic(bool hide)
@@ -71,6 +72,7 @@ public partial class MainWindow
         _settings.TrafficHidden = hide;
         _settings.Save();
         PlaceTraffic(_strictMode && _full?.On != true);
+        if (!hide && StatusText.Text == HiddenHint) StatusText.Text = "";
     }
 
     private void Splitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)

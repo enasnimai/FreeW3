@@ -7,7 +7,7 @@ using System.Windows.Documents;
 
 namespace TransparentBrowser;
 
-// Basic en Pro, het paneel met Claude, headers, DNS en verkeer, en de uitleg boven de pagina.
+// Basic en Pro, het paneel met de AI, headers, DNS en verkeer, en de uitleg boven de pagina.
 public partial class MainWindow
 {
     private void ShowMode()
@@ -24,7 +24,7 @@ public partial class MainWindow
 
     // ---- Onderdelen van het paneel ----
 
-    private (RadioButton Tab, FrameworkElement Pane)[] Panes => [(ClaudeTab, ClaudePane), (HeadersTab, HeadersPane), (DnsTab, DnsPane), (TrafficTab, TrafficPane)];
+    private (RadioButton Tab, FrameworkElement Pane)[] Panes => [(AiTab, AiPane), (HeadersTab, HeadersPane), (DnsTab, DnsPane), (TrafficTab, TrafficPane)];
 
     private void PanelTab_Checked(object sender, RoutedEventArgs e)
     {
@@ -42,12 +42,12 @@ public partial class MainWindow
     {
         if (!_strictMode) return;
         FollowTrafficSite();
-        var (chosen, pane) = Panes.FirstOrDefault(p => (string)p.Tab.Tag == _settings.PanelTab, Panes[^1]);
+        var (chosen, pane) = Panes.FirstOrDefault(p => (string)p.Tab.Tag == _settings.PanelTab && p.Tab.Visibility == Visibility.Visible, Panes[^1]);
         if (chosen.IsChecked != true) { chosen.IsChecked = true; return; } // Komt via PanelTab_Checked hier terug.
         foreach (var other in Panes) other.Pane.Visibility = other.Pane == pane ? Visibility.Visible : Visibility.Collapsed;
         if (pane == HeadersPane) ShowHeaders();
         else if (pane == DnsPane) ShowDns();
-        else if (pane == ClaudePane && _panelTab is { Ready: null } waiting && _environment is not null) _ = LoadPanelChatAsync(waiting); // Na een herstart van de motor.
+        else if (pane == AiPane && _panelTab is { Ready: null } waiting && _environment is not null) _ = LoadPanelChatAsync(waiting); // Na een herstart van de motor.
     }
 
     /// <summary>De pagina in het zichtbare tabblad, als dat een gewone website is.</summary>
@@ -152,75 +152,6 @@ public partial class MainWindow
         catch (Exception ex) when (_dnsHost == host) { (_dnsHost, DnsTitle.Text) = ("", $"Could not look up: {ex.Message}"); }
 
         string Place(DnsRecord record) => record.Type is "A" or "AAAA" && IPAddress.TryParse(record.Data, out var ip) && _loadedPlaces?.Describe(ip) is { Length: > 0 } place ? $"   {place}" : "";
-    }
-
-    // ---- Claude in het paneel ----
-
-    private BrowserTab? _panelTab;
-
-    private async void OpenClaude_Click(object sender, RoutedEventArgs e) => await OpenPanelChatAsync(fresh: false);
-
-    /// <param name="fresh">Begin een nieuwe chat; de vorige blijft bij Claude bewaard.</param>
-    private async Task<BrowserTab?> OpenPanelChatAsync(bool fresh)
-    {
-        if (_environment is null)
-        {
-            StatusText.Text = "The browser engine is not running now. Check the VPN or click 'Update'.";
-            return null;
-        }
-        if (_settings.PanelTab != "claude") ClaudeTab.IsChecked = true;
-        else ShowPanel();
-        _trafficWindow?.Activate();
-        bool isNew = _panelTab is null;
-        var tab = _panelTab ??= new BrowserTab(ClaudeChat.Url) { ForClaude = true, Title = "Claude" };
-        if (!await LoadPanelChatAsync(tab)) return null;
-        if (fresh && !isNew && tab.Core is { } core)
-        {
-            // Wachten tot de nieuwe pagina er staat, anders komt de vraag nog in de oude.
-            var loaded = new TaskCompletionSource();
-            void Done(object? s, CoreWebView2NavigationCompletedEventArgs a) => loaded.TrySetResult();
-            core.NavigationCompleted += Done;
-            core.Navigate(ClaudeChat.Url);
-            await Task.WhenAny(loaded.Task, Task.Delay(TimeSpan.FromSeconds(20)));
-            if (tab.IsClosed) return null;
-            core.NavigationCompleted -= Done;
-        }
-        return tab;
-    }
-
-    private async Task<bool> LoadPanelChatAsync(BrowserTab tab)
-    {
-        ClaudeIntro.Visibility = Visibility.Collapsed;
-        try
-        {
-            await (tab.Ready ??= CreateViewAsync(tab));
-            return !tab.IsClosed;
-        }
-        catch (Exception ex)
-        {
-            ClaudeIntro.Visibility = Visibility.Visible;
-            StatusText.Text = $"Could not open Claude: {ex.Message}";
-            return false;
-        }
-    }
-
-    private async void AskPage_Click(object sender, RoutedEventArgs e)
-    {
-        var kind = (string)((FrameworkElement)sender).Tag;
-        if (VisiblePage is not { } core || _tab is not { } tab) { StatusText.Text = "Open a website first; then Claude can tell you something about it."; return; }
-        try
-        {
-            string content;
-            if (kind == "veiligheid")
-            {
-                if (tab.Answer is not { } answer) { StatusText.Text = "Refresh the page first; the server's response has not been seen yet."; return; }
-                content = HeaderAdvice.Summary(answer, tab.Security);
-            }
-            else content = JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync(ClaudeChat.ReadScript(kind))) ?? "";
-            if (content.Length == 0) { StatusText.Text = "There is no readable text on this page."; return; }
-            FillClaude(ClaudeChat.BuildPageText(kind, core.Source, core.DocumentTitle, content), null);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or JsonException or System.Runtime.InteropServices.COMException) { StatusText.Text = $"The page could not be read: {ex.Message}"; }
     }
 
     // ---- ICT-basics boven de pagina ----

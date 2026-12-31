@@ -37,6 +37,7 @@ public partial class MainWindow
         new("irc", "Apps", "IRC", "\uE8BD", "Chat on IRC.", () => _ = ShowIrcAsync()),
         new("tor", "Apps", "Tor Browser", "\uE774", "Starts the real Tor Browser.", () => _ = OpenInTorAsync(null)),
         new("translate", "Apps", "Translate page", "\uE8C1", "Translates the open page on this PC (Ctrl+Shift+Y).", ShowTranslateBar),
+        new("ai", "FreeW3", "AI services", "\uE99A", "Choose which AI helps you: Claude, ChatGPT, Gemini, Copilot, Mistral, Grok, your own, or none.", () => _ = ShowAiAsync()),
         new("components", "FreeW3", "Components", "\uE74C", "ZetaOffice, VLC, Tor Browser and more: add, update or remove.", () => _ = OpenComponentsAsync()),
         new("open", "FreeW3", "Open file from PC", "\uE8E5", "Opens a file of this PC in FreeW3 (Ctrl+O).", AskOpenFile),
         new("help", "FreeW3", "Help and FAQ", "\uE897", "How everything works (F1).", () => _ = OpenTabAsync(StartPage.Help))
@@ -60,14 +61,14 @@ public partial class MainWindow
             ToolsPanel.Children.Add(grid);
         }
         KeepFirewallViews();
-        // Alleen als je net een regel van Claude kopieerde, staat er een knop bij.
+        // Alleen als je net een regel van een AI kopieerde, staat er een knop bij.
         _advice = _strictMode ? LineOnClipboard() : "";
         AdviceButton.Visibility = _advice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AdviceButton.Content = new TextBlock { Text = $"Open copied suggestion: {_advice.Trim('`', ' ')}", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 680 };
         ToolsPopup.IsOpen = true;
     }
 
-    /// <summary>Kopieerde je net een regel van Claude, dan staat ze al klaar.</summary>
+    /// <summary>Kopieerde je net een regel van een AI, dan staat ze al klaar.</summary>
     private string LineOnClipboard()
     {
         try
@@ -227,7 +228,7 @@ public partial class MainWindow
 
     // ---- Een hulpmiddel openen ----
 
-    /// <param name="inputs">Instellingen uit een regel van Claude: alleen invullen, nooit vanzelf starten.</param>
+    /// <param name="inputs">Instellingen uit een regel van een AI: alleen invullen, nooit vanzelf starten.</param>
     private async void OpenTool(Tool tool, Dictionary<string, string>? inputs = null)
     {
         if (AllTabs.FirstOrDefault(t => t.Page?.Tool == tool) is { } open)
@@ -238,7 +239,7 @@ public partial class MainWindow
         }
         var page = new ToolPage(tool, () => _settings.VpnEnabled && tool.Reach == Reach.Direct
             ? "The VPN is on, but only applies to browsing. This tool bypasses it and shows your real IP address to the other side." : null,
-            SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}"), RowMenu = tool.Id == "lan" ? DeviceMenu : null };
+            SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}"), RowMenu = tool.Id == "lan" ? DeviceMenu : null, AsksAi = AiFor("tools") is not null };
         await OpenInnerAsync(page, tool.Name);
         page.StartIfReady(inputs is not null);
     }

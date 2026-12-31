@@ -119,6 +119,7 @@ public static class ConfigBook
         new("Logging", "Keep a log, without visited addresses."),
         new("KeepPages", "Visited pages in the history."), new("KeepTools", "Tool results in the history."), new("KeepExpert", "Pro Mode sessions in the history."),
         new("HistoryDays", "How many days the history is kept. 0 is forever.") { Min = 0, Max = 3650 },
+        new("AiDefault", "Which AI you use.") { Elsewhere = "Settings, AI" }, new("AiTasks", "Another AI for some tasks.") { Elsewhere = "Settings, AI" },
         new("TranslateTo", "The language you want to read pages in, for example nl. Empty: the language of Windows.") { Check = Word },
         new("TorrentOnlyVpn", "Torrents only work with the VPN on."), new("Torrent", "Speed, queue, seeding and the rest.") { Elsewhere = "Torrents, Settings", Internal = true, Hidden = true },
         new("IrcServer", "IRC server.") { Check = Host }, new("IrcPort", "IRC port.") { Min = 1, Max = 65535 }, new("IrcSecure", "Use an encrypted connection for IRC."), new("IrcNick", "Nickname on IRC.") { Check = Word }, new("IrcChannels", "Channels to open.") { Check = Short },

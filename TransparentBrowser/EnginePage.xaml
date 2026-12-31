@@ -32,7 +32,7 @@
             <Button x:Name="BlockButton" Content="Block" MinWidth="110" Margin="0,0,8,0" IsEnabled="False" Click="Block_Click"/>
             <Button x:Name="RefreshButton" Content="Refresh" Margin="0,0,8,0" Click="Refresh_Click"/>
             <Button x:Name="ResetButton" Content="Undo my choices" Margin="0,0,8,0" Click="Reset_Click"/>
-            <Button x:Name="AskButton" Content="Ask Claude" Click="Ask_Click" ToolTip="Prepares a question on claude.ai: what is each server for, and what can be blocked? You send it yourself, and nothing is blocked for you."/>
+            <Button x:Name="AskButton" Content="Ask AI" Click="Ask_Click" ToolTip="Prepares a question for the AI you chose: what is each server for, and what can be blocked? You send it yourself, and nothing is blocked for you."/>
         </WrapPanel>
     </Grid>
 </UserControl>

@@ -291,9 +291,9 @@ public partial class MainWindow
                 case "gewijzigd": tab.Unsaved = root.TryGetProperty("waarde", out var value) && value.ValueKind == JsonValueKind.True; break;
                 case "zip": int entry = Number("nummer"); Dispatcher.InvokeAsync(() => OpenFromZipAsync(document, entry)); break;
                 case "beeld": int step = Number("stap"); Dispatcher.InvokeAsync(() => OtherPicture(tab, document, step)); break;
-                case "claude":
+                case "ai":
                     var text = Text("tekst");
-                    Dispatcher.InvokeAsync(() => FillClaude($"Explain in plain language what this file ({document.Name}) does. Say so clearly if there is anything dangerous or suspicious in it.\n\n```\n{text}\n```", null));
+                    Dispatcher.InvokeAsync(() => AskAi("file", AiQuestion.BuildFileText(document.Name, text)));
                     break;
                 case "vlc": Dispatcher.InvokeAsync(() => PlayAsync(document)); break;
                 case "media": Dispatcher.InvokeAsync(() => BrowserCannotPlayAsync(tab, document)); break;

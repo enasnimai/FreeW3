@@ -132,6 +132,10 @@ public sealed class BrowserSettings
     public bool IrcSecure { get; set; } = true;
     /// <summary>De taal waarin je pagina's wilt lezen. Leeg: die van Windows.</summary>
     public string TranslateTo { get; set; } = "";
+    /// <summary>Welke AI: een dienst (via de website), het kenmerk van een koppeling, of "none".</summary>
+    public string AiDefault { get; set; } = "claude";
+    /// <summary>Per taak een andere AI. Wat er niet in staat, volgt de gewone keuze.</summary>
+    public Dictionary<string, string> AiTasks { get; set; } = new();
     public bool LockOnUsbRemoval { get; set; } = true;
     public int LockAfterMinutes { get; set; } = 15; // 0: nooit.
     public FirewallMode Firewall { get; set; }

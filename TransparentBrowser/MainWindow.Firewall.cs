@@ -112,8 +112,8 @@ public partial class MainWindow
     {
         if (tab.ForTool) return FirewallReason.None; // Een hulpmiddel dat je zelf startte.
         var reason = Firewall.Decide(_settings, core.Source, uri, type, main);
-        // Claude openen is je eigen keuze, los van je lijst; je thuisnetwerk blijft ook voor claude.ai dicht.
-        return (tab == _panelTab || tab.ForClaude) && reason is not (FirewallReason.HomeNetwork or FirewallReason.Rule) ? FirewallReason.None : reason;
+        // Een AI openen is je eigen keuze, los van je lijst; je thuisnetwerk blijft ook daarvoor dicht.
+        return (tab == _panelTab || tab.Ai is not null) && reason is not (FirewallReason.HomeNetwork or FirewallReason.Rule) ? FirewallReason.None : reason;
     }
 
     /// <returns>true als het verzoek geweigerd is.</returns>

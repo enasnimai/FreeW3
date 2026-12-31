@@ -5,7 +5,7 @@ namespace TransparentBrowser;
 
 /// <summary>
 /// Vervangt gegevens van je eigen netwerk door vaste plaatshouders zoals [IP-1]. Hetzelfde adres krijgt steeds dezelfde,
-/// en deze pc onthoudt tot het afsluiten wat erachter zit. Zo kan een voorstel van Claude met [IP-1] hier gewoon werken.
+/// en deze pc onthoudt tot het afsluiten wat erachter zit. Zo kan een voorstel van een AI met [IP-1] hier gewoon werken.
 /// </summary>
 public sealed partial class Masker
 {

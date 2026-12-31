@@ -13,9 +13,9 @@
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Button x:Name="CopyButton" DockPanel.Dock="Right" Content="Copy all" Margin="12,0,0,0" Click="Copy_Click"/>
-            <Button x:Name="AskButton" DockPanel.Dock="Right" Content="Ask Claude" Margin="12,0,0,0" Click="Ask_Click" ToolTip="Prepares this result in a chat on claude.ai. You send it yourself."/>
+            <Button x:Name="AskButton" DockPanel.Dock="Right" Content="Ask AI" Margin="12,0,0,0" Click="Ask_Click" ToolTip="Prepares this result as a question for the AI you chose. You send it yourself."/>
             <CheckBox x:Name="MaskBox" DockPanel.Dock="Right" Content="Mask" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center"
-                      ToolTip="Hides local IP addresses, MAC addresses and names of your own devices and Wi-Fi from Claude"/>
+                      ToolTip="Hides local IP addresses, MAC addresses and names of your own devices and Wi-Fi from the AI"/>
             <TextBlock x:Name="StateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
         </DockPanel>
         <Border x:Name="ChartBox" DockPanel.Dock="Top" Height="130" Margin="0,10,0,0" CornerRadius="6" Visibility="Collapsed" SizeChanged="Chart_SizeChanged"

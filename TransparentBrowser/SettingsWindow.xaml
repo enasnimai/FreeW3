@@ -31,6 +31,7 @@
                 <ListBoxItem Content="Websites" AutomationProperties.AutomationId="CatWebsites"/>
                 <ListBoxItem Content="Security" AutomationProperties.AutomationId="CatSecurity"/>
                 <ListBoxItem Content="Backup" AutomationProperties.AutomationId="CatBackup"/>
+                <ListBoxItem Content="AI" AutomationProperties.AutomationId="CatAi"/>
                 <ListBoxItem Content="Files and components" AutomationProperties.AutomationId="CatFiles"/>
                 <ListBoxItem Content="About and advanced" AutomationProperties.AutomationId="CatAbout"/>
                 <ListBoxItem Content="Everything" AutomationProperties.AutomationId="CatAll"/>
@@ -134,6 +135,11 @@
                             <Button x:Name="RestoreButton" Content="Restore backup" Margin="0,0,8,8" Click="Restore_Click"/>
                             <Button x:Name="ConnectionsButton" Content="Connections: Google Drive, OneDrive, Nextcloud" Margin="0,0,8,8" Click="Connections_Click"/>
                         </WrapPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="AI">
+                        <TextBlock Text="AI" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Choose who explains pages, traffic and files: Claude, ChatGPT, Gemini, Copilot, Mistral, Grok, an AI at your own address such as Ollama, or none. FreeW3 only prepares a question; you send it yourself."/>
+                        <Button x:Name="AiButton" Content="AI services" HorizontalAlignment="Left" Click="Ai_Click"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,22" Tag="Files and components">
                         <TextBlock Text="Files and components" Style="{StaticResource Head}"/>

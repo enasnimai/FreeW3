@@ -21,7 +21,7 @@ public partial class MainWindow
     private IEnumerable<BrowserTab> AllTabs => _tabs.Concat(_floats.Select(f => f.Tab)).Concat(_panelTab is null ? [] : [_panelTab]);
     private readonly List<TabWindow> _floats = new();
 
-    private Panel HostOf(BrowserTab tab) => tab == _panelTab ? ClaudeHost : tab.Float?.Host ?? (Panel)BrowserHost;
+    private Panel HostOf(BrowserTab tab) => tab == _panelTab ? AiHost : tab.Float?.Host ?? (Panel)BrowserHost;
 
     private static bool InButton(object source)
     {

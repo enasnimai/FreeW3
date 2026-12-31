@@ -77,6 +77,6 @@ try {
     };
     if (new URLSearchParams(location.search).has('bekijk')) $('bekijk').click();
   }
-  $('claude').onclick = () => { const s = active().getSelection(), part = s && !s.isEmpty() ? model.getValueInRange(s) : model.getValue(); send({ pdf: 'claude', tekst: part.slice(0, 30000) }); };
+  $('ai').onclick = () => { const s = active().getSelection(), part = s && !s.isEmpty() ? model.getValueInRange(s) : model.getValue(); send({ pdf: 'ai', tekst: part.slice(0, 30000) }); };
   window.klaar = true;
 } catch (error) { fail(error); }

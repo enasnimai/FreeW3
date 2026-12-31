@@ -41,7 +41,7 @@ public static class Firewall
         ["microsoft.com", "live.com", "office.com", "office.net", "office365.com", "outlook.com", "microsoftonline.com", "msauth.net", "msftauth.net", "live.net", "bing.com", "sharepoint.com", "cloud.microsoft", "static.microsoft"],
         ["wikipedia.org", "wikimedia.org", "wikidata.org", "wiktionary.org"], ["github.com", "githubassets.com", "githubusercontent.com", "github.io"],
         ["facebook.com", "facebook.net", "fbcdn.net", "messenger.com", "instagram.com", "cdninstagram.com", "whatsapp.com", "whatsapp.net"],
-        ["amazon.com", "amazon.com.be", "amazon.nl", "amazon.de", "amazon.fr", "media-amazon.com", "ssl-images-amazon.com"], ["claude.ai", "claude.com", "anthropic.com"],
+        ["amazon.com", "amazon.com.be", "amazon.nl", "amazon.de", "amazon.fr", "media-amazon.com", "ssl-images-amazon.com"], ["claude.ai", "claude.com", "anthropic.com"], ["chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com"], ["grok.com", "x.ai"],
         ["hln.be", "dpgmedia.be", "dpgmedia.net", "vtm.be"], ["twitter.com", "x.com", "twimg.com"], ["apple.com", "icloud.com", "cdn-apple.com"], ["duckduckgo.com", "duck.co"], ["reddit.com", "redd.it", "redditstatic.com", "redditmedia.com"]
     ];
 

@@ -535,7 +535,7 @@ public partial class MainWindow
     /// <summary>Privacy gaat uit: alles wat daarin openstond, sluit. Wat er daarvoor open was, komt terug. De motor moet gestopt zijn.</summary>
     private void ClosePrivateTabs()
     {
-        static bool Leaves(BrowserTab tab) => tab.Inner is null or ToolPage or PlayerPage or IrcPage or SshPage; // Bestanden, Cookies, Torrents en zo tonen niets uit de sessie.
+        static bool Leaves(BrowserTab tab) => tab.Inner is null or AiChatPage or ToolPage or PlayerPage or IrcPage or SshPage; // Bestanden, Cookies, Torrents en zo tonen niets uit de sessie.
         foreach (var window in _floats.Where(f => Leaves(f.Tab)).ToList()) window.Close();
         foreach (var tab in _tabs.Where(Leaves).ToList())
         {
@@ -547,6 +547,7 @@ public partial class MainWindow
             if (DocPage.Of(tab.StartUrl) is { } document) DocPage.Remove(document);
         }
         _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
+        ClosePanelChat();
         HideDownloadBar(); // Daar kan nog een naam uit de privésessie staan.
         _history.Remove(_history.Entries.Where(e => e.Private).ToList());
         _closed.RemoveAll(t => t.Private);

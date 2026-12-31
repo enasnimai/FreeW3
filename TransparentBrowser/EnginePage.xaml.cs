@@ -85,8 +85,10 @@ public partial class EnginePage : UserControl
         return true;
     }
 
+    public bool AsksAi { set => AskButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+
     private void Apply() { _settings.Save(); _gate()?.Recheck(); Show(); }
-    /// <summary>Claude krijgt alleen diensten van de motor zelf. Een andere server kan een site zijn die je bezocht: die gaat pas mee als je hem kiest en dat bevestigt.</summary>
+    /// <summary>De AI krijgt alleen diensten van de motor zelf. Een andere server kan een site zijn die je bezocht: die gaat pas mee als je hem kiest en dat bevestigt.</summary>
     private void Ask_Click(object sender, RoutedEventArgs e)
     {
         var seen = (_gate()?.Contacts ?? []).Where(c => c.ByEngine).ToList();
@@ -94,7 +96,7 @@ public partial class EnginePage : UserControl
         if (chosen is not null && EngineServices.IsOwn(chosen) && seen.Any(c => c.Host == chosen)) chosen = null; // Gaat al mee.
         if (chosen is not null)
         {
-            var answer = MessageBox.Show(Window.GetWindow(this)!, $"You selected {chosen}. This may be a site you visited. Include its name in the question for Claude?", "Ask Claude", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No);
+            var answer = MessageBox.Show(Window.GetWindow(this)!, $"You selected {chosen}. This may be a site you visited. Include its name in the question for the AI?", "Ask AI", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No);
             if (answer == MessageBoxResult.Cancel) return;
             if (answer != MessageBoxResult.Yes) chosen = null;
         }
@@ -102,7 +104,7 @@ public partial class EnginePage : UserControl
         var lines = known.Select(c => Describe(c.Host, c)).ToList();
         if (chosen is not null) lines.Add(Describe(chosen, _gate()?.Of(chosen)));
         if (lines.Count == 0) { StateText.Text = "The engine has not contacted any known service yet, so there is nothing to ask. Use the browser for a while, or select a server."; return; }
-        _ask(ClaudeChat.BuildEngineText(lines, seen.Count(c => !EngineServices.IsOwn(c.Host) && c.Host != chosen)));
+        _ask(AiQuestion.BuildEngineText(lines, seen.Count(c => !EngineServices.IsOwn(c.Host) && c.Host != chosen)));
     }
 
     private string Describe(string host, EngineContact? c) =>

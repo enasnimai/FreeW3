@@ -8,6 +8,8 @@
 - **Calmer bars:** a button that is on now has a coloured icon and edge instead of a full colour. Full colour is only for something that needs you, such as an update.
 - **Settings in categories**, with a search box (Ctrl+F). The settings themselves have not changed.
 - **Update question at every start and unlock.** FreeW3 did not look again within ten minutes, waited for the whole download before asking, and did not try again when the VPN connected later.
+- **The AI you choose:** Claude, ChatGPT, Gemini, Copilot, Mistral, Grok, an AI at your own address such as Ollama, or none. Through the website with your own account, or with a key and the answer in FreeW3 itself. You can choose another AI per task, and set a limit per month in questions, euro or both. FreeW3 still only prepares a question; you send it.
+- **A connection you disconnected could come back** after a restart, because an old second copy stayed on your PC. That copy is now erased at the first start. If you disconnected a Nextcloud or WebDAV server before, look under Settings, Backup, Connections.
 - Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
 
 ## 0.26.1

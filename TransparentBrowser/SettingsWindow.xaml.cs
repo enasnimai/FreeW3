@@ -116,6 +116,7 @@ public partial class SettingsWindow : Window
     private void LockSet_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "slot"; if (IsVisible) Close(); }
     private void LockRemove_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "slotaf"; if (IsVisible) Close(); }
     private void Connections_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "koppel"; if (IsVisible) Close(); }
+    private void Ai_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "ai"; if (IsVisible) Close(); }
     private void ScanPc_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "scan"; if (IsVisible) Close(); }
     private void Backup_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "backup"; if (IsVisible) Close(); }
     private void Restore_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "herstel"; if (IsVisible) Close(); }

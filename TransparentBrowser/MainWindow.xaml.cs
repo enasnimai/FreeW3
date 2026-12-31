@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         ShowShortcuts();
         StartHistory();
         StartLock();
+        AiChanged();
         EmptyWorkFolder();
         _downloadBarTimer.Tick += (_, _) => HideDownloadBar();
         _activeTimer.Tick += (_, _) => WatchActive();
@@ -211,7 +212,7 @@ public partial class MainWindow : Window
                 Body = text is null ? $"[not plain text or too large to show: {size:N0} bytes]"
                     : text.Length == 0 ? "(no request body)" : Redactor.Body(text),
                 BodyNote = text is null ? "Note: you do not see what is in this request, for example a file." : ""
-            }, original, AskClaude) { Owner = this };
+            }, original, AiFor("traffic") is null ? null : AskAboutRequests) { Owner = this };
             // Niet modaal: tabbladen en knoppen blijven bruikbaar terwijl dit ene verzoek wacht.
             (_consent, _consentTab) = (dialog, tab);
             ConsentButton.Visibility = Visibility.Visible;
@@ -268,7 +269,7 @@ public partial class MainWindow : Window
     private bool ApplyWithoutPrompt(BrowserTab tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e,
         string ruleKey, string method, string shownUrl, string detail)
     {
-        var decision = RequestPolicy.Decide(_permissions, ruleKey, _stepping && !tab.ForTool && !IsClaudeChat(tab, e.Request.Uri));
+        var decision = RequestPolicy.Decide(_permissions, ruleKey, _stepping && !tab.ForTool && !IsAiChat(tab, e.Request.Uri));
         if (decision == RequestDecision.Prompt) return false;
 
         if (decision == RequestDecision.BlockRemembered) Block(core, e, "Blocked by FreeW3");

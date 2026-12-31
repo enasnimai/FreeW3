@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 
 namespace TransparentBrowser;
 
-// Tabbladen, en de vraag aan Claude die in een tabblad opent.
+// Tabbladen.
 public partial class MainWindow
 {
     private readonly ObservableCollection<BrowserTab> _tabs = new();
@@ -23,7 +23,7 @@ public partial class MainWindow
 
     // ---- Openen, tonen en sluiten ----
 
-    private async Task<BrowserTab?> OpenTabAsync(string? url, bool forClaude = false)
+    private async Task<BrowserTab?> OpenTabAsync(string? url, AiMaker? ai = null)
     {
         if (_environment is null)
         {
@@ -31,7 +31,7 @@ public partial class MainWindow
             return null;
         }
         if (url is not null) ChoseSite(url);
-        var tab = new BrowserTab(url) { ForClaude = forClaude };
+        var tab = new BrowserTab(url) { Ai = ai };
         _tabs.Insert(_tab is null ? _tabs.Count : _tabs.IndexOf(_tab) + 1, tab);
         try
         {
@@ -198,7 +198,7 @@ public partial class MainWindow
     {
         old.Shut();
         var url = old.CurrentUrl ?? _settings.HomePage;
-        var next = new BrowserTab(url) { ForClaude = old.ForClaude, Title = StartPage.Is(url) ? StartPage.TitleOf(url) : Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url };
+        var next = new BrowserTab(url) { Ai = old.Ai, Title = StartPage.Is(url) ? StartPage.TitleOf(url) : Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url };
         if (_toolChat == old) _toolChat = next;
         return next;
     }
@@ -319,78 +319,4 @@ public partial class MainWindow
         }
         catch (Exception) { tab.Icon = null; } // Geen of een kapot pictogram: alleen de titel.
     }
-
-    // ---- Claude ----
-
-    private void AskClaude_Click(object sender, RoutedEventArgs e)
-    {
-        var selected = TrafficList.SelectedItems.Cast<TrafficEntry>().OrderBy(t => t.Time).ToList();
-        if (selected.Count == 0)
-        {
-            StatusText.Text = "First select one or more lines in the network panel (hold Ctrl or Shift for more).";
-            return;
-        }
-        AskClaude(string.Join('\n', selected.Select(t => $"{t.Line}   ({string.Join(", response: ", new[] { t.Detail, t.Answer }.Where(x => x.Length > 0))})")));
-    }
-
-    /// <summary>Opent een nieuwe chat op claude.ai en vult de vraag in. Krijgt alleen tekst die al gemaskeerd is.</summary>
-    private void AskClaude(string requests) => FillClaude(ClaudeChat.BuildText(requests), null);
-
-    private BrowserTab? _toolChat;  // Vervolgvragen over hulpmiddelen gaan naar dezelfde chat.
-    private int _question;
-
-    private bool ToolChatIsOpen => _toolChat is { IsClosed: false, Core: { } core } && Uri.TryCreate(core.Source, UriKind.Absolute, out var uri)
-        && ClaudeChat.IsClaude(core.Source) && uri.AbsolutePath.StartsWith("/chat/");
-
-    private void AskAboutTool(Tool tool, IReadOnlyDictionary<string, string> inputs, IReadOnlyList<ToolRow> rows, string status, bool mask) =>
-        FillClaude(ToolAdvice.BuildText(tool, inputs, rows, status, mask ? _masker : null, ToolChatIsOpen), _toolChat is { IsClosed: false } ? _toolChat : null, forTool: true);
-
-    private async void FillClaude(string text, BrowserTab? tab, bool forTool = false)
-    {
-        // Ook op het klembord, voor als claude.ai verandert en invullen niet meer lukt.
-        try { Clipboard.SetText(text); } catch (System.Runtime.InteropServices.COMException) { }
-        Activate();
-        if (tab is null && _strictMode)
-        {
-            if ((tab = await OpenPanelChatAsync(fresh: true)) is null) return;
-            if (_toolChat == tab) _toolChat = null; // Een nieuwe chat over iets anders.
-        }
-        else if (tab is not null)
-        {
-            if (tab == _panelTab) await OpenPanelChatAsync(fresh: false);
-            else await ShowTabAsync(tab);
-            if (!ClaudeChat.IsClaude(tab.Core?.Source)) tab.Core?.Navigate(ClaudeChat.Url); // Je was daar intussen naar een andere site.
-        }
-        else if ((tab = await OpenTabAsync(ClaudeChat.Url, forClaude: true)) is null) return;
-        if (forTool) _toolChat = tab;
-
-        int question = tab.Question = ++_question;
-        var script = ClaudeChat.FillScript(text, forTool, $"{question}");
-        var opened = DateTime.UtcNow;
-        while (!tab.IsClosed && tab.Question == question && DateTime.UtcNow - opened < TimeSpan.FromMinutes(10)) // Tijd genoeg om je aan te melden.
-        {
-            await Task.Delay(700);
-            if (tab.IsClosed || tab.Question != question || tab.Core is not { } core || !ClaudeChat.IsClaude(core.Source)) continue;
-            string result;
-            try { result = await core.ExecuteScriptAsync(script); }
-            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { return; }
-            if (result == "\"ok\"")
-            {
-                StatusText.Text = "Your question is ready at Claude. Check it and press Enter to send.";
-                return;
-            }
-            if (result == "\"bezet\"")
-            {
-                StatusText.Text = "There is already text at Claude. Your question is on the clipboard: paste with Ctrl+V.";
-                return;
-            }
-            if (tab == _tab || tab == _panelTab) StatusText.Text = result == "\"login\"" ? "Sign in to Claude; your question is then filled in automatically."
-                : DateTime.UtcNow - opened > TimeSpan.FromSeconds(20) ? "Filling in does not work yet. Your question is also on the clipboard: paste with Ctrl+V."
-                : "Opening Claude…";
-        }
-    }
-
-    /// <summary>De chat zelf vraagt in Stap voor stap geen toestemming; je opende ze net bewust. Andere sites in dat tabblad wel.</summary>
-    private static bool IsClaudeChat(BrowserTab tab, string url) =>
-        tab.ForClaude && (ClaudeChat.IsClaude(tab.Core?.Source) || ClaudeChat.IsClaude(url));
 }

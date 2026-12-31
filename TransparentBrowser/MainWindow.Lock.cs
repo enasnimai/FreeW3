@@ -102,7 +102,7 @@ public partial class MainWindow
     private void ApplyVault(Vault vault)
     {
         Secrets.Vault = vault;
-        _cloud = null;
+        (_cloud, _ai) = (null, null);
         try
         {
             _history.Save();
@@ -117,12 +117,17 @@ public partial class MainWindow
     private void RemoveLock()
     {
         if (MessageBox.Show(this, "Remove the lock? History, settings and sign-ins will then be on this PC without your password again."
-            + (Passwords is { Logins.Count: > 0 } book ? $"\n\nThat also goes for the {book.Logins.Count} saved passwords: any program running under your Windows account can then read them." : "") + (Cloud.Links.Count > 0 ? "\n\nYour connections are disconnected. Your backups stay where they are." : ""), "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            + (Passwords is { Logins.Count: > 0 } book ? $"\n\nThat also goes for the {book.Logins.Count} saved passwords: any program running under your Windows account can then read them." : "") + (Cloud.Links.Count > 0 ? "\n\nYour connections are disconnected. Your backups stay where they are." : "") + (Ai.Links.Count > 0 ? "\n\nYour AI connections and their keys are erased." : ""), "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             Cloud.Links.Clear();
             Cloud.Save(); // Koppelingen bestaan alleen achter een slot.
             _cloud = null;
+            foreach (var link in Ai.Links.ToList()) { AiChoice.Forget(_settings, link.Id); Ai.Links.Remove(link); }
+            Ai.Save();
+            _ai = null;
+            _settings.Save();
+            AiChanged();
             Secrets.Convert(DataFolder, open: true);
             var device = Secrets.Vault!.Slot.DeviceData;
             Vault.Delete(VaultFile); // Mislukt dit, dan blijft het slot met zijn sleutel gewoon werken.

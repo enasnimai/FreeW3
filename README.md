@@ -43,7 +43,7 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - The installer is not digitally signed, so Windows may show a warning.
 
 ## Found a bug or a vulnerability?
-Report a bug in [Issues](../../issues). Do not include passwords, addresses or log files with personal data. Please do not report a vulnerability in public; see [SECURITY.md](SECURITY.md).
+Report a bug in [Issues](../../issues). Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md). Do not include passwords, addresses or log files with personal data. Please do not report a vulnerability in public; see [SECURITY.md](SECURITY.md).
 
 ## Building it yourself
 You need Windows, the .NET 10 SDK and, for the MSI, WiX Toolset 5.0.2 with WixToolset.UI.wixext 5.0.2.

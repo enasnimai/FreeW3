@@ -1,0 +1,48 @@
+name: Something does not work
+description: Report a bug in FreeW3
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this. Leave out passwords, private addresses, names and log files with personal data.
+  - type: input
+    id: version
+    attributes:
+      label: Version of FreeW3
+      description: It is in the title bar.
+      placeholder: 0.26.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: [Windows 11, Windows 10, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What goes wrong?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: state
+    attributes:
+      label: What was on?
+      options:
+        - label: Pro
+        - label: Privacy
+        - label: VPN
+        - label: The lock
+        - label: Extensions

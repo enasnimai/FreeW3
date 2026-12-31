@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/enasnimai/FreeW3/security/advisories/new
+    about: Only the maintainer sees it. Please do not open a public issue.

@@ -18,6 +18,9 @@ public partial class MainWindow
     private WireGuardTunnel? _tunnel;
     private VpnRoute? _route;
     private bool _engineRestartNeeded;
+    private readonly SemaphoreSlim _exclusiveGate = new(1, 1); // Eén ingreep op de motor tegelijk.
+    private readonly CancellationTokenSource _leaveStop = new(); // Breekt bij het sluiten lopende downloads af.
+    private static readonly TimeSpan EngineLimit = TimeSpan.FromMinutes(2); // Antwoordt de motor niet, dan mag dat het sluiten niet blijven tegenhouden.
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
@@ -42,7 +45,9 @@ public partial class MainWindow
             await UpdateFilterListsAsync(force: false);
             await StartBrowserAsync();
         });
+        if (_leaving) return;
         await AddChosenAsync(choice);
+        if (_leaving) return;
         if (check) await OpenScanAsync();
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();
@@ -113,7 +118,7 @@ public partial class MainWindow
         if (_settings.Edge.Language.Length > 0) options.Language = _settings.Edge.Language;
         try
         {
-            return await CoreWebView2Environment.CreateAsync(null, folder, options);
+            return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -122,8 +127,8 @@ public partial class MainWindow
             StatusText.Text = "Installing WebView2 Runtime…";
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromMinutes(5);
-            await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"));
-            return await CoreWebView2Environment.CreateAsync(null, folder, options);
+            await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"), _leaveStop.Token);
+            return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
         }
     }
 
@@ -152,13 +157,15 @@ public partial class MainWindow
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
         bool isolated = Checking;
-        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated) return;
+        bool busy = _exclusiveGate.CurrentCount == 0;
+        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated && !busy) return;
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
         foreach (var tab in AllTabs) tab.Shut();
         _consent?.Close();
         IsEnabled = false;
+        await FinishExclusiveAsync();
         StatusText.Text = "Erasing traces…";
         if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.
         await Task.WhenAny(ClearOnExitAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
@@ -364,7 +371,7 @@ public partial class MainWindow
         StatusText.Text = "Updating filter lists…";
         foreach (var url in _settings.FilterLists) AddTraffic($"BROWSER  GET     {url}");
         using var http = VpnRoute.CreateHttpClient(_route);
-        var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force);
+        var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force, _leaveStop.Token);
         _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
         foreach (var error in errors) AddTraffic($"LIST-ERROR {error}");
         StatusText.Text = $"Ad blocker: {_filters.NetworkCount:N0} blocking and {_filters.CosmeticCount:N0} hiding rules"
@@ -570,7 +577,7 @@ public partial class MainWindow
                 "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await RunExclusiveAsync(async () =>
         {
-            await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
+            await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync().WaitAsync(EngineLimit); return true; });
             _history.Remove(_history.Entries.ToList());
             _settings.HomeSites = [];
             _ownSites.Clear();
@@ -677,10 +684,25 @@ public partial class MainWindow
     /// <summary>Voert één ingreep tegelijk uit en zet de knoppen zolang uit.</summary>
     private async Task RunExclusiveAsync(Func<Task> action)
     {
-        if (!MayLose(AllTabs)) return;
+        await _exclusiveGate.WaitAsync();
+        // Wat al gevraagd was voor het sluiten, loopt nog af; de vraag over niet-bewaarde wijzigingen is dan al gesteld.
+        try { if (_leaving || MayLose(AllTabs)) await RunAloneAsync(action); }
+        finally { _exclusiveGate.Release(); }
+    }
+
+    /// <summary>Voor het opruimen: wacht tot elke gevraagde ingreep klaar is en laat er daarna geen meer toe. Anders schrijft of start die er nog doorheen.</summary>
+    private async Task FinishExclusiveAsync()
+    {
+        _leaveStop.Cancel();
+        await _exclusiveGate.WaitAsync(); // Komt niet meer vrij.
+    }
+
+    private async Task RunAloneAsync(Func<Task> action)
+    {
         Button[] buttons = [AdBlockButton, VpnButton, VpnSettingsButton, PrivacyButton, EngineButton];
         foreach (var button in buttons) button.IsEnabled = false;
         try { await action(); }
+        catch (OperationCanceledException) when (_leaving) { }
         catch (Exception ex)
         {
             StatusText.Text = $"Failed: {ex.Message}";

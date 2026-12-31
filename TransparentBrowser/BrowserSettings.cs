@@ -153,6 +153,9 @@ public sealed class BrowserSettings
     /// <summary>Servers die je zelf blokkeerde of net toeliet voor de motor.</summary>
     public List<string> EngineBlocked { get; set; } = [];
     public List<string> EngineAllowed { get; set; } = [];
+    public string EngineStrictness { get; set; } = "Normal"; // Normal, Strict of Needed.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public EngineRules EngineRules => new(Enum.TryParse<EngineLevel>(EngineStrictness, out var level) && level is EngineLevel.Strict or EngineLevel.Needed ? level : EngineLevel.Normal, BlockTelemetry, Edge.SmartScreen, EngineBlocked, EngineAllowed);
     /// <summary>Sites met een gewone naam die op je thuisnetwerk staan en die je zelf opende.</summary>
     public List<string> HomeSites { get; set; } = [];
     public bool AutoUpdateApp { get; set; } = true; // Zoeken en vragen; installeren doe je zelf.

@@ -8,6 +8,7 @@ public partial class MainWindow
 {
     private Gatekeeper? _gate;
     private string _gateState = "";
+    private readonly HashSet<string> _toldStrict = []; // Een keer per dienst is genoeg.
 
     /// <summary>Start de doorgang, of legt uit waarom dat hier niet kan. Dan werkt alles zoals vroeger, ook de VPN.</summary>
     private void OpenGate()
@@ -20,11 +21,13 @@ public partial class MainWindow
         if (_route is null && UsesSystemProxy()) { _gateState = "Windows uses a proxy on this network. The engine follows it directly, so the gatekeeper is off."; return; }
         try
         {
-            _gate = new Gatekeeper(() => new(_settings.VpnEnabled && _route is null, _route), h => EngineServices.Denied(h, _settings.BlockTelemetry, _settings.EngineBlocked, _settings.EngineAllowed));
+            _gate = new Gatekeeper(() => new(_settings.VpnEnabled && _route is null, _route), h => EngineServices.Denied(h, _settings.EngineRules));
             _gate.Seen += async contact =>
             {
                 await Task.Delay(3000); // Vraagt een pagina er zo meteen om, dan is het geen eigen contact van de motor.
                 if (contact.ByEngine) await Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this"));
+                if (EngineServices.Why(contact.Host, _settings.EngineRules) == EngineDenial.Level && EngineServices.Of(contact.Host) is { From: EngineLevel.Needed } service)
+                    await Dispatcher.InvokeAsync(() => { if (_toldStrict.Add(service.Ending)) StatusText.Text = $"Blocked by your strictness: {service.Ending} ({service.Text}). You can allow it in Toolbox, Engine traffic."; });
             };
             foreach (var host in _ownSites.Concat(_settings.HomeSites).Concat(_settings.PrivacyEnabled ? _privateSites : [])) _gate.Opened(host);
             _gate.AtHome += host => Dispatcher.InvokeAsync(() =>

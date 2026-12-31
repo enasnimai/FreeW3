@@ -16,27 +16,45 @@ public partial class EnginePage : UserControl
     public EnginePage(BrowserSettings settings, Func<Gatekeeper?> gate, Func<string> state, Action<string> ask)
     {
         InitializeComponent();
+        LevelBox.ItemsSource = new[] { "Normal", "Strict", "Only what is needed" };
         (_settings, _gate, _state, _ask) = (settings, gate, state, ask);
         IsVisibleChanged += (_, _) => { if (IsVisible) Show(); };
         Show();
     }
 
-    private bool Denied(string host) => EngineServices.Denied(host, _settings.BlockTelemetry, _settings.EngineBlocked, _settings.EngineAllowed);
+    private bool Denied(string host) => EngineServices.Denied(host, _settings.EngineRules);
 
     public void Show()
     {
         var chosen = (ContactList.SelectedItem as Line)?.Host;
         TelemetryBox.IsChecked = _settings.BlockTelemetry;
+        LevelBox.SelectedIndex = (int)_settings.EngineRules.Level;
+        LevelText.Text = _settings.EngineRules.Level switch
+        {
+            EngineLevel.Strict => "Also blocks Microsoft's settings and experiments, and extra files for the engine.",
+            EngineLevel.Needed => "Blocks every known service of the engine, except its updates and withdrawn certificates. Extensions no longer update by themselves.",
+            _ => "Blocks usage data only, if you tick that."
+        } + (_settings.EngineRules.Level == EngineLevel.Normal ? "" : _settings.Edge.SmartScreen ? " SmartScreen stays, because it warns you about dangerous sites; it sends addresses to Microsoft. You can turn it off in Settings." : " SmartScreen is off in Settings, so its servers are blocked too.")
+            + " Other servers of Microsoft can also belong to a site such as Outlook, so you choose those yourself in the list.";
         StateText.Text = _state();
         var all = _gate()?.Contacts ?? [];
         // Wat je zelf blokkeerde, blijft zichtbaar, ook als de motor er nu niet om vraagt.
         var lines = all.Where(c => EngineOnlyBox.IsChecked != true || c.ByEngine).Select(c => new Line(c.Host, EngineServices.Of(c.Host)?.Text ?? (c.ByEngine ? "No page asked for this" : "Asked for by a page"),
-                Denied(c.Host) ? "blocked" : c.Problem.Length > 0 ? "failed" : "allowed", c.Count, Size(c.Down), Size(c.Up), c.Last.ToString("HH:mm:ss")))
+                Denied(c.Host) ? Blocked(c.Host) : c.Problem.Length > 0 ? "failed" : "allowed", c.Count, Size(c.Down), Size(c.Up), c.Last.ToString("HH:mm:ss")))
             .Concat(_settings.EngineBlocked.Where(h => all.All(c => c.Host != h)).Select(h => new Line(h, EngineServices.Of(h)?.Text ?? "Your choice", "blocked", 0, "", "", ""))).ToList();
         ContactList.ItemsSource = lines;
         ContactList.SelectedItem = lines.FirstOrDefault(l => l.Host == chosen);
         ResetButton.IsEnabled = _settings.EngineBlocked.Count + _settings.EngineAllowed.Count > 0;
         List_Changed(this, null);
+    }
+
+    private string Blocked(string host) => EngineServices.Why(host, _settings.EngineRules) == EngineDenial.Level ? "blocked: strictness" : "blocked";
+
+    private void Level_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (LevelBox.SelectedIndex < 0 || LevelBox.SelectedIndex == (int)_settings.EngineRules.Level) return;
+        _settings.EngineStrictness = ((EngineLevel)LevelBox.SelectedIndex).ToString();
+        Apply();
     }
 
     private static string Size(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1 << 20 ? $"{bytes / 1024.0:0.#} kB" : $"{bytes / 1048576.0:0.#} MB";
@@ -55,7 +73,7 @@ public partial class EnginePage : UserControl
     /// <summary>Weigert een server voor de motor, of laat hem weer toe. Onwaar als je je bedenkt.</summary>
     public static bool Toggle(Window owner, BrowserSettings settings, Gatekeeper? gate, string host)
     {
-        bool Denied() => EngineServices.Denied(host, settings.BlockTelemetry, settings.EngineBlocked, settings.EngineAllowed);
+        bool Denied() => EngineServices.Denied(host, settings.EngineRules);
         bool block = !Denied();
         if (block && EngineServices.Of(host) is { Keep: true } service && MessageBox.Show(owner, $"{host}\n{service.Text}.\n\nBlocking this makes browsing less safe. Block it anyway?", "Engine traffic", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return false;
         // Een nieuwe lijst: de poortwachter leest ze op een andere draad.

@@ -856,7 +856,7 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     var names = new Dictionary<string, IPAddress[]> { ["site.be"] = [IPAddress.Parse("192.0.2.1")], ["nas.thuis.be"] = [IPAddress.Loopback], ["api.nas.thuis.be"] = [IPAddress.Loopback], ["truc.be"] = [IPAddress.Loopback], ["dicht.be"] = [IPAddress.Any], ["pi.local"] = [IPAddress.Loopback], ["mix.local"] = [IPAddress.Parse("::1"), IPAddress.Loopback] };
     var exit = new Gatekeeper.Exit(false, null);
     var seen = new System.Collections.Concurrent.ConcurrentBag<string>();
-    using var gate = new Gatekeeper(() => exit, h => EngineServices.Denied(h, true, ["weg.be"], [])) { Resolve = (h, _) => names.TryGetValue(h, out var a) ? Task.FromResult(a) : Task.FromException<IPAddress[]>(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
+    using var gate = new Gatekeeper(() => exit, h => EngineServices.Denied(h, Rules(EngineLevel.Normal, true, ["weg.be"], []))) { Resolve = (h, _) => names.TryGetValue(h, out var a) ? Task.FromResult(a) : Task.FromException<IPAddress[]>(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
     gate.Seen += c => seen.Add(c.Host);
     var through = new VpnRoute("socks5", "127.0.0.1", gate.Port);
     async Task<string> Try(string host) { try { using var s = await Socks.ConnectAsync(through, host, webPort, default); var data = new byte[300_000]; Random.Shared.NextBytes(data); var back = new byte[data.Length]; var send = Task.Run(async () => { for (int o = 0; o < data.Length;) o += await s.SendAsync(data.AsMemory(o)); }); for (int o = 0; o < back.Length;) { int n = await s.ReceiveAsync(back.AsMemory(o)); if (n == 0) return "kort"; o += n; } await send; return back.AsSpan().SequenceEqual(data) ? "goed" : "anders"; } catch (IOException ex) { return ex.Message[^3..^2]; } }
@@ -883,7 +883,12 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     }
     exit = new(true, null); Check("Poortwachter: VPN weg is dicht", await Try("pi.local") == "2");
     using (var next = new Gatekeeper(() => new(false, null), _ => false) { Resolve = gate.Resolve }) { exit = new(false, new VpnRoute("socks5", "127.0.0.1", next.Port)); Check("Poortwachter: door de VPN", await Try("pi.local") == "goed" && next.Of("pi.local") is not null && gate.Of("pi.local")!.Address == "via the VPN"); }
-    exit = new(false, null); Check("Poortwachter: volgorde van keuzes", EngineServices.Denied("x.events.data.microsoft.com", true, [], []) && !EngineServices.Denied("x.events.data.microsoft.com", true, [], ["x.events.data.microsoft.com"]) && !EngineServices.Denied("x.events.data.microsoft.com", false, [], []) && !EngineServices.Denied("nepevents.data.microsoft.com.x.be", true, [], []));
+    bool Shut(EngineLevel level, string host, bool smart = true, string[]? allowed = null) => EngineServices.Denied(host, new(level, true, smart, [], allowed ?? []));
+    Check("Poortwachter: strengheid", !Shut(EngineLevel.Normal, "config.edge.skype.com") && Shut(EngineLevel.Strict, "config.edge.skype.com") && !Shut(EngineLevel.Strict, "edge.microsoft.com") && Shut(EngineLevel.Needed, "edge.microsoft.com") && !Shut(EngineLevel.Needed, "edge.microsoft.com", allowed: ["edge.microsoft.com"]));
+    Check("Poortwachter: updates en certificaten blijven altijd open", new[] { "msedge.api.cdp.microsoft.com", "msedge.b.tlu.dl.delivery.mp.microsoft.com", "edgeupdates.microsoft.com" }.All(h => !Shut(EngineLevel.Needed, h, smart: false)));
+    Check("Poortwachter: SmartScreen is een eigen keuze", !Shut(EngineLevel.Needed, "nav.smartscreen.microsoft.com") && Shut(EngineLevel.Strict, "nav.smartscreen.microsoft.com", smart: false) && !Shut(EngineLevel.Normal, "nav.smartscreen.microsoft.com", smart: false));
+    Check("Poortwachter: gewone sites van Microsoft blijven open", new[] { "outlook.live.com", "www.microsoft.com", "www.bing.com", "teams.microsoft.com", "x.blob.core.windows.net" }.All(h => !Shut(EngineLevel.Needed, h, smart: false)));
+    exit = new(false, null); Check("Poortwachter: volgorde van keuzes", EngineServices.Denied("x.events.data.microsoft.com", Rules(EngineLevel.Normal, true, [], [])) && !EngineServices.Denied("x.events.data.microsoft.com", Rules(EngineLevel.Normal, true, [], ["x.events.data.microsoft.com"])) && !EngineServices.Denied("x.events.data.microsoft.com", Rules(EngineLevel.Normal, false, [], [])) && !EngineServices.Denied("nepevents.data.microsoft.com.x.be", Rules(EngineLevel.Normal, true, [], [])));
     web.Stop();
 }
 foreach (var part in System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(ubFolder, "..", "..", "vendor-versions.json"))).RootElement.EnumerateArray())
@@ -1244,3 +1249,5 @@ return failed == 0 ? 0 : 1;
 sealed class Direct(Action<double> report) : IProgress<double> { public void Report(double value) => report(value); }
 
 class Stuck : SynchronizationContext { public override void Post(SendOrPostCallback d, object? state) { } }
+
+static EngineRules Rules(EngineLevel level, bool telemetry, string[] blocked, string[] allowed) => new(level, telemetry, true, blocked, allowed);

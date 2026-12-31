@@ -36,19 +36,20 @@ public static class EngineUpdater
         Version.TryParse(text?.Split(' ')[0], out var version) ? version : null;
 
     /// <summary>Downloadt en start de officiële installer. Alleen een bestand met geldige Microsoft-handtekening wordt uitgevoerd.</summary>
-    public static async Task InstallAsync(HttpClient http, string folder)
+    public static async Task InstallAsync(HttpClient http, string folder, CancellationToken stop = default)
     {
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, $"MicrosoftEdgeWebview2Setup-{Guid.NewGuid():N}.exe");
         try
         {
-            await File.WriteAllBytesAsync(file, await http.GetByteArrayAsync(Bootstrapper));
+            await File.WriteAllBytesAsync(file, await http.GetByteArrayAsync(Bootstrapper, stop));
             // Open houden zonder schrijfrechten te delen: zo kan niemand het bestand na de controle nog verwisselen.
             using (var guard = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 if (!IsSignedByMicrosoft(file)) throw new InvalidDataException("The installer has no valid Microsoft signature.");
                 using var process = Process.Start(new ProcessStartInfo(file, "/silent /install") { UseShellExecute = false })!;
-                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                timeout.CancelAfter(TimeSpan.FromMinutes(15));
                 await process.WaitForExitAsync(timeout.Token);
                 if (process.ExitCode != 0) throw new InvalidOperationException($"The installer stopped with code {process.ExitCode}.");
             }

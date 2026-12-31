@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.0
+- **Engine traffic, strictness:** choose how much FreeW3 blocks of what Microsoft's engine does by itself: Normal, Strict or Only what is needed. Engine updates and withdrawn certificates always stay open.
+- Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
+
 ## 0.26.0
 - **Files open in the right place at once.** Open a film, song, document, photo or archive from Files, Downloads or Torrents and FreeW3 picks the component. Is it missing, then one button adds it and your file opens by itself. If nothing helps, FreeW3 offers to export the file, at your own risk.
 - **Player:** ten seconds back and forward, volume up to 200%, and a button **Advanced**: record a part, save a picture, repeat a part, one frame further, speed from 0.25 to 4 times, sound and subtitles earlier or later, your own subtitle file, shape and crop, brightness, contrast and colour, and an equalizer. Recordings and pictures go encrypted to Files. The space around the image is now always black.

@@ -258,7 +258,7 @@ public partial class MainWindow
         var host = entry.Host;
         if (entry.Kind == "Engine")
         {
-            bool denied = EngineServices.Denied(host, _settings.BlockTelemetry, _settings.EngineBlocked, _settings.EngineAllowed);
+            bool denied = EngineServices.Denied(host, _settings.EngineRules);
             Add("Engine", $"{(denied ? "Allow" : "Block")} {host} for the engine", () =>
             {
                 if (!EnginePage.Toggle(this, _settings, _gate, host)) return;

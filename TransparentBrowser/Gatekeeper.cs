@@ -282,24 +282,30 @@ public sealed class Gatekeeper : IDisposable
 }
 
 /// <summary>Bekende servers van Microsoft waar de motor zelf mee praat.</summary>
+/// <summary>Hoe streng FreeW3 voor de motor is. Never: geen enkele stand houdt dit tegen.</summary>
+public enum EngineLevel { Normal, Strict, Needed, Never }
+
+/// <summary>Wat er voor de motor dicht is. Een momentopname: de poortwachter leest ze op een andere draad.</summary>
+public sealed record EngineRules(EngineLevel Level, bool TelemetryOff, bool SmartScreen, IReadOnlyList<string> Blocked, IReadOnlyList<string> Allowed);
+
 public static class EngineServices
 {
-    public sealed record Service(string Ending, string Text, bool Telemetry = false, bool Keep = false);
+    public sealed record Service(string Ending, string Text, bool Telemetry = false, bool Keep = false, EngineLevel From = EngineLevel.Never, bool SmartScreen = false);
 
     public static readonly Service[] All =
     [
         new("events.data.microsoft.com", "Microsoft usage data (telemetry)", Telemetry: true),
         new("events.data.msn.com", "Microsoft usage data (telemetry)", Telemetry: true),
         new("telemetry.microsoft.com", "Microsoft usage data (telemetry)", Telemetry: true),
-        new("config.edge.skype.com", "Microsoft settings and experiments for the engine"),
+        new("config.edge.skype.com", "Microsoft settings and experiments for the engine", From: EngineLevel.Strict),
         new("msedge.api.cdp.microsoft.com", "Safety updates of the engine, such as withdrawn certificates", Keep: true),
         new("dl.delivery.mp.microsoft.com", "Downloads of engine updates", Keep: true),
         new("edgeupdates.microsoft.com", "Version check of the engine", Keep: true),
         new("telem-edge.smartscreen.microsoft.com", "SmartScreen usage data (telemetry)", Telemetry: true),
-        new("smartscreen.microsoft.com", "SmartScreen: is this site dangerous?", Keep: true),
-        new("smartscreen-prod.microsoft.com", "SmartScreen: is this site dangerous?", Keep: true),
-        new("edge.microsoft.com", "Services of the engine, such as extension updates"),
-        new("edgeassetservice.azureedge.net", "Extra files for the engine"),
+        new("smartscreen.microsoft.com", "SmartScreen: is this site dangerous?", Keep: true, SmartScreen: true),
+        new("smartscreen-prod.microsoft.com", "SmartScreen: is this site dangerous?", Keep: true, SmartScreen: true),
+        new("edge.microsoft.com", "Services of the engine, such as extension updates", From: EngineLevel.Needed),
+        new("edgeassetservice.azureedge.net", "Extra files for the engine", From: EngineLevel.Strict),
         new("msn.com", "Microsoft"), new("bing.com", "Microsoft"), new("microsoft.com", "Microsoft"), new("live.com", "Microsoft"), new("skype.com", "Microsoft"), new("azureedge.net", "Microsoft cloud"), new("windows.net", "Microsoft cloud")
     ];
 
@@ -309,6 +315,19 @@ public static class EngineServices
     public static bool Under(string host, string ending) => host == ending || host.EndsWith("." + ending, StringComparison.Ordinal);
 
     /// <summary>Weigert FreeW3 dit voor de motor? Je eigen keuze gaat voor.</summary>
-    public static bool Denied(string host, bool telemetryOff, IReadOnlyList<string> blocked, IReadOnlyList<string> allowed) =>
-        !allowed.Contains(host) && (blocked.Contains(host) || telemetryOff && Of(host) is { Telemetry: true });
+    public static bool Denied(string host, EngineRules rules) => Why(host, rules) != EngineDenial.None;
+
+    /// <summary>Updates van de motor en ingetrokken certificaten houdt geen enkele stand tegen: zonder die twee word je juist minder veilig.</summary>
+    public static EngineDenial Why(string host, EngineRules rules)
+    {
+        if (rules.Allowed.Contains(host)) return EngineDenial.None;
+        if (rules.Blocked.Contains(host)) return EngineDenial.You;
+        if (Of(host) is not { } service) return EngineDenial.None;
+        if (rules.TelemetryOff && service.Telemetry) return EngineDenial.Telemetry;
+        // SmartScreen is een eigen keuze in Instellingen; staat het uit, dan heeft de motor daar niets te zoeken.
+        if (rules.Level > EngineLevel.Normal && service.SmartScreen && !rules.SmartScreen) return EngineDenial.Level;
+        return rules.Level >= service.From ? EngineDenial.Level : EngineDenial.None;
+    }
 }
+
+public enum EngineDenial { None, You, Telemetry, Level }

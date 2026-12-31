@@ -103,17 +103,11 @@ public partial class MainWindow
         tab.View = view;
         if (tab.ForTool) view.Visibility = Visibility.Hidden; // Anders flitst de pagina even over het hulpmiddel.
         HostOf(tab).Children.Add(view);
+        var environment = _environment;
+        bool preparing = false;
         try
         {
-            await view.EnsureCoreWebView2Async(_environment, CreateControllerOptions());
-            await ConfigureAsync(tab, view.CoreWebView2);
-            if (!_profileReady)
-            {
-                _profileReady = true;
-                if (_wipedProfile) await view.CoreWebView2.Profile.ClearBrowsingDataAsync(); // Ook na een crash begin je schoon.
-                await LoadExtensionsAsync(view.CoreWebView2);
-                await TakeOverRightsAsync(view.CoreWebView2);
-            }
+            await PrepareAsync().WaitAsync(EngineLimit); // Eén limiet voor alles wat de motor hier moet antwoorden.
             view.ZoomFactor = _settings.Edge.Zoom / 100.0;
             if (tab.StartUrl is { } url && !tab.IsClosed) view.CoreWebView2.Navigate(url);
         }
@@ -123,7 +117,20 @@ public partial class MainWindow
             view.Dispose();
             tab.View = null;
             tab.Ready = null; // Nog eens proberen kan.
+            if (preparing && _environment == environment) _profileReady = false; // Misschien niet gewist: het volgende tabblad doet het opnieuw.
             throw;
+        }
+
+        async Task PrepareAsync()
+        {
+            await view.EnsureCoreWebView2Async(environment, CreateControllerOptions());
+            await ConfigureAsync(tab, view.CoreWebView2);
+            if (_profileReady || tab.View != view || _environment != environment) return; // Te laat klaar: deze weergave of motor is al weg.
+            _profileReady = preparing = true;
+            if (_wipedProfile) await view.CoreWebView2.Profile.ClearBrowsingDataAsync(); // Ook na een crash begin je schoon.
+            await LoadExtensionsAsync(view.CoreWebView2);
+            await TakeOverRightsAsync(view.CoreWebView2);
+            preparing = false;
         }
     }
 

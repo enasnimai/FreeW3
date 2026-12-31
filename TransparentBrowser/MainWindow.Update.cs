@@ -17,7 +17,10 @@ public partial class MainWindow
     private string UpdateFolder => Path.Combine(DataFolder, "updates");
     private readonly System.Windows.Threading.DispatcherTimer _appTimer = new() { Interval = TimeSpan.FromHours(1) };
 
-    /// <summary>Bij het starten en daarna elk uur: is het weer een dag geleden?</summary>
+    private string _askedFor = ""; // Welke versie sinds het aanmelden al voorgesteld is.
+    private bool _lookedOnce, _suggesting;
+
+    /// <summary>Bij het starten, en daarna elk uur: is het weer een dag geleden?</summary>
     private async Task FollowAppAsync()
     {
         if (!UpdateSource.Built.Ready) return;
@@ -27,11 +30,54 @@ public partial class MainWindow
             StatusText.Text = $"FreeW3 {waiting.Version} is ready. Click 'Update' to install it.";
             ShowButtons();
         }
-        async Task Look() { if (_settings.AutoUpdateApp && !_leaving && DateTime.UtcNow - _settings.LastAppCheckUtc > TimeSpan.FromHours(24)) await CheckAppAsync(asked: false); }
-        _appTimer.Tick += async (_, _) => await Look();
+        _appTimer.Tick += async (_, _) => await LookAsync(TimeSpan.FromHours(24));
         _appTimer.Start();
-        await Look();
+        await LookAsync(BetweenSignIns);
     }
+
+    /// <summary>Wie vlak na elkaar opent en sluit, hoeft niet telkens opnieuw naar GitHub.</summary>
+    private static readonly TimeSpan BetweenSignIns = TimeSpan.FromMinutes(10);
+
+    /// <summary>Je hebt FreeW3 net ontgrendeld.</summary>
+    private async Task SignedInAsync()
+    {
+        _askedFor = "";
+        if (_appTimer.IsEnabled) await LookAsync(BetweenSignIns); // Anders is het starten nog bezig, en dat zoekt zelf.
+    }
+
+    private async Task LookAsync(TimeSpan between)
+    {
+        if (!_settings.AutoUpdateApp || _leaving) return;
+        // Was de VPN bij het aanmelden nog niet klaar, dan telt de eerste keer daarna als aanmelden.
+        if (DateTime.UtcNow - _settings.LastAppCheckUtc > (_lookedOnce ? between : BetweenSignIns)) await CheckAppAsync(asked: false);
+        await SuggestAppAsync();
+    }
+
+    /// <summary>Stelt de nieuwe versie voor, zodra dat niemand stoort.</summary>
+    private async Task SuggestAppAsync()
+    {
+        if (_suggesting || !Updater.Installed) return;
+        _suggesting = true;
+        try
+        {
+            while (Updater.MayAsk(_offer, _settings.SkippedVersion, _askedFor) && _settings.AutoUpdateApp && !_leaving)
+            {
+                if (_locked || _updating || !Quiet()) { await Task.Delay(2000); continue; }
+                var offer = _offer!;
+                _askedFor = offer.Version;
+                var answer = UpdateWindow.Ask(this, offer, Updater.Current, byItself: true);
+                if (answer == UpdateAnswer.Skip) { _settings.SkippedVersion = offer.Version; _settings.Save(); StatusText.Text = $"FreeW3 does not ask about {offer.Version} again. The Update button still installs it."; }
+                if (answer == UpdateAnswer.Now) await InstallAppAsync(agreed: true);
+            }
+        }
+        finally { _suggesting = false; }
+    }
+
+    /// <summary>Geen ander venster dat op antwoord wacht, geen film op volledig scherm, en FreeW3 staat voor je neus.</summary>
+    private bool Quiet() => IsActive && IsVisible && WindowState != WindowState.Minimized && _fullTab is null && _floats.All(f => !f.Full.On)
+        && !System.Windows.Interop.ComponentDispatcher.IsThreadModal && IsWindowEnabled(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint window);
 
     /// <param name="asked">Je klikte zelf op Update: dan zeggen we ook dat er niets is, of wat er misging.</param>
     private async Task CheckAppAsync(bool asked)
@@ -46,6 +92,7 @@ public partial class MainWindow
             AddTraffic($"BROWSER  GET     {UpdateSource.Built.Latest}{Updater.ManifestName}");
             var offer = await Updater.CheckAsync(http, UpdateSource.Built, stop.Token);
             _settings.LastAppCheckUtc = DateTime.UtcNow;
+            _lookedOnce = true;
             _settings.Save();
             if (offer is not null && _ready != offer && Updater.Installed && _settings.AutoUpdateApp)
             {
@@ -73,13 +120,14 @@ public partial class MainWindow
         ShowButtons();
     }
 
-    private async Task InstallAppAsync()
+    /// <param name="agreed">Je hebt al ja gezegd.</param>
+    private async Task InstallAppAsync(bool agreed = false)
     {
         if (_offer is not { } offer) return;
         if (_updating) { StatusText.Text = "FreeW3 is still busy with the update. Try again in a moment."; return; }
         if (!Updater.Installed) { StatusText.Text = $"FreeW3 {offer.Version} is here. This FreeW3 was not installed with the MSI and cannot update itself."; return; }
-        var notes = offer.Notes.Length > 900 ? offer.Notes[..900] + "…" : offer.Notes;
-        if (MessageBox.Show(this, $"Install FreeW3 {offer.Version}? You now have {Updater.Current}.\n\n{notes}\n\nWindows asks for your permission. FreeW3 then closes and starts again. Your data stays.", "New version", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.Yes) != MessageBoxResult.Yes) return;
+        if (!agreed && UpdateWindow.Ask(this, offer, Updater.Current, byItself: false) != UpdateAnswer.Now) return;
+        if (_updating) return; // Intussen kan er een controle begonnen zijn.
         _updating = true;
         var stop = _updateStop = new();
         EngineButton.IsEnabled = false;

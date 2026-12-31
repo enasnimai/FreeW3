@@ -8,7 +8,7 @@ using System.Windows.Controls;
 namespace TransparentBrowser;
 
 /// <param name="Copy">Maakt een kopie buiten de container; Windows en de afzondering kunnen niet in de container kijken.</param>
-public sealed record CheckTools(FileStore Store, StoredFile File, Isolation Isolation, string Data, Func<Task<string>> Copy, Action<string> OpenSite, Func<Task> Export, Action AddComponent);
+public sealed record CheckTools(FileStore Store, StoredFile File, Isolation Isolation, string Data, Func<Task<string>> Copy, Action<string> OpenSite, Func<Task> Export);
 
 public partial class CheckPage : UserControl
 {
@@ -82,7 +82,7 @@ public partial class CheckPage : UserControl
 
     private void Infected(string name)
     {
-        VerdictText.Text = $"The virus scanner of this PC says this is infected{(name.Length > 0 ? $" ({name})" : "")}. Remove it, and do not run it, not even in isolation.";
+        VerdictText.Text = $"The virus scanner of this PC says this is infected{(name.Length > 0 ? $" ({name})" : "")}. Remove it, and do not run it.";
         CheckExportButton.IsEnabled = false;
         PutAway();
     }
@@ -90,8 +90,13 @@ public partial class CheckPage : UserControl
     private void ShowIsolation()
     {
         IsolateButton.IsEnabled = _copy is not null && !_running && !_handling;
-        IsolateButton.Content = _tools.Isolation.Program is null ? "Add Sandboxie first" : "Run in isolation";
-        IsolateButton.Visibility = InternetBox.Visibility = _running ? Visibility.Collapsed : Visibility.Visible;
+        // FreeW3 installeert niets op Windows: uitproberen kan alleen met wat er al is.
+        bool box = _tools.Isolation.Program is not null || Running;
+        IsolationHead.Visibility = IsolationText.Visibility = box || WindowsSandboxButton.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        IsolationText.Text = box
+            ? "The program really runs, but everything it writes goes into a separate folder that FreeW3 throws away afterwards. It cannot reach your documents, FreeW3 or your other browsers. Some malware notices this and behaves well, and an unknown hole could let it out: never try something you already know is infected."
+            : "Your Windows has Windows Sandbox: a separate Windows without internet that disappears when you close it. FreeW3 makes no report of what the program did. An unknown hole could let malware out: never try something you already know is infected.";
+        IsolateButton.Visibility = InternetBox.Visibility = box && !_running ? Visibility.Visible : Visibility.Collapsed;
         FinishButton.Visibility = _running ? Visibility.Visible : Visibility.Collapsed;
         FinishButton.IsEnabled = !_handling;
     }
@@ -101,7 +106,6 @@ public partial class CheckPage : UserControl
 
     private void Isolate_Click(object sender, RoutedEventArgs e)
     {
-        if (_tools.Isolation.Program is null) { _tools.AddComponent(); return; }
         if (_copy is { } path && !Running) _working = IsolateAsync(path);
     }
 

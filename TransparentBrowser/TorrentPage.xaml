@@ -9,12 +9,13 @@
     </UserControl.Resources>
     <DockPanel Margin="16,12,16,10">
         <StackPanel DockPanel.Dock="Top">
-            <DockPanel>
-                <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Settings" Margin="8,0,0,0" Click="Settings_Click"/>
-                <Button x:Name="FeedsButton" DockPanel.Dock="Right" Content="RSS" Margin="8,0,0,0" Click="Feeds_Click"/>
-                <Button x:Name="MakeButton" DockPanel.Dock="Right" Content="Create torrent" Margin="8,0,0,0" Click="Make_Click"/>
-                <TextBlock Text="Torrents" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            </DockPanel>
+            <!-- Loopt door op een tweede rij in een smal venster: zo valt er nooit een knop buiten beeld. -->
+            <WrapPanel>
+                <TextBlock Text="Torrents" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,6"/>
+                <Button x:Name="SettingsButton" Content="Settings" Style="{StaticResource Bar}" Click="Settings_Click"/>
+                <Button x:Name="FeedsButton" Content="RSS" Style="{StaticResource Bar}" Click="Feeds_Click"/>
+                <Button x:Name="MakeButton" Content="Create torrent" Style="{StaticResource Bar}" Click="Make_Click"/>
+            </WrapPanel>
             <CheckBox x:Name="VpnBox" Content="Only with the VPN on (if it drops, everything stops)" Click="Vpn_Click"/>
             <DockPanel Margin="0,6,0,8">
                 <Button x:Name="FileButton" DockPanel.Dock="Right" Content="Torrent file…" Margin="8,0,0,0" Click="File_Click"/>
@@ -26,12 +27,20 @@
                 <Button x:Name="PauseButton" Content="Pause" Style="{StaticResource Bar}" Click="Pause_Click"/>
                 <Button x:Name="UpButton" Content="Move up" ToolTip="Up in the queue" Style="{StaticResource Bar}" Click="Up_Click"/>
                 <Button x:Name="DownButton" Content="Move down" ToolTip="Down in the queue" Style="{StaticResource Bar}" Click="Down_Click"/>
+                <ComboBox x:Name="PriorityBox" Width="150" Margin="0,0,6,6" SelectionChanged="Priority_Changed" AutomationProperties.Name="Priority" ToolTip="High starts first and gets more connections. Low comes last."/>
                 <Button x:Name="RemoveButton" Content="Remove" Style="{StaticResource Bar}" Click="Remove_Click"/>
                 <Button x:Name="MoreButton" Content="More…" Style="{StaticResource Bar}" Click="More_Click"/>
                 <CheckBox x:Name="SlowBox" Content="Slow mode" Margin="8,0,10,6" ToolTip="With the lower speeds from Settings" Click="Slow_Click"/>
                 <ComboBox x:Name="GroupBox" Width="150" Margin="0,0,6,6" SelectionChanged="Filter_Changed" AutomationProperties.Name="Show"/>
                 <TextBox x:Name="SearchBox" Width="150" Margin="0,0,6,6" TextChanged="Search_Changed" AutomationProperties.Name="Search" ToolTip="Search by name or label"/>
                 <ComboBox x:Name="DoneBox" Width="190" Margin="0,0,0,6" SelectionChanged="Done_Changed" AutomationProperties.Name="When everything is complete"/>
+            </WrapPanel>
+            <WrapPanel x:Name="LimitPanel">
+                <TextBlock Text="Download, at most" VerticalAlignment="Center" Margin="0,0,6,6"/><TextBox x:Name="MaxDownBox" Width="80" Margin="0,0,4,6" AutomationProperties.Name="Download, at most, in kB per second" ToolTip="For all torrents together. 0 is unlimited." LostKeyboardFocus="Limit_Done" KeyDown="Limit_KeyDown"/>
+                <TextBlock Text="kB/s   Upload" VerticalAlignment="Center" Margin="0,0,6,6"/><TextBox x:Name="MaxUpBox" Width="80" Margin="0,0,4,6" AutomationProperties.Name="Upload, at most, in kB per second" ToolTip="For all torrents together. 0 is unlimited." LostKeyboardFocus="Limit_Done" KeyDown="Limit_KeyDown"/>
+                <TextBlock Text="kB/s   At the same time:" VerticalAlignment="Center" Margin="0,0,6,6"/><TextBox x:Name="MaxDownloadsBox" Width="54" Margin="0,0,4,6" AutomationProperties.Name="Downloads at the same time" LostKeyboardFocus="Limit_Done" KeyDown="Limit_KeyDown"/>
+                <TextBlock Text="downloads," VerticalAlignment="Center" Margin="0,0,6,6"/><TextBox x:Name="MaxSeedsBox" Width="54" Margin="0,0,4,6" AutomationProperties.Name="Seeds at the same time" LostKeyboardFocus="Limit_Done" KeyDown="Limit_KeyDown"/>
+                <TextBlock Text="uploads (seeding)" VerticalAlignment="Center" Margin="0,0,0,6"/>
             </WrapPanel>
         </StackPanel>
         <TextBlock x:Name="StateText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
@@ -50,6 +59,7 @@
                         <GridViewColumn Header="ETA" Width="85" DisplayMemberBinding="{Binding Row.Left}"/>
                         <GridViewColumn Header="Peers" Width="65" DisplayMemberBinding="{Binding Row.Peers}"/>
                         <GridViewColumn Header="Ratio" Width="80" DisplayMemberBinding="{Binding Row.Ratio}"/>
+                        <GridViewColumn Header="Priority" Width="70" DisplayMemberBinding="{Binding Row.Priority}"/>
                         <GridViewColumn Header="Label" Width="90" DisplayMemberBinding="{Binding Row.Label}"/>
                         <GridViewColumn Header="Added" Width="120" DisplayMemberBinding="{Binding Row.Added}"/>
                     </GridView>

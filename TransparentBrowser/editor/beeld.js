@@ -1,5 +1,6 @@
 import { $, source, info, save, changed, fail, send } from './fw3.js';
 import { special, pages } from './foto.js';
+import { lightFilter, sharpen, area as areaOf, blackOut, blur, arrow, text } from './teken.js';
 const Max = 100e6; // Meer beeldpunten kan de motor niet betrouwbaar tekenen.
 try {
   const { name } = await info(), canvas = $('doek'), box = $('vak');
@@ -39,22 +40,54 @@ try {
   addEventListener('keydown', e => {
     if (e.target.matches('input,select')) return;
     if (e.ctrlKey && e.key === 'z') $('terug').click(); else if (e.ctrlKey && e.key === 's') { e.preventDefault(); $('bewaar').click(); }
-    else if (e.key === 'ArrowLeft') $('vorige').click(); else if (e.key === 'ArrowRight') $('volgende').click(); else if (e.key === '+') zoom(1.25); else if (e.key === '-') zoom(1 / 1.25); else if (e.key === 'Escape' && cropping) crop(false);
+    else if (e.key === 'ArrowLeft') $('vorige').click(); else if (e.key === 'ArrowRight') $('volgende').click(); else if (e.key === '+') zoom(1.25); else if (e.key === '-') zoom(1 / 1.25); else if (e.key === 'Escape') { if (cropping) crop(false); hold(''); }
   });
 
   // ---- Bijsnijden ----
   let cropping = false, area = null, from = null; const frame = $('kader');
-  function crop(on) { cropping = on; area = null; frame.hidden = true; $('snijok').hidden = true; $('snij').setAttribute('aria-pressed', on); box.classList.toggle('snijden', on); }
+  function crop(on) { if (on) hold(''); cropping = on; frame.classList.remove('los'); area = null; frame.hidden = true; $('snijok').hidden = true; $('snij').setAttribute('aria-pressed', on); box.classList.toggle('snijden', on); }
   $('snij').onclick = () => crop(!cropping);
   const point = e => { const r = canvas.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
-  box.onpointerdown = e => { if (!cropping || e.button) return; from = point(e); box.setPointerCapture(e.pointerId); e.preventDefault(); };
+  box.onpointerdown = e => {
+    if (!cropping && !pen || e.button) return; e.preventDefault(); from = point(e);
+    if (pen === 'tekst') { const at = from, words = $('woorden').value.trim(); from = null; if (!words) { $('woorden').focus(); return; } layer(c => text(c, words, at.x * now.width, at.y * now.height, thick() * 9, $('verf').value)); return; }
+    box.setPointerCapture(e.pointerId);
+  };
   box.onpointermove = e => {
-    if (!from) return; const to = point(e); area = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) };
+    if (!from) return; const to = point(e);
+    if (pen === 'pijl') { last = to; draw(); const k = canvas.width / now.width; arrow(canvas.getContext('2d'), from.x * canvas.width, from.y * canvas.height, to.x * canvas.width, to.y * canvas.height, thick() * k, $('verf').value); return; }
+    area = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) };
     const r = canvas.getBoundingClientRect(), b = box.getBoundingClientRect(); frame.hidden = false;
     Object.assign(frame.style, { left: `${r.left - b.left + box.scrollLeft + area.x * r.width}px`, top: `${r.top - b.top + box.scrollTop + area.y * r.height}px`, width: `${area.w * r.width}px`, height: `${area.h * r.height}px` });
   };
-  box.onpointerup = () => { from = null; $('snijok').hidden = !(area && area.w * now.width >= 1 && area.h * now.height >= 1); };
+  box.onpointerup = () => {
+    if (pen) {
+      const start = from, r = area, end = last; from = last = area = null; frame.hidden = true;
+      if (pen === 'pijl') { if (start && end && Math.hypot((end.x - start.x) * now.width, (end.y - start.y) * now.height) > 4) layer(c => arrow(c, start.x * now.width, start.y * now.height, end.x * now.width, end.y * now.height, thick(), $('verf').value)); else draw(); return; }
+      if (!start || !r) return; const a = areaOf({ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, now.width, now.height); if (a.w < 2 || a.h < 2) return;
+      const old = now; layer(c => pen === 'zwart' ? blackOut(c, a) : blur(old, c, a)); return;
+    }
+    from = null; $('snijok').hidden = !(area && area.w * now.width >= 1 && area.h * now.height >= 1); };
   $('snijok').onclick = () => { const a = area; crop(false); make(a.w * now.width, a.h * now.height, (c, n) => c.drawImage(now, Math.round(a.x * now.width), Math.round(a.y * now.height), n.width, n.height, 0, 0, n.width, n.height)); };
+
+  // ---- Licht, scherpte en tekenen ----
+  const layer = paint => make(now.width, now.height, c => { c.drawImage(now, 0, 0); paint(c); });
+  const thick = () => Math.max(2, Math.max(now.width, now.height) / 400 * $('dikte').value);
+  const Hints = { pijl: 'Drag from the start to the point.', tekst: 'Type your text, then click where it should start.', wazig: 'Drag over a part. For looks only: use Black out for secrets.', zwart: 'Drag over a part. The original file is not changed and still shows it.' };
+  let pen = '', last = null;
+  function hold(name) {
+    if (name && cropping) crop(false); if (name) adjust(false);
+    pen = name; from = area = last = null; frame.hidden = true; frame.classList.toggle('los', !!name); box.classList.toggle('snijden', !!name);
+    for (const b of document.querySelectorAll('[data-stift]')) b.setAttribute('aria-pressed', b.dataset.stift === name);
+    $('woorden').hidden = name !== 'tekst'; $('stift').hidden = name !== 'tekst' && name !== 'pijl'; $('uitleg').textContent = Hints[name] ?? ''; if (name === 'tekst') $('woorden').focus();
+  }
+  for (const b of document.querySelectorAll('[data-stift]')) b.onclick = () => hold(pen === b.dataset.stift ? '' : b.dataset.stift);
+  const sliders = ['helder', 'contrast', 'kleur'].map($), values = () => sliders.map(s => +s.value);
+  function adjust(on) { $('schuiven').hidden = !on; $('licht').setAttribute('aria-pressed', on); for (const s of sliders) s.value = 100; canvas.style.filter = ''; }
+  $('licht').onclick = () => { const on = $('schuiven').hidden; if (on) { hold(''); if (cropping) crop(false); } adjust(on); };
+  for (const s of sliders) s.oninput = () => { canvas.style.filter = lightFilter(...values()); };
+  $('lichtok').onclick = () => { const filter = lightFilter(...values()), same = values().every(v => v === 100); adjust(false); if (!same) make(now.width, now.height, c => { c.filter = filter; c.drawImage(now, 0, 0); }); };
+  $('scherp').onclick = () => { adjust(false); const old = now; make(old.width, old.height, c => sharpen(old, c)); };
 
   // ---- Formaat, met vaste verhouding ----
   $('maat').onclick = () => { const on = $('maten').hidden; $('maten').hidden = !on; $('maat').setAttribute('aria-pressed', on); $('breed').value = now.width; $('hoog').value = now.height; };

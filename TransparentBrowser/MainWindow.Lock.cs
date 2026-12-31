@@ -76,6 +76,7 @@ public partial class MainWindow
             }
         }
         if (closing) return;
+        _ = SignedInAsync();
         foreach (var url in _waiting.ToList()) { _waiting.Remove(url); _ = OpenTabAsync(url); }
     }
 

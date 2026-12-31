@@ -1,0 +1,10 @@
+# De acties staan vast op een exacte versie; een keer per maand komt er een voorstel met nieuwere.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acties:
+        patterns: ["*"]

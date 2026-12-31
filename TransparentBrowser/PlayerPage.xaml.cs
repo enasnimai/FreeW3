@@ -17,12 +17,19 @@ public partial class PlayerPage : UserControl
     private bool _dragging, _filling;
     private string _state = "";
 
+    private readonly PlayerActions _actions;
+    private readonly string _folder, _name;
+    private readonly bool _sound; // Muziek: geen beeld.
+    private bool _muted;
+
     public StoredFile? File { get; }
 
-    public PlayerPage(string folder, Stream media, StoredFile? file)
+    public PlayerPage(string folder, Stream media, string name, StoredFile? file, PlayerActions actions)
     {
         InitializeComponent();
-        File = file;
+        (File, _folder, _name, _actions) = (file, folder, name, actions);
+        _sound = Path.GetExtension(name).ToLowerInvariant() is ".mp3" or ".m4a" or ".aac" or ".ogg" or ".oga" or ".opus" or ".wav" or ".flac" or ".wma" or ".mka";
+        BuildAdvanced();
         Screen.Child = _host;
         MessageText.Text = "Loading…";
         _watch.Tick += (_, _) => Watch();
@@ -33,8 +40,9 @@ public partial class PlayerPage : UserControl
             if (_player is not null) return;
             _player = new VlcPlayer(folder, window, media);
             _player.Changed += state => Dispatcher.InvokeAsync(() => Show(state));
+            _player.Pictured += picture => Dispatcher.InvokeAsync(() => SavePictureAsync(picture));
             _player.Exited += () => Dispatcher.InvokeAsync(() => { (_state, MessageText.Text) = ("fout", "VLC stopped. Close this tab and open the file again."); _host.Visibility = Visibility.Collapsed; });
-            _player.Send("volume 80");
+            SendVolume();
         };
     }
 
@@ -51,6 +59,7 @@ public partial class PlayerPage : UserControl
     {
         if (on == _full) return;
         _full = on;
+        Dress(on);
         FullButton.Content = on ? "\uE73F" : "\uE740";
         FullButton.ToolTip = on ? "Exit full screen (Esc)" : "Full screen (F)";
         AutomationProperties.SetName(FullButton, on ? "Exit full screen" : "Full screen");
@@ -79,7 +88,7 @@ public partial class PlayerPage : UserControl
     {
         // Boven het beeld van VLC komen er geen muisberichten binnen; de plaats van de muis is wel altijd te vragen.
         if (GetCursorPos(out var now) && (Math.Abs(now.X - _mouse.X) > 2 || Math.Abs(now.Y - _mouse.Y) > 2)) (_mouse, _moved) = (now, DateTime.UtcNow);
-        bool busy = ControlBar.IsMouseOver || _dragging || AudioBox.IsDropDownOpen || SubtitleBox.IsDropDownOpen;
+        bool busy = ControlBar.IsMouseOver || _dragging || ListOpen || AdvancedButton.IsChecked == true && ControlBar.IsKeyboardFocusWithin;
         bool show = (busy || DateTime.UtcNow - _moved < TimeSpan.FromSeconds(3)) && Window.GetWindow(this)?.IsActive == true;
         if (show)
         {
@@ -91,6 +100,15 @@ public partial class PlayerPage : UserControl
         _host.HideMouse = !show && Window.GetWindow(this)?.IsActive == true;
         Cursor = _host.HideMouse ? Cursors.None : null;
     }
+
+    /// <summary>In volledig scherm is de bediening donker: een witte balk stoort tijdens een film.</summary>
+    private void Dress(bool dark)
+    {
+        ControlBar.Resources.MergedDictionaries.Clear();
+        if (dark && !SystemParameters.HighContrast) ControlBar.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml") });
+    }
+
+    private bool ListOpen => new[] { AudioBox, SubtitleBox, SpeedBox, AspectBox, CropBox, _soundBox }.Any(b => b?.IsDropDownOpen == true);
 
     private void Full_Click(object sender, RoutedEventArgs e) => FullScreenAsked?.Invoke();
     private void Screen_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => Click(e.ClickCount == 2);
@@ -104,12 +122,14 @@ public partial class PlayerPage : UserControl
 
     private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.None || AudioBox.IsDropDownOpen || SubtitleBox.IsDropDownOpen) return;
+        if (ListOpen) return;
+        if (AdvancedKey(e)) { e.Handled = true; return; }
+        if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (e.Key == Key.F && !e.IsRepeat || e.Key == Key.Escape && _full) { e.Handled = true; FullScreenAsked?.Invoke(); }
         else if (e.Key == Key.Space && !e.IsRepeat) { e.Handled = true; Play_Click(sender, e); }
     }
 
-    public void Stop() { _watch.Stop(); FullPopup.IsOpen = false; _player?.Dispose(); _host.Dispose(); }
+    public void Stop() { _closed.Cancel(); _watch.Stop(); FullPopup.IsOpen = false; _player?.Dispose(); _host.Dispose(); }
 
     private void Show(VlcState state)
     {
@@ -117,15 +137,18 @@ public partial class PlayerPage : UserControl
         {
             _state = state.State;
             PlayButton.Content = _state is "speelt" or "laden" ? "\uE769" : "\uE768";
-            MessageText.Text = _state switch { "laden" => "Loading…", "fout" => "VLC cannot play this file.", _ => "" };
+            ExportButton.Visibility = _state == "fout" && _actions.Export is not null ? Visibility.Visible : Visibility.Collapsed;
+            MessageText.Text = _state switch { "laden" => _sound ? "" : "Loading…", "fout" => _actions.Export is null ? "VLC cannot play this file." : "VLC cannot play this file.\n\nYou can export it to your PC and open it with another program, at your own risk. Outside FreeW3 it is not encrypted or protected.", _ => _sound ? _name : "" };
             if (_state == "fout") _host.Visibility = Visibility.Collapsed;
         }
+        (_time, _length) = (state.Time, state.Length);
+        if (_picture != (state.Width, state.Height) || _picture.Width == 0) { _picture = (state.Width, state.Height); Fit(); }
         _filling = true;
         TimeSlider.Maximum = Math.Max(1, state.Length);
         if (!_dragging) TimeSlider.Value = state.State == "klaar" ? state.Length : state.Time;
         TimeText.Text = $"{Clock(_dragging ? (long)TimeSlider.Value : (long)TimeSlider.Value)} / {Clock(state.Length)}";
         Fill(AudioBox, state.Audio, state.AudioNow);
-        Fill(SubtitleBox, state.Subtitles, state.SubtitleNow);
+        Fill(SubtitleBox, _lines is null ? state.Subtitles : [.. state.Subtitles.DefaultIfEmpty(new(-1, "Off")), new(OwnLines, _lines)], _lines is not null && _ownLines ? OwnLines : state.SubtitleNow);
         _filling = false;
     }
 
@@ -139,9 +162,19 @@ public partial class PlayerPage : UserControl
     private static string Clock(long ms) { var t = TimeSpan.FromMilliseconds(ms); return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss"); }
 
     private void Play_Click(object sender, RoutedEventArgs e) => _player?.Send(_state is "speelt" or "laden" ? "pause" : "play");
-    private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => _player?.Send($"volume {(int)e.NewValue}");
+    private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => SendVolume();
+    private void SendVolume() => _player?.Send($"volume {(_muted ? 0 : (int)VolumeSlider.Value)}");
     private void Audio_Changed(object sender, SelectionChangedEventArgs e) { if (!_filling && AudioBox.SelectedItem is VlcTrack track) _player?.Send($"audio {track.Id}"); }
-    private void Subtitle_Changed(object sender, SelectionChangedEventArgs e) { if (!_filling && SubtitleBox.SelectedItem is VlcTrack track) _player?.Send($"subtitle {track.Id}"); }
+    private void Subtitle_Changed(object sender, SelectionChangedEventArgs e) { if (!_filling && SubtitleBox.SelectedItem is VlcTrack track) ChooseLines(track.Id); }
+
+    private const int OwnLines = -1000; // Het eigen bestand, naast de ondertitels in de film zelf.
+    private bool _ownLines;
+    private void ChooseLines(int id)
+    {
+        _ownLines = id == OwnLines;
+        _player?.Send($"own {(_ownLines ? 1 : 0)}");
+        _player?.Send($"subtitle {(_ownLines ? -1 : id)}");
+    }
     private void Time_Down(object sender, MouseButtonEventArgs e) => _dragging = true;
     private void Time_Up(object sender, MouseButtonEventArgs e) { _dragging = false; _player?.Send($"time {(long)TimeSlider.Value}"); }
     private void Time_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_filling && !_dragging) _player?.Send($"time {(long)e.NewValue}"); }

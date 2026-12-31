@@ -45,7 +45,7 @@ public partial class MainWindow
             }
             var document = new OpenDocument(Path.GetFileName(path), await File.ReadAllBytesAsync(path)) { Kind = kind, Target = path, Folder = Path.GetDirectoryName(path) };
             if (kind == FileKind.Torrent) { await AddTorrentAsync("", await File.ReadAllBytesAsync(path)); return; }
-            if (kind == FileKind.Media && NeedsVlc(path)) { await PlayAsync(document); return; }
+            if (kind == FileKind.Media && GoesToVlc(path)) { await PlayAsync(document); return; }
             await OpenTabAsync(DocPage.Add(document));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not open: {ex.Message}"; }
@@ -118,8 +118,8 @@ public partial class MainWindow
         }
         if (Office.Program is null)
         {
-            StatusText.Text = $"To open {name}, FreeW3 needs ZetaOffice. Click Add and then open the file again.";
-            await OpenComponentsAsync();
+            await NeedAsync(Zeta, name, async () => { if (stored is not null) await OpenStoredAsync(stored); else if (await OpenTabAsync(null) is { } again) await OpenOfficeAsync(again, path, null); }, stored);
+            if (!tab.IsClosed && _tab != tab) await CloseTabAsync(tab);
             return;
         }
         StatusText.Text = $"Converting {name}…";
@@ -185,8 +185,26 @@ public partial class MainWindow
 
     private async Task OpenComponentsAsync()
     {
-        if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, Isolated], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
+        if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage { Waiting: null }) is { } open) { await ShowTabAsync(open); return; }
+        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, .. Isolated.Version is null ? (Component[])[] : [Isolated]], ComponentHttp, ShowDocBar), "Components");
+    }
+
+    /// <summary>Haalt op wat in het installatieprogramma aangevinkt is. Sluit je FreeW3 intussen, dan gaat het de volgende keer verder.</summary>
+    private async Task AddChosenAsync(SetupChoice choice)
+    {
+        var wanted = choice.Wanted(_settings.ExtrasDone);
+        Component[] missing = [.. new Component[] { Zeta, Vlc, Office, Tor }.Where(c => wanted.Contains(c.Name) && c.Program is null)];
+        if (missing.Length == 0) { Done(); return; }
+        await OpenComponentsAsync();
+        if (_tab?.Inner is ComponentsPage page) _ = AddAsync(page);
+
+        void Done()
+        {
+            if (choice.Picked.Length == 0 || choice.Picked == _settings.ExtrasDone) return;
+            _settings.ExtrasDone = choice.Picked;
+            _settings.Save();
+        }
+        async Task AddAsync(ComponentsPage page) { if (await page.AddAsync([.. missing.Select(c => c.Name)])) Done(); }
     }
 
     // ---- Bewaren ----
@@ -277,10 +295,22 @@ public partial class MainWindow
                     var text = Text("tekst");
                     Dispatcher.InvokeAsync(() => FillClaude($"Explain in plain language what this file ({document.Name}) does. Say so clearly if there is anything dangerous or suspicious in it.\n\n```\n{text}\n```", null));
                     break;
-                case "media": Dispatcher.InvokeAsync(() => { tab.NeedsVlc = true; ShowDocBar(); StatusText.Text = "The browser does not know this format, or only partly."; }); break;
+                case "vlc": Dispatcher.InvokeAsync(() => PlayAsync(document)); break;
+                case "media": Dispatcher.InvokeAsync(() => BrowserCannotPlayAsync(tab, document)); break;
             }
         }
         catch (JsonException) { }
+    }
+
+    /// <summary>Heb je VLC, dan neemt die het vanzelf over. Anders staat er een knop.</summary>
+    private async Task BrowserCannotPlayAsync(BrowserTab tab, OpenDocument document)
+    {
+        tab.NeedsVlc = true;
+        ShowDocBar();
+        StatusText.Text = "The browser does not know this format, or only partly.";
+        if (Vlc.Program is null) return;
+        await PlayAsync(document);
+        if (!tab.IsClosed && _tab != tab) await CloseTabAsync(tab);
     }
 
     /// <returns>true als er niets te verliezen is, of als je dat goed vindt.</returns>

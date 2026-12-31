@@ -11,7 +11,8 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -90,9 +91,14 @@ if (Test-Path .\update-proef\server\l) {
   $j = '.\update-proef\server\l\FreeW3-update.json'; $goed = [IO.File]::ReadAllBytes((Resolve-Path $j)); [IO.File]::WriteAllText((Resolve-Path $j), [Text.Encoding]::UTF8.GetString($goed).Replace('0.98.0','0.99.0')); $p = Start-Process $exe -PassThru; $g = Wacht (Main) 'StatusText' 'new FreeW3|is here' 150; Say "geknoeid na: $g $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Sluit
   [IO.File]::WriteAllBytes((Resolve-Path $j), $goed); $k = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; $k.LastAppCheckUtc = '2020-01-01T00:00:00Z'; [IO.File]::WriteAllText("$data\settings.json", ($k | ConvertTo-Json -Depth 9), $enc)
   $p = Start-Process $exe -PassThru; sleep 20; for ($i=0; $i -lt 150 -and (Id (Main) 'EngineButton').Current.Name -notlike '*0.98*'; $i++) { sleep 1 }; Say "gevonden na $i s: $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Shot 'upd-knop'
-  Click (Id (Main) 'EngineButton'); $d = Kader 'New version' 20; sleep 2; Say "vraagt: $((($d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name }) -join ' ') -replace '\s+',' ')"; Shot 'upd-vraag'; Vraag 'New version' '6'
+  $d = DWin 'New version of FreeW3' 40; Say "popup vanzelf: $([bool]$d); $((Id $d 'UpdateTitle').Current.Name)"; Shot 'upd-vraag'; Click (Id $d 'UpdateLater'); sleep 3; Say "later: popup weg $(-not (DWin 'New version of FreeW3' 2)), knop: $((Id (Main) 'EngineButton').Current.Name)"; Sluit
+  $p = Start-Process $exe -PassThru; $d = DWin 'New version of FreeW3' 160; Say "volgende keer opnieuw: $([bool]$d)"; Click (Id $d 'UpdateSkip'); sleep 2; Say "overslaan: $(Status)"; Sluit
+  $p = Start-Process $exe -PassThru; $d = DWin 'New version of FreeW3' 90; Say "na overslaan stil: $(-not $d)"
+  Click (Id (Main) 'EngineButton'); $d = DWin 'New version of FreeW3' 20; sleep 2; Say "overslaan niet bij eigen klik: $(-not (Id $d 'UpdateSkip'))"; Say "vraagt: $((($d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name }) -join ' ') -replace '\s+',' ')"; Click (Id $d 'UpdateNow')
   for ($i=0; $i -lt 150; $i++) { sleep 1; $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion; $n = @(Get-Process FreeW3 -ErrorAction SilentlyContinue); if ($v -like '0.98*' -and $n.Count -ge 1 -and $n[0].Id -ne $p.Id) { break } }; sleep 20
   Say "na $i s: versie $((Get-Item $exe).VersionInfo.FileVersion), draait: $(@(Get-Process FreeW3 -ErrorAction SilentlyContinue).Count), favoriet: $([bool](Nm (Main) 'Blijft')), resten: $(Test-Path "$env:ProgramFiles\FreeW3 update")"; Shot 'upd-klaar'; Get-CimInstance Win32_Process -Filter "Name='FreeW3.exe' or Name='msiexec.exe' or Name='cmd.exe'" | % { Say "proces: $($_.ProcessId) $($_.CommandLine)" }; Say "vragen: $((Get-Content C:\stick\vraag.txt | sort -Unique) -join ' ')"
   Weg; Stop-Job $s
 } else { Say 'FOUT geen proefinstallatie' }
 Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -MaxEvents 2 -ErrorAction SilentlyContinue | % { Say "CRASH $($_.Message.Substring(0, [Math]::Min(900, $_.Message.Length)))" }; Say "crash: $(@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -ErrorAction SilentlyContinue).Count)"
+$moet = 'geknoeid na: .*knop: Update$', 'popup vanzelf: True; FreeW3 0.98.0 is here', 'later: popup weg True, knop: Update: 0.98.0', 'volgende keer opnieuw: True', 'overslaan: FreeW3 does not ask about 0.98.0 again', 'na overslaan stil: True', 'overslaan niet bij eigen klik: True', 'na \d+ s: versie 0.98.*favoriet: True, resten: False', 'crash: 0'
+$mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -clike 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0

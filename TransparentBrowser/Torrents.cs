@@ -23,6 +23,7 @@ public sealed class SavedTorrent
     public byte[] Key { get; set; } = [];
     public DateTime Added { get; set; }
     public bool Paused { get; set; }
+    public int Priority { get; set; }                              // 1: eerst, -1: laatst.
     public bool Forced { get; set; }                               // Buiten de wachtrij om.
     public bool Choose { get; set; }                               // Eerst bestanden kiezen zodra de inhoud van de magneetlink bekend is.
     public string Label { get; set; } = "";
@@ -49,6 +50,7 @@ public sealed record TorrentRow(string Id, string Name, string State, string Don
     public string Left { get; init; } = "";
     public string Label { get; init; } = "";
     public string Added { get; init; } = "";
+    public string Priority { get; init; } = "";
     public TorrentGroup Group { get; init; }
     public override string ToString() => Name;
 }
@@ -133,10 +135,13 @@ public sealed class Torrents : IDisposable
         }.ToSettings();
     }
 
+    /// <summary>Een voorrangstorrent krijgt meer verbindingen, een lage minder.</summary>
+    public static int Share(int normal, int priority) => priority > 0 ? normal * 2 : priority < 0 ? Math.Max(2, normal / 3) : normal;
+
     private MonoTorrent.Client.TorrentSettings Settings(SavedTorrent saved) => new TorrentSettingsBuilder
     {
-        CreateContainingDirectory = false, AllowDht = _route is null && _options.Dht, AllowPeerExchange = _options.Exchange, MaximumConnections = _options.MaxPerTorrent,
-        UploadSlots = _options.UploadSlots, MaximumDownloadRate = saved.MaxDown * 1024, MaximumUploadRate = saved.MaxUp * 1024
+        CreateContainingDirectory = false, AllowDht = _route is null && _options.Dht, AllowPeerExchange = _options.Exchange, MaximumConnections = Share(_options.MaxPerTorrent, saved.Priority),
+        UploadSlots = Share(_options.UploadSlots, saved.Priority), MaximumDownloadRate = saved.MaxDown * 1024, MaximumUploadRate = saved.MaxUp * 1024
     }.ToSettings();
 
     public async Task StartAsync(VpnRoute? route)
@@ -222,6 +227,7 @@ public sealed class Torrents : IDisposable
         _counted.Clear();
         _extended.Clear();
         _speeds.Clear();
+        _alone.Clear();
         try { await engine.StopAllAsync(TimeSpan.FromSeconds(3)); } catch (Exception ex) when (ex is TorrentException or IOException or OperationCanceledException or InvalidOperationException) { }
         engine.Dispose();
     }
@@ -326,7 +332,7 @@ public sealed class Torrents : IDisposable
         var turn = new HashSet<string>();
         if (stopped) return turn;
         int downloads = 0, seeds = 0;
-        foreach (var t in list)
+        foreach (var t in list.OrderByDescending(t => t.Priority)) // Blijft verder in de volgorde van de lijst.
         {
             if (t.Paused) continue;
             bool done = t.Done != default;
@@ -575,7 +581,7 @@ public sealed class Torrents : IDisposable
 
     public List<TorrentRow> Rows() => _saved.Select((s, i) =>
     {
-        var row = new TorrentRow(s.Id, s.Name, "stopped", "", "", "", "", 0) { Number = i + 1, Label = s.Label, Added = $"{s.Added:dd/MM/yyyy HH:mm}", Group = s.Paused ? TorrentGroup.Paused : TorrentGroup.Waiting };
+        var row = new TorrentRow(s.Id, s.Name, "stopped", "", "", "", "", 0) { Number = i + 1, Label = s.Label, Added = $"{s.Added:dd/MM/yyyy HH:mm}", Priority = s.Priority > 0 ? "high" : s.Priority < 0 ? "low" : "normal", Group = s.Paused ? TorrentGroup.Paused : TorrentGroup.Waiting };
         if (!_running.TryGetValue(s.Id, out var m)) return row;
         bool asks = s.Choose && m.HasMetadata, idle = m.State is TorrentState.Stopped or TorrentState.Paused;
         var (state, group) = _finishing.Contains(s.Id) ? ("to Files…", TorrentGroup.Downloading) : m.State switch
@@ -585,6 +591,7 @@ public sealed class Torrents : IDisposable
             _ when idle && s.Done != default && (s.Paused || !Shares(s)) => ("done", TorrentGroup.Finished),
             _ when idle && s.Paused => ("paused", TorrentGroup.Paused),
             _ when idle => (_limits.Item3 ? "paused by schedule" : "queued", TorrentGroup.Waiting),
+            TorrentState.Metadata or TorrentState.Downloading when Lonely(s.Id) => ("no one found yet", TorrentGroup.Downloading),
             TorrentState.Metadata => ("finding contents", TorrentGroup.Downloading), TorrentState.Hashing or TorrentState.FetchingHashes => ("checking", TorrentGroup.Downloading),
             TorrentState.Downloading => (m.OpenConnections == 0 ? "finding peers" : "downloading", TorrentGroup.Downloading),
             TorrentState.Seeding => ("seeding", TorrentGroup.Sharing), TorrentState.Stopping => ("stopping…", TorrentGroup.Paused), _ => ("start…", TorrentGroup.Waiting)
@@ -597,6 +604,16 @@ public sealed class Torrents : IDisposable
             Ratio = m.Torrent is null ? "" : $"{(double)s.Up / size:0.00}", Left = m.State == TorrentState.Downloading && done < 100 ? down > 0 ? Span(size * (1 - done / 100) / down) : "∞" : ""
         };
     }).ToList();
+
+    // Sinds wanneer een torrent niemand vindt.
+    private readonly Dictionary<string, DateTime> _alone = [];
+    public bool Lonely(string id) => _alone.TryGetValue(id, out var since) && DateTime.UtcNow - since > TimeSpan.FromMinutes(1);
+
+    /// <summary>Waarom er niets gebeurt, en wat je eraan kan doen.</summary>
+    public static string WhyAlone(bool vpn, bool dht, bool onlyUdp) => "No one with this torrent was found yet. "
+        + (vpn ? "Through the VPN, DHT and udp trackers do not work; only http and https trackers do. " + (onlyUdp ? "This torrent has none. " : "The ones in this torrent have not helped so far. ") + "Add one under Trackers, or add the torrent file instead of the magnet link: it often has more trackers."
+            : dht ? "Perhaps nobody is sharing it right now. FreeW3 keeps looking." : "DHT is off. Turn it on under Settings, Connection, to find more people.");
+    public string WhyAlone(string id) => WhyAlone(_route is not null, _options.Dht, !TrackersOf(id).Any(t => t.Address.StartsWith("http", StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsPadding(ITorrentManagerFile file) => file.Path.Contains(".pad");
     public static readonly (int Value, string Text)[] Levels = [(0, "no"), (2, "low"), (4, "normal"), (8, "high")];
@@ -623,7 +640,9 @@ public sealed class Torrents : IDisposable
     public async Task<string> AboutAsync(string id)
     {
         if (_saved.FirstOrDefault(t => t.Id == id) is not { } s) return "";
-        var lines = new List<string> { $"Downloaded: {FileKinds.SizeText(s.Down)}    Uploaded: {FileKinds.SizeText(s.Up)}    Time seeded: {Span(s.Seeded)}" };
+        var lines = new List<string>();
+        if (Lonely(id)) lines.AddRange([WhyAlone(id), ""]);
+        lines.Add($"Downloaded: {FileKinds.SizeText(s.Down)}    Uploaded: {FileKinds.SizeText(s.Up)}    Time seeded: {Span(s.Seeded)}");
         if (_running.TryGetValue(id, out var m))
         {
             var peers = await m.GetPeersAsync();
@@ -665,6 +684,7 @@ public sealed class Torrents : IDisposable
             if (now.DataBytesReceived < down || now.DataBytesSent < up) (down, up) = (0, 0); // De motor telt na een nieuwe start weer vanaf nul.
             if (now != (down, up)) { saved.Down += now.DataBytesReceived - down; saved.Up += now.DataBytesSent - up; _counted[saved.Id] = now; _changed = true; }
             if (m.State == TorrentState.Seeding && seconds > 0) { saved.Seeded += (int)Math.Round(seconds); _changed = true; }
+            if (m.State is TorrentState.Metadata or TorrentState.Downloading && m.OpenConnections == 0) _alone.TryAdd(saved.Id, DateTime.UtcNow); else _alone.Remove(saved.Id);
             if (seconds > 0) Note(saved.Id, m.Monitor.DownloadRate, m.Monitor.UploadRate);
         }
         if (seconds > 0) Note("", Speed.Down, Speed.Up);

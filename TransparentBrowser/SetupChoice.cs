@@ -2,18 +2,22 @@ using Microsoft.Win32;
 
 namespace TransparentBrowser;
 
-/// <summary>Wat er in het installatieprogramma gekozen is. Telt alleen voor wie FreeW3 voor het eerst opent.</summary>
-public sealed record SetupChoice(bool Relaxed, bool Check)
+/// <summary>Wat er in het installatieprogramma gekozen is. De stand telt alleen voor wie FreeW3 voor het eerst opent, de extra onderdelen telkens als er in het installatieprogramma gekozen is.</summary>
+public sealed record SetupChoice(bool Relaxed, bool Check, IReadOnlyList<string> Extras, string Picked)
 {
     public static SetupChoice Read()
     {
-        if (!OperatingSystem.IsWindows()) return new(false, false);
+        if (!OperatingSystem.IsWindows()) return Of(null, null);
         using var key = Registry.LocalMachine.OpenSubKey(@"Software\FreeW3\Setup");
-        return Of(key?.GetValue("Mode") as string, key?.GetValue("Check") as string);
+        return Of(key?.GetValue("Mode") as string, key?.GetValue("Check") as string, key?.GetValue("Extras") as string, key?.GetValue("ExtrasPicked") as string);
     }
 
     /// <summary>Iets onbekends is altijd de veilige stand.</summary>
-    public static SetupChoice Of(string? mode, string? check) => new(mode == "relaxed", check == "yes1");
+    public static SetupChoice Of(string? mode, string? check, string? extras = null, string? picked = null) => new(mode == "relaxed", check == "yes1",
+        (extras ?? "").Split(';').Where(e => e.EndsWith("=1", StringComparison.Ordinal)).Select(e => e[..^2]).ToList(), picked ?? "");
+
+    /// <summary>Wat FreeW3 nog moet ophalen: niets als deze keuze al afgehandeld is.</summary>
+    public IReadOnlyList<string> Wanted(string done) => Picked.Length == 0 || Picked == done ? [] : Extras;
 
     /// <summary>Soepel: downloads gewoon op de pc, en Windows-apps mogen bestanden openen. De rest van de bescherming blijft.</summary>
     public void Apply(BrowserSettings settings)

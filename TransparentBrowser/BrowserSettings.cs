@@ -155,7 +155,8 @@ public sealed class BrowserSettings
     public List<string> EngineAllowed { get; set; } = [];
     /// <summary>Sites met een gewone naam die op je thuisnetwerk staan en die je zelf opende.</summary>
     public List<string> HomeSites { get; set; } = [];
-    public bool AutoUpdateApp { get; set; } = true; // Alleen zoeken; installeren doe je zelf.
+    public bool AutoUpdateApp { get; set; } = true; // Zoeken en vragen; installeren doe je zelf.
+    public string SkippedVersion { get; set; } = "";
     public DateTime LastAppCheckUtc { get; set; }
     public bool KeepPages { get; set; } = true;
     public bool KeepTools { get; set; } = true;
@@ -166,6 +167,7 @@ public sealed class BrowserSettings
     public string WakeAddress { get; set; } = "";
     public DateTime LastBackup { get; set; }
     public string BackupPlace { get; set; } = "";
+    public string ExtrasDone { get; set; } = ""; // Welke keuze uit het installatieprogramma al opgehaald is.
     public DateTime LastEngineCheckUtc { get; set; }
 
     /// <summary>FreeW3 is hier nog nooit gebruikt.</summary>

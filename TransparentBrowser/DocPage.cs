@@ -38,6 +38,9 @@ public sealed class OpenDocument
 public static class DocPage
 {
     public const string Host = "pdf.transparentbrowser.internal";
+    /// <summary>ZetaOffice maakt zelf code aan. Op een eigen adres kan die niet bij de pdf's, foto's en andere documenten die openstaan.</summary>
+    public const string OfficeHost = "office.transparentbrowser.internal";
+    private static readonly string[] Shared = ["/editor/fw3.css", "/editor/fw3.js"]; // Wat de pagina van Office nog van de andere nodig heeft.
     private const string Policy = "Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; "
         + "font-src 'self' data:; connect-src 'self' blob: data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer";
     private static readonly Dictionary<string, string> Types = new()
@@ -56,7 +59,8 @@ public static class DocPage
     // ZetaOffice heeft gedeeld geheugen nodig en maakt zelf code aan. Dat mag alleen op deze ene pagina, en zonder internet.
     private static readonly string OfficePolicy = Policy.Replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'") + "\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCross-Origin-Resource-Policy: same-origin";
 
-    public static bool Is(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host == Host;
+    public static bool Is(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host is Host or OfficeHost;
+    private static bool ForOffice(string url) => new Uri(url).Host == OfficeHost;
 
     public static string Add(OpenDocument document)
     {
@@ -65,7 +69,7 @@ public static class DocPage
         {
             FileKind.Image => "editor/beeld.html", FileKind.Media => "editor/media.html", FileKind.Zip => "editor/zip.html", FileKind.Model => "editor/model.html", FileKind.Office => "office/office.html", FileKind.Text or FileKind.Page => "editor/tekst.html", _ => "web/viewer.html"
         };
-        return $"https://{Host}/{page}?{(document.Kind == FileKind.Page ? "bekijk=1&" : "")}id={document.Id}";
+        return $"https://{(document.Kind == FileKind.Office ? OfficeHost : Host)}/{page}?{(document.Kind == FileKind.Page ? "bekijk=1&" : "")}id={document.Id}";
     }
 
     private static readonly string[] Own = ["/document/", "/bewaar/", "/inhoud/", "/bekijk/"];
@@ -75,7 +79,8 @@ public static class DocPage
         if (!Is(url)) return null;
         var uri = new Uri(url!);
         var id = Own.Any(p => uri.AbsolutePath.StartsWith(p)) ? uri.AbsolutePath.Split('/')[^1] : uri.Query.IndexOf("id=") is > 0 and var at ? uri.Query[(at + 3)..].Split('&')[0] : "";
-        return Documents.GetValueOrDefault(id);
+        // Elk adres kent alleen zijn eigen documenten.
+        return Documents.GetValueOrDefault(id) is { } document && (document.Kind == FileKind.Office) == ForOffice(url!) ? document : null;
     }
 
     public static void Remove(OpenDocument document) => Documents.Remove(document.Id);
@@ -97,6 +102,8 @@ public static class DocPage
             using (stream) { stream.Position = part.From; stream.ReadExactly(data); }
             return (new MemoryStream(data, false), 206, $"Content-Length: {part.Count}\r\nContent-Range: bytes {part.From}-{part.From + part.Count - 1}/{document.Length}\r\n{about}");
         }
+        bool office = ForOffice(url);
+        if (office ? !path.StartsWith("/office/") && !Shared.Contains(path) : path.StartsWith("/office/")) return (null, 404, "");
         // Alleen bestanden uit onze eigen mappen, nooit erbuiten.
         if (path.StartsWith("/office/"))
         {
@@ -110,7 +117,7 @@ public static class DocPage
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(editor ? EditorFolder : Folder)) + Path.DirectorySeparatorChar;
         var file = Path.GetFullPath(Path.Combine(root, (editor ? path[8..] : path.TrimStart('/')).Replace('/', Path.DirectorySeparatorChar)));
         if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) return (null, 404, "");
-        return (new MemoryStream(File.ReadAllBytes(file), false), 200, $"Content-Type: {Types.GetValueOrDefault(Path.GetExtension(file).ToLowerInvariant(), "application/octet-stream")}\r\n{Policy}");
+        return (new MemoryStream(File.ReadAllBytes(file), false), 200, $"Content-Type: {Types.GetValueOrDefault(Path.GetExtension(file).ToLowerInvariant(), "application/octet-stream")}\r\n{(office ? OfficePolicy : Policy)}");
     }
 
     /// <summary>Hoogstens 4 MB per keer; de speler vraagt vanzelf het volgende stuk.</summary>

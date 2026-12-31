@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  FREEW3_STOP_ON_ERROR: "1" # Anders gaat FreeW3 verder na een onverwachte fout, en zien de tests ze niet.
+
 jobs:
   part:
     if: ${{ contains(github.event.head_commit.message, '[') }}

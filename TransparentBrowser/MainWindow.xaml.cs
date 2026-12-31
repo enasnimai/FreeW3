@@ -122,6 +122,9 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter) Navigate(AddressBox.Text);
     }
 
+    /// <summary>Er ging iets onverwachts mis, maar alles staat nog open.</summary>
+    public void Stumbled() => StatusText.Text = "Something went wrong and that action stopped. Everything you have open is still here. Save your work; the details are in the log.";
+
     private static bool IsWebUri(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);

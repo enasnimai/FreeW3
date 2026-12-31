@@ -62,7 +62,7 @@ $p = Start-Process $exe -PassThru; sleep 25; (Main).GetCurrentPattern([System.Wi
 function Titels { @((Id (Main) 'TabList').FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' | ' }
 function Effect($naam) { Toets '{F3}'; Toets $naam; Toets '{ENTER}'; sleep 2 }
 Click (Id (Main) 'FilesButton'); sleep 3; Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' 'C:\proef.png'
-Kies 'proef.png'; Click (Id (Main) 'OpenButton'); sleep 6; Shot 'pa-foto'; Click (Nm (Main) 'Layers and more'); sleep 10; Say "geopend: $(Titels)"; Shot 'pa-open'
+Kies 'proef.png'; Click (Id (Main) 'OpenButton'); sleep 6; Shot 'pa-foto'; Click (Nm (Main) 'Layers and more'); sleep 10; if ((Titels) -notmatch 'proef.*proef') { Say 'tweede klik nodig'; Click (Nm (Main) 'Layers and more'); sleep 10 }; Say "geopend: $(Titels)"; Shot 'pa-open'
 Say "onderdelen: Layers=$([bool](Nm (Main) 'Layers')) File=$([bool](Nm (Main) 'File')) adres=$(Address)"
 $r = (Id (Main) 'BrowserHost'); $m = (Main).Current.BoundingRectangle; Muis ($m.X + 330) ($m.Y + $m.Height - 50)
 Effect 'vignette'; Shot 'pa-effect'; $ok = Nm (Main) 'Ok'; if ($ok) { MuisOp $ok }; sleep 3; Shot 'pa-na'; Say "effect: $(Kleur ($m.X + 250) ($m.Y + 295)) midden $(Kleur ($m.X + 440) ($m.Y + 440))"

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -65,6 +66,58 @@ public partial class MainWindow
             // De motor houdt zelf ook een lijst van downloads bij, met de namen leesbaar op schijf.
             if (AnyCore is { } core) await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DownloadHistory);
         }, () => PutAway(file));
+    }
+
+    /// <summary>"Save as" en Ctrl+S op een pagina. Blijven downloads in FreeW3, dan deze ook: als pdf, die je hier meteen kan openen en die nooit leesbaar op schijf komt.</summary>
+    private void KeepPage(BrowserTab tab, CoreWebView2 core, CoreWebView2SaveAsUIShowingEventArgs args)
+    {
+        if (!_settings.Container) return;
+        args.Cancel = true;
+        bool page = args.ContentMimeType is "" or "text/html" or "application/xhtml+xml";
+        Dispatcher.InvokeAsync(() => SavePageAsync(tab, core, page));
+    }
+
+    private async Task SavePageAsync(BrowserTab tab, CoreWebView2 core, bool page)
+    {
+        if (tab.IsClosed) return;
+        ActiveDownload? active = null; // In de lijst, zodat sluiten eerst wacht of waarschuwt.
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
+            var host = Uri.TryCreate(core.Source, UriKind.Absolute, out var uri) && !StartPage.Is(core.Source) ? uri.Host : "FreeW3";
+            var title = core.DocumentTitle.Trim();
+            var name = FileKinds.CleanName($"{(title.Length is 0 or > 120 ? title.Length == 0 ? host : title[..120].Trim() : title)}.pdf");
+            // Een losse foto of een ander bestand blijft wat het is. De engine heeft het al, dus niet nog eens ophalen.
+            if (!page) name = FileKinds.CleanName(Uri.UnescapeDataString(uri?.Segments[^1] ?? "file"));
+            StatusText.Text = $"Saving: {name}";
+            BeginActive(active = new ActiveDownload(name, stop.Cancel) { Owner = tab, Source = core.Source, Inside = true, HoldsPage = true, EngineGone = stop.Cancel, PageGone = stop.Cancel });
+            active.Enter(TransferPhase.Busy);
+            using var data = new MemoryStream();
+            if (page)
+            {
+                var print = core.Environment.CreatePrintSettings();
+                print.ShouldPrintBackgrounds = true;
+                using var pdf = await core.PrintToPdfStreamAsync(print).WaitAsync(stop.Token);
+                await pdf.CopyToAsync(data, stop.Token);
+            }
+            else
+            {
+                await core.CallDevToolsProtocolMethodAsync("Page.enable", "{}").WaitAsync(stop.Token);
+                using var tree = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}").WaitAsync(stop.Token));
+                var frame = tree.RootElement.GetProperty("frameTree").GetProperty("frame");
+                var ask = JsonSerializer.Serialize(new { frameId = frame.GetProperty("id").GetString(), url = frame.GetProperty("url").GetString() });
+                using var answer = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getResourceContent", ask).WaitAsync(stop.Token));
+                var content = answer.RootElement.GetProperty("content").GetString()!;
+                data.Write(answer.RootElement.GetProperty("base64Encoded").GetBoolean() ? Convert.FromBase64String(content) : System.Text.Encoding.UTF8.GetBytes(content));
+            }
+            active.Enter(TransferPhase.Encrypting);
+            data.Position = 0;
+            ShowDownloaded(await Files.AddAsync(data, name, host, stop.Token));
+        }
+        catch (OperationCanceledException) { StatusText.Text = "Saving this page was stopped."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or COMException) { StatusText.Text = $"Could not save this page: {ex.Message}"; }
+        finally { if (active is not null) EndActive(active); }
     }
 
     /// <summary>Volgt een download van de motor tot het einde, en toont die van begin tot einde.</summary>

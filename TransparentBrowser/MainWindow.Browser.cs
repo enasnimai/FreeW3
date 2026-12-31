@@ -37,6 +37,7 @@ public partial class MainWindow
             check = choice.Check;
             _settings.Save();
         }
+        if (choice.ApplyAi(_settings)) { _settings.Save(); AiChanged(); }
         await RunExclusiveAsync(async () =>
         {
             _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
@@ -276,6 +277,7 @@ public partial class MainWindow
         core.LaunchingExternalUriScheme += (_, args) => OnExternalLink(args);
         core.ContainsFullScreenElementChanged += (_, _) => PageFullScreen(tab, core);
         core.DownloadStarting += (_, args) => FollowDownload(tab, args);
+        core.SaveAsUIShowing += (_, args) => KeepPage(tab, core, args);
         core.HistoryChanged += (_, _) => { if (tab == _tab) ShowNavigation(); tab.Float?.Refresh(); };
         core.SourceChanged += (_, args) =>
         {

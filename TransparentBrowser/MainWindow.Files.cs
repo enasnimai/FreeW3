@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -84,19 +85,32 @@ public partial class MainWindow
         try
         {
             if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
-            // Een losse foto of een ander bestand: gewoon downloaden, dan blijft het wat het is.
-            if (!page) { await core.ExecuteScriptAsync("(()=>{const a=document.createElement('a');a.href=location.href;a.download='';a.click()})()"); return; }
             var host = Uri.TryCreate(core.Source, UriKind.Absolute, out var uri) && !StartPage.Is(core.Source) ? uri.Host : "FreeW3";
             var title = core.DocumentTitle.Trim();
             var name = FileKinds.CleanName($"{(title.Length is 0 or > 120 ? title.Length == 0 ? host : title[..120].Trim() : title)}.pdf");
+            // Een losse foto of een ander bestand blijft wat het is. De engine heeft het al, dus niet nog eens ophalen.
+            if (!page) name = FileKinds.CleanName(Uri.UnescapeDataString(uri?.Segments[^1] ?? "file"));
             StatusText.Text = $"Saving: {name}";
             BeginActive(active = new ActiveDownload(name, stop.Cancel) { Owner = tab, Source = core.Source, Inside = true, HoldsPage = true, EngineGone = stop.Cancel, PageGone = stop.Cancel });
             active.Enter(TransferPhase.Busy);
-            var print = core.Environment.CreatePrintSettings();
-            print.ShouldPrintBackgrounds = true;
-            using var pdf = await core.PrintToPdfStreamAsync(print).WaitAsync(stop.Token);
             using var data = new MemoryStream();
-            await pdf.CopyToAsync(data, stop.Token);
+            if (page)
+            {
+                var print = core.Environment.CreatePrintSettings();
+                print.ShouldPrintBackgrounds = true;
+                using var pdf = await core.PrintToPdfStreamAsync(print).WaitAsync(stop.Token);
+                await pdf.CopyToAsync(data, stop.Token);
+            }
+            else
+            {
+                await core.CallDevToolsProtocolMethodAsync("Page.enable", "{}").WaitAsync(stop.Token);
+                using var tree = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}").WaitAsync(stop.Token));
+                var frame = tree.RootElement.GetProperty("frameTree").GetProperty("frame");
+                var ask = JsonSerializer.Serialize(new { frameId = frame.GetProperty("id").GetString(), url = frame.GetProperty("url").GetString() });
+                using var answer = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getResourceContent", ask).WaitAsync(stop.Token));
+                var content = answer.RootElement.GetProperty("content").GetString()!;
+                data.Write(answer.RootElement.GetProperty("base64Encoded").GetBoolean() ? Convert.FromBase64String(content) : System.Text.Encoding.UTF8.GetBytes(content));
+            }
             active.Enter(TransferPhase.Encrypting);
             data.Position = 0;
             ShowDownloaded(await Files.AddAsync(data, name, host, stop.Token));

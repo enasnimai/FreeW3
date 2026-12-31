@@ -59,7 +59,7 @@ Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2;
 [IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"FilterLists":[]}', (New-Object Text.UTF8Encoding $false))
 $p = Start-Process $exe -PassThru; sleep 25; (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized'); sleep 2
 $m = (Main).Current.BoundingRectangle; $px = $m.X + 60; $py = $m.Y + $m.Height - 90
-function Venster { [bool]($A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))) | select -First 1) }
+function Venster { [bool]($A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))) | ? { $_.Current.Name -match 'Save|Opslaan' } | select -First 1) }
 function Klikrechts($x, $y) { $global:kx = $x; $global:ky = $y; [void][M]::SetCursorPos([int]$x, [int]$y); sleep -m 300; [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 2 }
 function Kiesmenu($dx, $dy) { Muis ($global:kx + $dx) ($global:ky + $dy) } # Het menu van de motor is niet zichtbaar voor UI Automation.
 function Na($naam) { sleep 6; Say "${naam}: venster=$(Venster) $(Status)"; Shot "be-$naam"; if (Venster) { Toets '{ESC}'; sleep 1 } }

@@ -856,6 +856,7 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     var names = new Dictionary<string, IPAddress[]> { ["site.be"] = [IPAddress.Parse("192.0.2.1")], ["nas.thuis.be"] = [IPAddress.Loopback], ["api.nas.thuis.be"] = [IPAddress.Loopback], ["truc.be"] = [IPAddress.Loopback], ["dicht.be"] = [IPAddress.Any], ["pi.local"] = [IPAddress.Loopback], ["mix.local"] = [IPAddress.Parse("::1"), IPAddress.Loopback] };
     var exit = new Gatekeeper.Exit(false, null);
     var seen = new System.Collections.Concurrent.ConcurrentBag<string>();
+    static EngineRules Rules(EngineLevel level, bool telemetry, string[] blocked, string[] allowed) => new(level, telemetry, true, blocked, allowed);
     using var gate = new Gatekeeper(() => exit, h => EngineServices.Denied(h, Rules(EngineLevel.Normal, true, ["weg.be"], []))) { Resolve = (h, _) => names.TryGetValue(h, out var a) ? Task.FromResult(a) : Task.FromException<IPAddress[]>(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
     gate.Seen += c => seen.Add(c.Host);
     var through = new VpnRoute("socks5", "127.0.0.1", gate.Port);
@@ -1249,5 +1250,3 @@ return failed == 0 ? 0 : 1;
 sealed class Direct(Action<double> report) : IProgress<double> { public void Report(double value) => report(value); }
 
 class Stuck : SynchronizationContext { public override void Post(SendOrPostCallback d, object? state) { } }
-
-static EngineRules Rules(EngineLevel level, bool telemetry, string[] blocked, string[] allowed) => new(level, telemetry, true, blocked, allowed);

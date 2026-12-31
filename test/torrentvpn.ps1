@@ -78,7 +78,7 @@ Invoke-WebRequest "$bt$naam" -OutFile C:\debian.torrent -UseBasicParsing; $hash 
 
 Say '== alleen een magneetlink, met de VPN aan'
 Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $data | Out-Null
-[IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"IctBasics":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"VpnEnabled":true,"VpnMode":0,"WireGuardConfig":"C:\\proef.conf"}', (New-Object Text.UTF8Encoding $false))
+[IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"IctBasics":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"VpnEnabled":true,"VpnMode":0,"WireGuardConfig":"C:\\proef.conf","Torrent":{"MaxDown":400}}', (New-Object Text.UTF8Encoding $false))
 $p = Start-Process $exe -PassThru; sleep 30; Say "vpn: $((Id (Main) 'VpnButton').Current.Name)"
 Go 'https://example.com/'; sleep 12; Say "surfen door de VPN: $(Status)"; Say "overdracht: $((& $wg show all transfer) -join ' ')"
 Menu 'Torrents'; Val (Main) 'MagnetBox' "magnet:?xt=urn:btih:$hash"; Click (Id (Main) 'AddButton'); sleep 3

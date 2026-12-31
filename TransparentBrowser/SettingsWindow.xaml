@@ -133,7 +133,7 @@
                         <WrapPanel>
                             <Button x:Name="BackupButton" Content="Make backup" Margin="0,0,8,8" Click="Backup_Click"/>
                             <Button x:Name="RestoreButton" Content="Restore backup" Margin="0,0,8,8" Click="Restore_Click"/>
-                            <Button x:Name="ConnectionsButton" Content="Connections: Google Drive, OneDrive, Nextcloud" Margin="0,0,8,8" Click="Connections_Click"/>
+                            <Button x:Name="ConnectionsButton" Content="Connections: Google Drive, OneDrive, Nextcloud, Synology" Margin="0,0,8,8" Click="Connections_Click"/>
                         </WrapPanel>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,22" Tag="AI">

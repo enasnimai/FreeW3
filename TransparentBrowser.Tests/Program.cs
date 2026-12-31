@@ -747,6 +747,21 @@ var clApps = new CloudApps("gid", "gs", "mid"); var clAsk = new CloudSignIn(Clou
 Check("Koppeling: zo weinig mogelijk toegang", clAsk.Address.Contains(Uri.EscapeDataString("https://www.googleapis.com/auth/drive.file") + "&") && clAsk.Address.Contains("code_challenge_method=S256") && new CloudSignIn(CloudKind.OneDrive, clApps).Address.Contains("Files.ReadWrite.AppFolder%20offline_access"));
 Check("Koppeling: alleen het antwoord op onze vraag telt", clAsk.Take("https://kwaad.be/?code=1") is null && clAsk.Take(clAsk.Return + "?code=abc&state=anders") is (null, not null) && clAsk.Take($"{clAsk.Return}?state={clState}&code=a%2Fb") is ("a/b", null) && clAsk.Take($"{clAsk.Return}?state={clState}&error=access_denied") is (null, "You did not give permission."));
 Check("Koppeling: server zonder https geweigerd", CloudClient.DavProblem("http://nas.local") is not null && CloudClient.DavProblem("https://jan:x@nas.be") is not null && CloudClient.DavProblem("https://cloud.be") is null && CloudClient.DavAddress("https://cloud.be", "jan b") == "https://cloud.be/remote.php/dav/files/jan%20b" && CloudClient.DavAddress("https://nas.be/dav/", "x") == "https://nas.be/dav");
+Check("Synology: adres", CloudClient.SynologyAddress("192.168.1.20", "") == "https://192.168.1.20:5006/home" && CloudClient.SynologyAddress("https://nas.be:5001/", " back ups/pc ") == "https://nas.be:5006/back%20ups/pc" && CloudClient.SynologyAddress("nas.be:5010", "home") == "https://nas.be:5010/home"
+    && CloudClient.SynologyAddress("https://dav.nas.be:443", "x") == "https://dav.nas.be:443/x" && CloudClient.SynologyAddress("http://nas.be", "x") is null && CloudClient.SynologyAddress("nas.be", "../x") is null && CloudClient.SynologyAddress("", "x") is null);
+Check("Synology: thuis niet langs de VPN", new CloudLink { Kind = CloudKind.Synology, Address = "https://192.168.1.20:5006/home" }.AtHome && !new CloudLink { Kind = CloudKind.Synology, Address = "https://nas.be:5006/home" }.AtHome && !new CloudLink { Kind = CloudKind.Google }.AtHome);
+{
+    // Een NAS in huis met een eigen certificaat: pas na goedkeuring, en daarna nooit een ander.
+    using var rsa = System.Security.Cryptography.RSA.Create(2048);
+    using var nasCert = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12(new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=nas", rsa, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1).CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(9)).Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx), null);
+    var nas = new TcpListener(IPAddress.Loopback, 0); nas.Start(); int nasPort = ((IPEndPoint)nas.LocalEndpoint).Port; string nasGot = "";
+    _ = Task.Run(async () => { while (true) { using var c = await nas.AcceptTcpClientAsync(); try { using var tls = new System.Net.Security.SslStream(c.GetStream()); await tls.AuthenticateAsServerAsync(nasCert); var part = new byte[4096]; int n = await tls.ReadAsync(part); nasGot += System.Text.Encoding.ASCII.GetString(part, 0, n); await tls.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"u8.ToArray()); } catch (Exception ex) when (ex is IOException or System.Security.Authentication.AuthenticationException) { } } });
+    async Task<string> Nas(string pin, Action<string>? unknown = null) { using var h = HomeNet.Create(pin, unknown); try { h.DefaultRequestHeaders.Add("Authorization", "geheim"); return await h.GetStringAsync($"https://127.0.0.1:{nasPort}/"); } catch (HttpRequestException) { return "geweigerd"; } }
+    string nasSeen = ""; var first = await Nas("", p => nasSeen = p);
+    Check("Certificaat in huis: zonder ja vertrekt er niets", first == "geweigerd" && nasSeen.Length == 64 && nasGot == "");
+    Check("Certificaat in huis: na goedkeuring, en geen ander", await Nas(nasSeen) == "ok" && nasGot.Contains("geheim") && await Nas(new string('A', 64)) == "geweigerd");
+    nas.Stop();
+}
 var clFolder = Directory.CreateTempSubdirectory("fw3cl").FullName; var clData = new byte[12_000_000]; Random.Shared.NextBytes(clData); File.WriteAllBytes(Path.Combine(clFolder, "in"), clData);
 foreach (var kind in Enum.GetValues<CloudKind>())
 {
@@ -1065,7 +1080,7 @@ Check("Blokken: twee bestanden verwisseld wordt geweigerd", new FileStore(root).
     said = ""; try { await Ask("mistral", "", HttpStatusCode.Found); } catch (AiRefusedException ex) { said = ex.Message; } Check("AI: volgt geen doorverwijzing", said.Contains("does not send your key"));
     bool odd2 = false; try { await Ask("grok", "<html>"); } catch (InvalidDataException) { odd2 = true; } Check("AI: een webpagina is geen antwoord", odd2);
     (server.Reply, server.Code) = ("""{"data":[{"id":"models/b"},{"id":"a"},{"x":1},null]}""", HttpStatusCode.OK); Check("AI: lijst met modellen", (await new AiClient(aiHttp, new AiLink { Maker = "gemini", Key = "k" }).ModelsAsync(default)).SequenceEqual(["a", "b"]));
-    using (var homeHttp = AiClient.HomeHttp()) { bool refused = false; try { await homeHttp.GetAsync("http://1.1.1.1/"); } catch (HttpRequestException) { refused = true; } Check("AI: de weg in huis gaat nergens anders heen", refused); }
+    using (var homeHttp = HomeNet.Create()) { bool refused = false; try { await homeHttp.GetAsync("http://1.1.1.1/"); } catch (HttpRequestException) { refused = true; } Check("AI: de weg in huis gaat nergens anders heen", refused); }
 
     var parts = AiText.Split("Doe dit:\n```bash\nping host=[IP-1]\n```\nen **dan** `x`"); Check("AI: antwoord verdeeld", parts.Count == 3 && parts[1] is { Code: true, Text: "ping host=[IP-1]" } && AiText.Pieces(parts[2].Text).Select(x => x.Text).SequenceEqual(["en ", "dan", " ", "x"]));
 }

@@ -70,6 +70,7 @@
     <Compile Include="..\TransparentBrowser\ExtensionPackage.cs" />
     <Compile Include="..\TransparentBrowser\EdgeImport.cs" />
     <Compile Include="..\TransparentBrowser\Ai.cs" />
+    <Compile Include="..\TransparentBrowser\HomeNet.cs" />
     <Compile Include="..\TransparentBrowser\AiQuestion.cs" />
     <Compile Include="..\TransparentBrowser\EngineUpdater.cs" />
     <Compile Include="..\TransparentBrowser\ToolKit.cs" />

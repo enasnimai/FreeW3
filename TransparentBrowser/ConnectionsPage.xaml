@@ -8,11 +8,16 @@
             <StackPanel x:Name="Cards" Margin="0,14,0,0"/>
             <Border x:Name="DavForm" Visibility="Collapsed" Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,12" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}">
                 <StackPanel>
-                    <TextBlock TextWrapping="Wrap" Text="Address of your Nextcloud, for example https://cloud.example.com, or the full address of another WebDAV server."/>
+                    <TextBlock x:Name="NasSteps" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" Text="On your NAS, once:&#10;1. Open Package Center and install WebDAV Server.&#10;2. Open WebDAV Server and switch on HTTPS. Leave HTTP off.&#10;3. In Control Panel, User and Group, make a separate user for FreeW3 that can only reach one shared folder. Then a problem here never touches the rest of your NAS."/>
+                    <TextBlock x:Name="AddressText" TextWrapping="Wrap"/>
                     <TextBox x:Name="DavAddress" Margin="0,4,0,0" AutomationProperties.Name="Server address"/>
+                    <StackPanel x:Name="FolderPart" Visibility="Collapsed">
+                        <TextBlock TextWrapping="Wrap" Text="Shared folder. Empty means the personal folder 'home' of that user." Margin="0,8,0,0"/>
+                        <TextBox x:Name="DavFolder" Margin="0,4,0,0" AutomationProperties.Name="Shared folder"/>
+                    </StackPanel>
                     <TextBlock Text="User name" Margin="0,8,0,0"/>
                     <TextBox x:Name="DavUser" Margin="0,4,0,0" AutomationProperties.Name="User name"/>
-                    <TextBlock TextWrapping="Wrap" Text="App password. In Nextcloud you make one under Settings, Security. You can withdraw it there without changing your real password." Margin="0,8,0,0"/>
+                    <TextBlock x:Name="PasswordText" TextWrapping="Wrap" Margin="0,8,0,0"/>
                     <PasswordBox x:Name="DavPassword" Margin="0,4,0,0" AutomationProperties.Name="App password"/>
                     <WrapPanel Margin="0,10,0,0">
                         <Button x:Name="DavConnectButton" Content="Connect" Style="{DynamicResource AccentButtonStyle}" MinWidth="110" Margin="0,0,8,0" Click="DavConnect_Click"/>

@@ -316,7 +316,7 @@ public partial class MainWindow
     private async Task ShowTranslatePageAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is TranslatePage) is { } open) { ((TranslatePage)open.Inner!).ShowLanguages(); await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new TranslatePage(new(Languages, CloudHttp, () => _translator?.Stop("The languages were changed."), () => OnlineTranslator.Load(OnlineFile), SaveOnline)), "Translation");
+        await OpenInnerAsync(new TranslatePage(new(Languages, () => CloudHttp(), () => _translator?.Stop("The languages were changed."), () => OnlineTranslator.Load(OnlineFile), SaveOnline)), "Translation");
     }
 
     /// <summary>null: weghalen.</summary>

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
@@ -170,21 +169,6 @@ public sealed class AiClient(HttpClient http, AiLink link)
         foreach (var end in new[] { "/chat/completions", "/models" }) if (path.EndsWith(end, StringComparison.Ordinal)) path = path[..^end.Length];
         return uri.GetLeftPart(UriPartial.Authority) + (path.Length == 0 ? "/v1" : path);
     }
-
-    /// <summary>Voor een adres in huis: langs de VPN, maar dan ook echt alleen naar een toestel in huis.</summary>
-    public static HttpClient HomeHttp() => new(new SocketsHttpHandler
-    {
-        UseProxy = false, AllowAutoRedirect = false,
-        ConnectCallback = async (context, stop) =>
-        {
-            var found = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, stop);
-            var home = found.Where(Subnet.IsPrivate).ToArray();
-            if (home.Length == 0) throw new HttpRequestException("That address is not on this PC or your home network.");
-            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            try { await socket.ConnectAsync(home, context.DnsEndPoint.Port, stop); return new NetworkStream(socket, ownsSocket: true); }
-            catch { socket.Dispose(); throw; }
-        }
-    });
 
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, object? body, CancellationToken stop)
     {

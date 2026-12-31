@@ -70,7 +70,7 @@ function Bestanden { Click (Id (Main) 'FilesButton'); sleep 3 }
 Say '== koppelingen'
 Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[]}'
 $p = Start-Process $exe -PassThru; sleep 25; function Open2 { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Click (Id $w 'ConnectionsButton'); sleep 3 }
-Open2; foreach ($n in 'Google','OneDrive','WebDav') { Say "$n : $((Id (Main) "CloudText$n").Current.Name)" }; Shot 'ko-leeg'
+Open2; foreach ($n in 'Google','OneDrive','WebDav','Synology') { Say "$n : $((Id (Main) "CloudText$n").Current.Name)" }; Shot 'ko-leeg'
 $k = Id (Main) 'CloudConnectWebDav'; Muis ($k.Current.BoundingRectangle.X + 20) ($k.Current.BoundingRectangle.Y + 10); sleep 2; Say "zonder slot: $([bool](Dlg 'Set a lock first' 6))"; Shot 'ko-slot'; Vraag 'Set a lock first' '7'; sleep 1; Say "formulier open: $([bool](Id (Main) 'DavAddress'))"
 Say "bestand op schijf: $(Test-Path "$data\koppelingen.dat")"
 Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'ko-backup'; Click (Id $b 'CancelButton'); sleep 1

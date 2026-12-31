@@ -36,7 +36,7 @@ public partial class MainWindow
     private HttpClient? AiHttp(AiLink link)
     {
         if (!link.AtHome && _settings.VpnEnabled && _route is null) return null;
-        var http = link.AtHome ? AiClient.HomeHttp() : VpnRoute.CreateHttpClient(_route, redirect: false);
+        var http = link.AtHome ? HomeNet.Create() : VpnRoute.CreateHttpClient(_route, redirect: false);
         http.Timeout = Timeout.InfiniteTimeSpan; // De vraag heeft een eigen grens.
         return http;
     }

@@ -10,7 +10,7 @@ namespace TransparentBrowser;
 
 /// <summary>Wat dit tabblad van de browser nodig heeft.</summary>
 /// <param name="Allowed">Mag er nu gekoppeld worden? Vraagt zo nodig eerst een slot.</param>
-public sealed record CloudActions(Func<CloudBook> Book, CloudApps Apps, Func<HttpClient?> Http, Func<bool> Allowed, Func<CloudKind, Task> SignIn, Action<CloudLink> MakeBackup, Func<string, bool> Restore, string Work);
+public sealed record CloudActions(Func<CloudBook> Book, CloudApps Apps, Func<CloudLink?, Action<string>?, HttpClient?> Http, Func<bool> Allowed, Func<CloudKind, Task> SignIn, Action<CloudLink> MakeBackup, Func<string, bool> Restore, string Work);
 
 /// <summary>Koppelingen met Google Drive, OneDrive en je eigen server: maken, bekijken en weer verbreken.</summary>
 public partial class ConnectionsPage : UserControl
@@ -51,6 +51,7 @@ public partial class ConnectionsPage : UserControl
             {
                 CloudKind.Google => "FreeW3 only sees files it made itself, not the rest of your Drive.",
                 CloudKind.OneDrive => "FreeW3 only gets its own folder under Apps, not the rest of your OneDrive.",
+                CloudKind.Synology => "Your own NAS at home or elsewhere, through its WebDAV Server. FreeW3 makes a folder 'FreeW3 backups' there.",
                 _ => "Your own server. FreeW3 makes a folder 'FreeW3 backups' there."
             };
             if (link is not null)
@@ -78,10 +79,10 @@ public partial class ConnectionsPage : UserControl
         Files_Changed(this, null!);
     }
 
-    private async Task RunAsync(string text, Func<HttpClient, IProgress<double>, CancellationToken, Task<string>> work)
+    private async Task RunAsync(string text, CloudLink link, Func<HttpClient, IProgress<double>, CancellationToken, Task<string>> work, Action<string>? unknown = null)
     {
         if (_busy is not null) return;
-        if (_do.Http() is not { } http) { CloudState.Text = "The VPN is on but not connected, so FreeW3 sends nothing."; return; }
+        if (_do.Http(link, unknown) is not { } http) { CloudState.Text = "The VPN is on but not connected, so FreeW3 sends nothing."; return; }
         _busy = new();
         string done;
         ShowCards(text);
@@ -97,9 +98,26 @@ public partial class ConnectionsPage : UserControl
     private async Task ConnectAsync(CloudKind kind)
     {
         if (!_do.Allowed()) return;
-        if (kind == CloudKind.WebDav) { DavForm.Visibility = Visibility.Visible; DavAddress.Focus(); return; }
+        if (new CloudLink { Kind = kind }.IsDav) { ShowDav(kind); return; }
         CloudState.Text = "Sign in on the tab that opens. FreeW3 does not see your password.";
         await _do.SignIn(kind);
+    }
+
+    private CloudKind _davKind = CloudKind.WebDav;
+
+    private void ShowDav(CloudKind kind)
+    {
+        bool nas = (_davKind = kind) == CloudKind.Synology;
+        NasSteps.Visibility = FolderPart.Visibility = nas ? Visibility.Visible : Visibility.Collapsed;
+        AddressText.Text = nas ? "Address of your NAS, for example 192.168.1.20 or nas.example.com. FreeW3 uses port 5006 unless you add another one, such as :5010."
+            : "Address of your Nextcloud, for example https://cloud.example.com, or the full address of another WebDAV server.";
+        PasswordText.Text = nas ? "Password of that user. FreeW3 stores it encrypted behind your lock."
+            : "App password. In Nextcloud you make one under Settings, Security. You can withdraw it there without changing your real password.";
+        AutomationProperties.SetName(DavPassword, nas ? "Password" : "App password");
+        CloudState.Text = "";
+        DavForm.Visibility = Visibility.Visible;
+        DavForm.BringIntoView();
+        DavAddress.Focus();
     }
 
     private void DavCancel_Click(object sender, RoutedEventArgs e) => CloseDav();
@@ -108,30 +126,47 @@ public partial class ConnectionsPage : UserControl
     private async void DavConnect_Click(object sender, RoutedEventArgs e)
     {
         if (!_do.Allowed()) { CloseDav(); return; } // Sinds het formulier openging, kan het slot weg zijn of Privacy aan.
-        var (address, user, password) = (DavAddress.Text.Trim(), DavUser.Text.Trim(), DavPassword.Password);
-        if (CloudClient.DavProblem(address) is { } problem) { CloudState.Text = problem; return; }
-        if (user.Length == 0 || password.Length == 0 || user.Contains(':')) { CloudState.Text = "Fill in your user name and app password."; return; }
-        await RunAsync("Connecting…", async (http, _, stop) =>
+        var (kind, address, user, password) = (_davKind, DavAddress.Text.Trim(), DavUser.Text.Trim(), DavPassword.Password);
+        if (kind == CloudKind.Synology)
         {
-            var link = new CloudLink { Kind = CloudKind.WebDav, Account = user, Secret = password, Since = DateTime.Now, Address = CloudClient.DavAddress(address, user) };
-            await new CloudClient(http, link, _do.Apps).AccountAsync(stop);
+            if (CloudClient.SynologyAddress(address, DavFolder.Text) is not { } full) { CloudState.Text = "Type the address of your NAS, such as 192.168.1.20 or nas.example.com, and the name of a shared folder."; return; }
+            address = full;
+        }
+        else if (CloudClient.DavProblem(address) is { } problem) { CloudState.Text = problem; return; }
+        else address = CloudClient.DavAddress(address, user);
+        if (user.Length == 0 || password.Length == 0 || user.Contains(':')) { CloudState.Text = $"Fill in your user name and {(kind == CloudKind.Synology ? "" : "app ")}password."; return; }
+        var link = new CloudLink { Kind = kind, Account = user, Secret = password, Since = DateTime.Now, Address = address };
+        string? seen = null;
+        await TryAsync();
+        if (seen is null || link.Pin.Length > 0) return;
+        // Bij de handdruk is er nog geen wachtwoord verstuurd: dat gaat pas na jouw ja.
+        var shown = string.Join(' ', Enumerable.Range(0, 16).Select(i => seen.Substring(i * 4, 4)));
+        if (MessageBox.Show(Window.GetWindow(this)!, $"This device at home uses its own certificate, which nobody else has checked. That is normal for a NAS on your home network.\n\nSHA-256:\n{shown}\n\nFreeW3 remembers it and refuses any other one from now on. Your password has not been sent yet.\n\nIs this your own device, on your own network?", "Unknown certificate", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { CloudState.Text = "Not connected. Your password was not sent."; return; }
+        link.Pin = seen;
+        await TryAsync();
+
+        Task TryAsync() => RunAsync("Connecting…", link, async (http, _, stop) =>
+        {
+            try { await new CloudClient(http, link, _do.Apps).AccountAsync(stop); }
+            catch (HttpRequestException ex) when (kind == CloudKind.Synology && ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError) { return "Your NAS does not answer at that address. Is WebDAV Server installed and is HTTPS switched on there?"; }
             if (!_do.Allowed()) return "Not connected.";
-            _do.Book().Links.RemoveAll(l => l.Kind == CloudKind.WebDav);
+            _do.Book().Links.RemoveAll(l => l.Kind == kind);
             _do.Book().Links.Add(link);
             _do.Book().Save();
             CloseDav();
             return "Connected.";
-        });
+        }, print => seen = print);
     }
 
     private async Task DisconnectAsync(CloudLink link)
     {
         if (MessageBox.Show(Window.GetWindow(this)!, $"Disconnect {link.Name}? FreeW3 forgets its access. Your backups stay there until you delete them.", "Disconnect", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        await RunAsync("Disconnecting…", async (http, _, stop) =>
+        await RunAsync("Disconnecting…", link, async (http, _, stop) =>
         {
             // Eerst hier weg: ook zonder internet moet verbreken lukken.
             _do.Book().Links.Remove(link);
             _do.Book().Save();
+            if (link.Kind == CloudKind.Synology) return "Disconnected.";
             if (link.Kind == CloudKind.WebDav) return "Disconnected. Also withdraw the app password on your server.";
             if (link.Kind == CloudKind.OneDrive) return "Disconnected. To withdraw the permission at Microsoft too, open account.live.com/consent/Manage.";
             try { await new CloudClient(http, link, _do.Apps).RevokeAsync(stop); return "Disconnected, also at Google."; }
@@ -139,7 +174,7 @@ public partial class ConnectionsPage : UserControl
         });
     }
 
-    private Task ShowFilesAsync(CloudLink link) => RunAsync("Looking…", async (http, _, stop) =>
+    private Task ShowFilesAsync(CloudLink link) => RunAsync("Looking…", link, async (http, _, stop) =>
     {
         var files = await new CloudClient(http, link, _do.Apps, _do.Book().Save).ListAsync(stop);
         _shown = link;
@@ -155,7 +190,7 @@ public partial class ConnectionsPage : UserControl
     {
         if (_shown is not { } link || FilesList.SelectedItem is not CloudFile file) return;
         string? path = null;
-        await RunAsync($"Getting {file.Name}…", async (http, progress, stop) =>
+        await RunAsync($"Getting {file.Name}…", link, async (http, progress, stop) =>
         {
             var folder = Directory.CreateDirectory(Path.Combine(_do.Work, Guid.NewGuid().ToString("N"))).FullName;
             var to = Path.Combine(folder, "backup" + Backup.Extension);
@@ -173,7 +208,7 @@ public partial class ConnectionsPage : UserControl
         if (_shown is not { } link || FilesList.SelectedItem is not CloudFile file) return;
         if (MessageBox.Show(Window.GetWindow(this)!, $"Delete this backup from {link.Name}?\n\n{file.Text}", "Delete backup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         bool gone = false;
-        await RunAsync("Deleting…", async (http, _, stop) => { await new CloudClient(http, link, _do.Apps, _do.Book().Save).DeleteAsync(file, stop); gone = true; return "Deleted."; });
+        await RunAsync("Deleting…", link, async (http, _, stop) => { await new CloudClient(http, link, _do.Apps, _do.Book().Save).DeleteAsync(file, stop); gone = true; return "Deleted."; });
         if (gone) await ShowFilesAsync(link);
     }
 }

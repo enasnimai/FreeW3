@@ -80,7 +80,7 @@ public static class AiQuestion
           if (value()) return window.__tbVraag === '{{mark}}' ? 'ok' : 'bezet';
           box.focus();
           document.execCommand('insertText', false, {{JsonSerializer.Serialize(text)}});
-          window.__tbVraag = value() ? '{{mark}}' : '';
+          window.__tbVraag = '{{mark}}'; // Sommige sites tonen de tekst pas even later; bleef het veld leeg, dan volgt een nieuwe poging.
           return 'wacht';
         })()
         """;

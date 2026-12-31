@@ -76,10 +76,14 @@ public sealed class TorrentSearch(VpnRoute route)
                     }
                     if (waiting.Count == 0) break;
                     if (await Task.WhenAny(receive, Task.Delay(500, limit.Token)) != receive) { limit.Token.ThrowIfCancellationRequested(); continue; }
-                    var (from, _, message) = await receive;
+                    var (from, port, message) = await receive;
                     receive = udp.ReceiveAsync(limit.Token);
-                    if (Read(message) is not { } answer || !waiting.Remove(answer.Question, out var asker) || asker.Node.Host != from) continue;
-                    if (IPAddress.TryParse(from, out _)) good.Add(asker.Node with { Id = answer.Id });
+                    if (Read(message) is not { } answer || !waiting.TryGetValue(answer.Question, out var asker)) continue;
+                    // Vroegen we het aan een naam, dan mag het antwoord ook van een nummer komen: niet elke proxy geeft de naam terug.
+                    bool byName = !IPAddress.TryParse(asker.Node.Host, out _);
+                    if (!byName && (asker.Node.Host != from || asker.Node.Port != port)) continue;
+                    waiting.Remove(answer.Question);
+                    if (IPAddress.TryParse(from, out _)) good.Add(new(answer.Id, from, port));
                     foreach (var node in answer.Nodes) Add(node);
                     foreach (var peer in answer.Peers) if (peers.Add(peer.ToString())) found(peer);
                 }

@@ -60,11 +60,11 @@ Say '== eigen WireGuard-server'
 Invoke-WebRequest 'https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi' -OutFile C:\wg.msi -UseBasicParsing
 Say "installatie ondertekend: $((Get-AuthenticodeSignature C:\wg.msi).Status)"
 Start-Process msiexec -ArgumentList '/i C:\wg.msi /qn DO_NOT_LAUNCH=1' -Wait
-$wg = 'C:\Program Files\WireGuard\wg.exe'; $sk = & $wg genkey; $ck = & $wg genkey; $sp = $sk | & $wg pubkey; $cp = $ck | & $wg pubkey
+$wg = 'C:\Program Files\WireGuard\wg.exe'; $sk = & $wg genkey; $ck = & $wg genkey; function Pub($k) { [IO.File]::WriteAllText('C:\k.txt', "$k`n"); $r = cmd /c "`"$wg`" pubkey < C:\k.txt"; Remove-Item C:\k.txt; $r }; $sp = Pub $sk; $cp = Pub $ck; Say "sleutels: $($sp.Length) $($cp.Length)"
 [IO.File]::WriteAllText('C:\fw3srv.conf', "[Interface]`r`nPrivateKey = $sk`r`nListenPort = 51999`r`nAddress = 10.77.0.1/24`r`n`r`n[Peer]`r`nPublicKey = $cp`r`nAllowedIPs = 10.77.0.2/32`r`n")
 [IO.File]::WriteAllText('C:\proef.conf', "[Interface]`r`nPrivateKey = $ck`r`nAddress = 10.77.0.2/32`r`nDNS = 1.1.1.1`r`n`r`n[Peer]`r`nPublicKey = $sp`r`nAllowedIPs = 0.0.0.0/0`r`nEndpoint = 127.0.0.1:51999`r`n")
 & 'C:\Program Files\WireGuard\wireguard.exe' /installtunnelservice C:\fw3srv.conf; sleep 8
-Set-NetFirewallProfile -All -Enabled False; Get-NetIPInterface -AddressFamily IPv4 | Set-NetIPInterface -Forwarding Enabled -ErrorAction SilentlyContinue
+Get-NetIPInterface -AddressFamily IPv4 | Set-NetIPInterface -Forwarding Enabled -ErrorAction SilentlyContinue
 try { New-NetNat -Name fw3 -InternalIPInterfaceAddressPrefix 10.77.0.0/24 -ErrorAction Stop | Out-Null; Say 'nat: ja' } catch { Say "nat: $($_.Exception.Message)" }
 
 # De infohash van een echte, vrije torrent: Debian.
@@ -78,14 +78,14 @@ Invoke-WebRequest "$bt$naam" -OutFile C:\debian.torrent -UseBasicParsing; $hash 
 
 Say '== alleen een magneetlink, met de VPN aan'
 Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $data | Out-Null
-[IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"IctBasics":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"VpnEnabled":true,"VpnMode":0,"WireGuardConfig":"C:\\proef.conf"}', (New-Object Text.UTF8Encoding $false))
+[IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"IctBasics":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"VpnEnabled":true,"VpnMode":0,"WireGuardConfig":"C:\\proef.conf","Torrent":{"MaxDown":400}}', (New-Object Text.UTF8Encoding $false))
 $p = Start-Process $exe -PassThru; sleep 30; Say "vpn: $((Id (Main) 'VpnButton').Current.Name)"
 Go 'https://example.com/'; sleep 12; Say "surfen door de VPN: $(Status)"; Say "overdracht: $((& $wg show all transfer) -join ' ')"
 Menu 'Torrents'; Val (Main) 'MagnetBox' "magnet:?xt=urn:btih:$hash"; Click (Id (Main) 'AddButton'); sleep 3
 $d = $null; for ($i = 0; $i -lt 60 -and -not $d; $i++) { sleep 4; $d = DWin 'Choose files' 1; if (-not $d) { $d = Kader 'Add torrent' 1 }; $x = (Lijst | select -First 1); if ($i % 5 -eq 0 -and $x) { Say "na $($i * 4) s: $((Id (Main) 'StateText').Current.Name -replace '\s+',' ')" }; if ($x -and ((Cellen 'List') -match 'debian')) { break } }
 Shot 'tv-magneet'; Say "lijst: $((Cellen 'List') -join ' | ')"
 foreach ($w in $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))) { Say "venster: $($w.Current.Name)" }
-$k = $A::RootElement.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'ChooseOk'))); if ($k) { Click $k; sleep 3 }
+$w = DWin 'Add torrent' 10; if ($w) { Click (Id $w 'OkButton'); sleep 3 }
 sleep 60; $rij = Lijst | select -First 1; $rij.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Tab 'TrackersTab'; Say "trackers: $((Cellen 'TrackerList') -join ' | ')"; Tab 'PeersTab'; Say "bronnen: $(@(Cellen 'PeerList').Count)"; Say "na een minuut: $((Cellen 'List') -join ' | ')"; Shot 'tv-bezig'
 
 Say '== rechtsklik en trackers'
@@ -93,7 +93,7 @@ Rechts (Lijst | select -First 1); Say "menu: $((Menuutje | % { $_.Current.Name }
 $m = Menuutje | ? { $_.Current.AutomationId -eq 'TorrentMenuTrackers' }; if ($m) { Click $m; $w = DWin 'Trackers'; Val $w 'TrackerText' 'onzin'; Click (Id $w 'TrackerSave'); sleep 1; Say "onzin: $((Id $w 'TrackerWrong').Current.Name)"; Val $w 'TrackerText' "udp://tracker.opentrackr.org:1337/announce`r`nhttp://bttracker.debian.org:6969/announce"; Shot 'tv-trackers'; Click (Id $w 'TrackerSave'); sleep 25 } else { Say 'FOUT geen Trackers in het menu' }
 Tab 'TrackersTab'; Say "erbij: $((Cellen 'TrackerList') -join ' | ')"; Shot 'tv-trackers-na'
 $t1 = (Id (Main) 'TrackerList').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | ? { ($_.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -match 'opentrackr' } | select -First 1
-if ($t1) { Rechts $t1; Say "trackermenu: $((Menuutje | % { $_.Current.Name }) -join ', ')"; $m = Menuutje | ? { $_.Current.AutomationId -eq 'TorrentTrackerDrop' }; if ($m) { Click $m; sleep 6 } }; Say "eraf: $((Cellen 'TrackerList') -join ' | ')"
+if ($t1) { $t1.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); $t1.SetFocus(); sleep 1; Toets '+{F10}'; Shot 'tv-trackermenu'; Say "trackermenu: $((Menuutje | % { $_.Current.Name }) -join ', ')"; $m = Menuutje | ? { $_.Current.AutomationId -eq 'TorrentTrackerDrop' }; if ($m) { Click $m; sleep 6 } } else { Say 'FOUT geen tracker om weg te halen' }; Say "eraf: $((Cellen 'TrackerList') -join ' | ')"
 
 Say '== gaat er iets buiten de tunnel om?'
 $pid3 = (Get-Process FreeW3 | select -First 1).Id; $buiten = @(1..10 | % { Get-NetTCPConnection -OwningProcess $pid3 -ErrorAction SilentlyContinue | ? { $_.State -ne 'Listen' -and $_.RemoteAddress -notmatch '^(127\.|::1|0\.0\.0\.0|::$)' } | % { "$($_.RemoteAddress):$($_.RemotePort)" }; sleep 1 } | sort -Unique); Say "rechtstreeks naar buiten: $($buiten.Count) $($buiten -join ' ')"

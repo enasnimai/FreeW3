@@ -1035,13 +1035,14 @@ Check("IRC: aanmelden, bezette naam, kanalen, PING en geen smokkel", ircSeen.Con
 // ---- Socks: een kleine server die telt ----
 // UDP zoals wireproxy: per bestemming een eigen verbinding, en het antwoord krijgt de kop terug die jij stuurde.
 var udpNames = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(); var udpTargets = new System.Collections.Concurrent.ConcurrentBag<string>();
+bool numericReplies = false; // Sommige proxy's antwoorden met een nummer, ook als je een naam vroeg.
 async Task Relay(Stream control, int client)
 {
     using var relay = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)); int at = ((System.Net.IPEndPoint)relay.Client.LocalEndPoint!).Port; var outs = new Dictionary<string, System.Net.Sockets.UdpClient>();
     await control.WriteAsync((byte[])[5, 0, 0, 1, 0, 0, 0, 0, (byte)(at >> 8), (byte)at]);
     _ = Task.Run(async () => { try { while (true) {
         var got = await relay.ReceiveAsync(); if (got.RemoteEndPoint.Port != client || SocksUdp.Read(got.Buffer) is not { } x) continue; udpTargets.Add($"{x.Host}:{x.Port}"); var head = got.Buffer[..^x.Message.Length];
-        if (!outs.TryGetValue($"{x.Host}:{x.Port}", out var to)) { outs[$"{x.Host}:{x.Port}"] = to = new(); to.Connect("127.0.0.1", udpNames.GetValueOrDefault(x.Host, x.Port)); _ = Task.Run(async () => { try { while (true) { var r = await to.ReceiveAsync(); await relay.SendAsync((byte[])[.. head, .. r.Buffer], got.RemoteEndPoint); } } catch (Exception) { } }); }
+        if (!outs.TryGetValue($"{x.Host}:{x.Port}", out var to)) { outs[$"{x.Host}:{x.Port}"] = to = new(); to.Connect("127.0.0.1", udpNames.GetValueOrDefault(x.Host, x.Port)); _ = Task.Run(async () => { try { while (true) { var r = await to.ReceiveAsync(); await relay.SendAsync((byte[])[.. numericReplies ? [0, 0, 0, 1, 127, 0, 0, 1, (byte)(r.RemoteEndPoint.Port >> 8), (byte)r.RemoteEndPoint.Port] : head, .. r.Buffer], got.RemoteEndPoint); } } catch (Exception) { } }); }
         await to.SendAsync(x.Message); } } catch (Exception) { } });
     try { while (await control.ReadAsync(new byte[1]) > 0) { } } catch (IOException) { } foreach (var to in outs.Values) to.Dispose();
 }
@@ -1171,6 +1172,8 @@ using (var torrents = new Torrents(Path.Combine(tdir, "fw3"), tstore) { AllowLoc
     int dhtDoor = Dht(_ => new() { ["id"] = B(Id(2)), ["nodes"] = B([.. Id(1), .. Peer(middle)]) }); udpNames["deur.test"] = dhtDoor;
     var peers = new List<string>(); var search = new TorrentSearch(socksRoute) { Start = [("deur.test", 6881)] }; int hits = await search.FindAsync(wanted, p => peers.Add($"{p}"), default);
     Check($"Torrent: DHT door de VPN ({string.Join(' ', peers)}, {search.Answered} antwoorden)", hits == 1 && peers[0] == $"127.0.0.1:{seedPort}" && search.Answered == 2 && udpTargets.Contains("deur.test:6881"));
+    numericReplies = true; peers.Clear(); search = new TorrentSearch(socksRoute) { Start = [("deur.test", 6881)] }; hits = await search.FindAsync(wanted, p => peers.Add($"{p}"), default); numericReplies = false;
+    Check($"Torrent: DHT ook als de proxy met nummers antwoordt ({search.Answered} antwoorden)", hits == 1 && search.Answered == 3);
     int trackerAsked = 0; var tracker = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)); udpNames["tracker.test"] = ((System.Net.IPEndPoint)tracker.Client.LocalEndPoint!).Port;
     _ = Task.Run(async () => { while (true) { var q = await tracker.ReceiveAsync(); var x = q.Buffer; trackerAsked++; await tracker.SendAsync(x[11] == 0 ? (byte[])[0, 0, 0, 0, .. x[12..16], 1, 2, 3, 4, 5, 6, 7, 8] : [0, 0, 0, 1, .. x[12..16], 0, 0, 7, 8, 0, 0, 0, 0, 0, 0, 0, 1, .. Peer(seedPort)], q.RemoteEndPoint); } });
     foreach (var (kind, link, doors) in new[] { ("DHT", $"magnet:?xt=urn:btih:{info.ToHex()}", "deur.test"), ("udp-tracker", $"magnet:?xt=urn:btih:{info.ToHex()}&tr=udp%3A%2F%2Ftracker.test%3A6969%2Fannounce", "nergens.dht") })
@@ -1202,6 +1205,10 @@ using (var torrents = new Torrents(Path.Combine(tdir, "fw3"), tstore) { AllowLoc
         withSeed["announce-list"] = new MonoTorrent.BEncoding.BEncodedList { new MonoTorrent.BEncoding.BEncodedList { new MonoTorrent.BEncoding.BEncodedString($"http://127.0.0.1:{webPort}/announce") }, new MonoTorrent.BEncoding.BEncodedList { new MonoTorrent.BEncoding.BEncodedString($"udp://127.0.0.1:{udpNames["tracker.test"]}/announce") } }; withSeed["url-list"] = new MonoTorrent.BEncoding.BEncodedString($"http://127.0.0.1:{webPort}/web/");
         var shutRoot = Path.Combine(tdir, "dicht"); using var closedVpn = new Torrents(shutRoot, new FileStore(shutRoot)) { AllowLocalPeers = true }; await closedVpn.AddAsync("", withSeed.Encode()); await closedVpn.StartAsync(new("socks5", "127.0.0.1", shutPort)); await closedVpn.AddPeerAsync(closedVpn.Saved[0].Id, $"ipv4://127.0.0.1:{webPort}"); await closedVpn.AnnounceAsync(closedVpn.Saved[0].Id); for (int i = 0; i < 60; i++) { await closedVpn.CheckFinishedAsync(); await Task.Delay(100); }
         Check($"Torrent: valt de VPN weg, dan gaat er niets rechtstreeks ({asked.Count - beforeShut} http, {trackerAsked - udpBefore} udp)", asked.Count == beforeShut && trackerAsked == udpBefore);
+    }
+    {
+        var extraRoot = Path.Combine(tdir, "extra"); using var extra = new Torrents(extraRoot, new FileStore(extraRoot), new() { Dht = false, ExtraTrackers = "udp://altijd.test:1/x" }) { AllowLocalPeers = true }; await extra.AddAsync("", tfile); var eid = extra.Saved[0].Id; bool shown = extra.OwnTrackers(eid).Contains("udp://altijd.test:1/x");
+        await extra.StartAsync(socksRoute); await extra.CheckFinishedAsync(); await extra.SetTrackersAsync(eid, []); await extra.CheckFinishedAsync(); Check("Torrent: ook een tracker uit Instellingen is per torrent weg te halen", shown && extra.OwnTrackers(eid).Count == 0 && extra.TrackersOf(eid).All(t => !t.Address.Contains("://")));
     }
     bool noUdp = false; try { await new TorrentSearch(new("http", "127.0.0.1", 9)).FindAsync(wanted, _ => { }, default); } catch (IOException) { noUdp = true; } Check("Torrent: een proxy zonder UDP wordt een melding, geen omweg", noUdp);
 }

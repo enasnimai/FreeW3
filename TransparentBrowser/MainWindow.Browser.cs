@@ -37,6 +37,7 @@ public partial class MainWindow
             check = choice.Check;
             _settings.Save();
         }
+        if (choice.ApplyAi(_settings)) { _settings.Save(); AiChanged(); }
         await RunExclusiveAsync(async () =>
         {
             _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));

@@ -175,6 +175,7 @@ public sealed class BrowserSettings
     public string WakeAddress { get; set; } = "";
     public DateTime LastBackup { get; set; }
     public string BackupPlace { get; set; } = "";
+    public string AiPicked { get; set; } = ""; // Welke AI-keuze uit het installatieprogramma al overgenomen is.
     public string ExtrasDone { get; set; } = ""; // Welke keuze uit het installatieprogramma al opgehaald is.
     public DateTime LastEngineCheckUtc { get; set; }
 

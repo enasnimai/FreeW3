@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.1
+- **The installer asks which AI FreeW3 may use**, on a new installation. None is the choice until you pick another one, and you can turn on an AI later in Settings. An update changes nothing in what you chose.
+- **Hidden Pro panel:** the bar on the right that brings it back is now clear to see, with a coloured edge and the text Show Pro panel.
+
 ## 0.27.0
 - **Engine traffic, strictness:** choose how much FreeW3 blocks of what Microsoft's engine does by itself: Normal, Strict or Only what is needed. Engine updates and withdrawn certificates always stay open.
 - **ZetaOffice has its own address** inside FreeW3. It cannot reach other documents you have open.

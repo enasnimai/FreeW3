@@ -2,7 +2,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="FreeW3"
            Manufacturer="FreeW3"
-           Version="0.27.0"
+           Version="0.27.1"
            UpgradeCode="D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781">
     <SummaryInformation Description="FreeW3 Browser for Windows" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of FreeW3 is already installed." />
@@ -43,6 +43,9 @@
     <SetProperty Action="KiesEXTRALIBREStil" Id="EXTRALIBRE" Value="1" After="KiesEXTRAVLCStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;LibreOffice=1&quot;" />
     <SetProperty Action="KiesEXTRATORStil" Id="EXTRATOR" Value="1" After="KiesEXTRALIBREStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDEXTRAS &gt;&lt; &quot;Tor Browser=1&quot;" />
     <SetProperty Action="KiesExtrasStil" Id="EXTRASPICKED" Value="[OLDPICKED]" After="KiesEXTRATORStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDPICKED" />
+    <!-- De AI, alleen gevraagd bij een nieuwe installatie: "naam@tijdstip van de keuze". Bijwerken neemt dit ongewijzigd over, zodat het nooit iets verandert dat je in FreeW3 koos. -->
+    <Property Id="AICHOICE" Value="none" />
+    <Property Id="AIPICKED" Secure="yes"><RegistrySearch Id="OldAi" Root="HKLM" Key="Software\FreeW3\Setup" Name="Ai" Type="raw" /></Property>
     <UIRef Id="FreeW3UI" />
 
     <!-- Bij verwijderen: opstarttaak weg en aangepaste MAC-adressen herstellen. Niet bij een upgrade. -->
@@ -115,6 +118,7 @@
         <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Check" Type="string" Value="yes[CHECKPC]" />
         <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Extras" Type="string" Value="ZetaOffice=[EXTRAZETA];VLC=[EXTRAVLC];LibreOffice=[EXTRALIBRE];Tor Browser=[EXTRATOR]" />
         <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="ExtrasPicked" Type="string" Value="[EXTRASPICKED]" />
+        <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Ai" Type="string" Value="[AIPICKED]" />
       </Component>
     </DirectoryRef>
   </Fragment>
@@ -206,7 +210,35 @@
           <Publish Property="EXTRALIBRE" Value="{}" Order="7" Condition="SECURITYMODE &lt;&gt; EXTRASMODE" />
           <Publish Property="EXTRATOR" Value="{}" Order="8" Condition="SECURITYMODE &lt;&gt; EXTRASMODE" />
           <Publish Property="EXTRASMODE" Value="[SECURITYMODE]" Order="9" />
-          <Publish Event="NewDialog" Value="ExtrasDlg" Order="10" />
+          <Publish Event="NewDialog" Value="AiDlg" Order="10" Condition="NOT OLDMODE" />
+          <Publish Event="NewDialog" Value="ExtrasDlg" Order="11" Condition="OLDMODE" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="296" Y="254" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="AiDlg" Width="370" Height="290" Title="FreeW3 Browser Setup">
+        <Control Id="Head" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Which AI may FreeW3 use?" />
+        <Control Id="Explain" Type="Text" X="20" Y="40" Width="330" Height="40" Transparent="yes" NoPrefix="yes" Text="An AI can summarize a page or explain what you see on the network. FreeW3 only prepares a question; nothing goes to the AI until you send it yourself." />
+        <Control Id="AiGroup" Type="RadioButtonGroup" X="20" Y="86" Width="330" Height="98" Property="AICHOICE">
+          <RadioButtonGroup Property="AICHOICE">
+            <RadioButton Value="none" X="0" Y="0" Width="330" Height="28" Text="No&amp;ne. FreeW3 shows no AI buttons. You can still turn on an AI later, in Settings under AI." />
+            <RadioButton Value="claude" X="0" Y="36" Width="160" Height="17" Text="&amp;Claude (Anthropic)" />
+            <RadioButton Value="chatgpt" X="165" Y="36" Width="160" Height="17" Text="C&amp;hatGPT (OpenAI)" />
+            <RadioButton Value="gemini" X="0" Y="56" Width="160" Height="17" Text="&amp;Gemini (Google)" />
+            <RadioButton Value="copilot" X="165" Y="56" Width="160" Height="17" Text="C&amp;opilot (Microsoft)" />
+            <RadioButton Value="mistral" X="0" Y="76" Width="160" Height="17" Text="&amp;Mistral (Mistral AI)" />
+            <RadioButton Value="grok" X="165" Y="76" Width="160" Height="17" Text="G&amp;rok (xAI)" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="AiNote" Type="Text" X="20" Y="192" Width="330" Height="40" Transparent="yes" NoPrefix="yes" Text="You use your own account on the website of that AI, under its own terms. In Settings you can change this at any time, choose another AI per task, or connect one at your own address." />
+        <Control Id="Line" Type="Line" X="0" Y="244" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="164" Y="254" Width="60" Height="17" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="ChoicesDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="230" Y="254" Width="60" Height="17" Default="yes" Text="Ne&amp;xt">
+          <Publish Event="NewDialog" Value="ExtrasDlg" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="296" Y="254" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
@@ -222,11 +254,13 @@
         <Control Id="ExtratorBox" Type="CheckBox" X="20" Y="152" Width="330" Height="17" Property="EXTRATOR" CheckBoxValue="1" Text="&amp;Tor Browser, to browse anonymously (110 MB, 300 MB on disk)" />
         <Control Id="Line" Type="Line" X="0" Y="244" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="164" Y="254" Width="60" Height="17" Text="&amp;Back">
-          <Publish Event="NewDialog" Value="ChoicesDlg" />
+          <Publish Event="NewDialog" Value="AiDlg" Order="1" Condition="NOT OLDMODE" />
+          <Publish Event="NewDialog" Value="ChoicesDlg" Order="2" Condition="OLDMODE" />
         </Control>
         <Control Id="Install" Type="PushButton" ElevationShield="yes" X="230" Y="254" Width="60" Height="17" Default="yes" Text="&amp;Install">
           <Publish Property="EXTRASPICKED" Value="[Date] [Time]" Order="1" />
-          <Publish Event="EndDialog" Value="Return" Order="2" />
+          <Publish Property="AIPICKED" Value="[AICHOICE]@[Date] [Time]" Order="2" Condition="NOT OLDMODE" />
+          <Publish Event="EndDialog" Value="Return" Order="3" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="296" Y="254" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="SpawnDialog" Value="CancelDlg" />

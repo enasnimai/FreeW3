@@ -179,7 +179,7 @@ public partial class AiPage : UserControl
         bool same = _editing is not null && _editing.Maker == maker && _editing.Address == address;
         if (key.Length == 0 && same) key = _editing!.Key;
         if (key.Length == 0 && maker != AiMaker.Own) throw new FormatException("Fill in the key first. You make one at the service with the button next to it.");
-        var link = new AiLink { Maker = maker, Address = address, Key = key, Model = ModelBox.Text.Trim(), Name = maker == AiMaker.Own ? new Uri(address).Host : AiMaker.Of(maker)!.Name };
+        var link = new AiLink { Maker = maker, Address = address, Key = key, Model = ModelBox.Text.Trim(), Name = maker == AiMaker.Own ? new Uri(address) is var place && place.Port == 11434 ? "Ollama" : place.Port == 1234 ? "LM Studio" : place.Host : AiMaker.Of(maker)!.Name };
         if (!complete) return link;
         if (link.Model.Length is 0 or > 200) throw new FormatException("Choose a model. The button next to it gets the list.");
         link.MaxQuestions = Amount(QuestionsBox, "Questions") is var n && n == Math.Floor(n) && n <= 1_000_000 ? (int)n : throw new FormatException("Questions: fill in a whole number.");

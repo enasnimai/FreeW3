@@ -6,6 +6,7 @@ For these components the license is with the files themselves:
 - three.js: folder editor/three
 - libarchive.js 2.0.2 (with libarchive 3.8.9, zlib, bzip2, xz and Mbed TLS): folder editor/archief
 - UTIF.js 4.1.0 and libheif 1.23.7 (LGPL-3.0, source: https://github.com/strukturag/libheif and https://github.com/catdad-experiments/libheif-js): folder editor/foto
+- miniPaint 5.0.1 (changed: nothing from the internet, saving goes through FreeW3; rebuilt by tools/minipaint/bouw.sh), with jQuery, pica, ag-psd, jSquash and others: folder editor/paint, LICENSE and THIRD-PARTY.txt
 - wireproxy: wireproxy-LICENSE.txt
 - .NET, WPF and Microsoft Edge WebView2 SDK: folder licenses
 

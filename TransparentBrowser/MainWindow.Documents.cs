@@ -244,6 +244,14 @@ public partial class MainWindow
     {
         name = FileKinds.CleanName(name);
         if (!own && document.Kind == FileKind.Pdf && name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) name = Path.GetFileNameWithoutExtension(name) + "-part.pdf";
+        if (document.Paint && own && (document.Stored is not null || _settings.Container && document.Target is null))
+        {
+            // De eerste keer een nieuw bestand, daarna steeds datzelfde. Het origineel blijft bestaan.
+            if (document.Copy is { } copy && Files.Files.Contains(copy) && Path.GetExtension(copy.Name) == Path.GetExtension(name)) await Files.ReplaceAsync(copy, new MemoryStream(data));
+            else document.Copy = await Files.AddAsync(new MemoryStream(data), name, document.Name);
+            StatusText.Text = $"Saved in FreeW3: {document.Copy.Name}. You find it in Files.";
+            return true;
+        }
         // Wat uit de container komt, blijft erin. Met de container aan geldt dat ook voor wat van het web komt.
         if (document.Stored is { } stored && own)
         {
@@ -291,6 +299,7 @@ public partial class MainWindow
                 case "gewijzigd": tab.Unsaved = root.TryGetProperty("waarde", out var value) && value.ValueKind == JsonValueKind.True; break;
                 case "zip": int entry = Number("nummer"); Dispatcher.InvokeAsync(() => OpenFromZipAsync(document, entry)); break;
                 case "beeld": int step = Number("stap"); Dispatcher.InvokeAsync(() => OtherPicture(tab, document, step)); break;
+                case "lagen": Dispatcher.InvokeAsync(() => OpenLayersAsync(document)); break;
                 case "ai":
                     var text = Text("tekst");
                     Dispatcher.InvokeAsync(() => AskAi("file", AiQuestion.BuildFileText(document.Name, text)));
@@ -300,6 +309,25 @@ public partial class MainWindow
             }
         }
         catch (JsonException) { }
+    }
+
+    /// <summary>Dezelfde foto in miniPaint, in een eigen tabblad.</summary>
+    private async Task OpenLayersAsync(OpenDocument document)
+    {
+        if (document.Kind != FileKind.Image || document.Paint) return;
+        try
+        {
+            OpenDocument copy;
+            if (document.Stored is { } stored) copy = new OpenDocument(Files, stored) { Paint = true };
+            else
+            {
+                using var data = new MemoryStream();
+                using (var from = document.Open()) await from.CopyToAsync(data);
+                copy = new OpenDocument(document.Name, data.ToArray()) { Paint = true, Target = document.Target, Folder = document.Folder };
+            }
+            if (await OpenTabAsync(null) is { } tab) Show(tab, copy);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { StatusText.Text = $"Could not open: {ex.Message}"; }
     }
 
     /// <summary>Heb je VLC, dan neemt die het vanzelf over. Anders staat er een knop.</summary>

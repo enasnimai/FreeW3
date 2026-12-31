@@ -151,7 +151,7 @@ public static class FileKinds
         void Add(FileKind kind, string types) { foreach (var type in types.Split(' ')) kinds["." + type] = kind; }
         Add(FileKind.Pdf, "pdf");
         Add(FileKind.Office, "doc docx docm dot dotx odt ott rtf xls xlsx xlsm ods ots ppt pptx pptm pps ppsx odp otp");
-        Add(FileKind.Image, "png jpg jpeg jfif gif webp bmp ico avif svg heic heif tif tiff dng cr2 cr3 nef nrw arw orf rw2 raf pef srw");
+        Add(FileKind.Image, "psd png jpg jpeg jfif gif webp bmp ico avif svg heic heif tif tiff dng cr2 cr3 nef nrw arw orf rw2 raf pef srw");
         Add(FileKind.Media, "mp4 m4v webm mov mkv avi wmv flv mpg mpeg ts m2ts 3gp ogv mp3 m4a aac ogg oga opus wav flac wma mka");
         Add(FileKind.Text, "txt md log csv tsv json jsonc xml yaml yml toml ini cfg conf env properties reg srt vtt sql css scss less js mjs cjs jsx tsx py rb pl lua php java kt c h cpp hpp cs vb go rs swift r ps1 psm1 psd1 bat cmd sh bash zsh vbs wsf dockerfile gitignore tex diff patch eml ics vcf nfo asm bas");
         Add(FileKind.Page, "htm html xhtml mhtml");

@@ -28,6 +28,11 @@ public sealed class OpenDocument
     /// <summary>Je koos deze plaats zelf; vanaf dan bewaart Ctrl+S zonder te vragen.</summary>
     public bool Confirmed { get; set; }
 
+    /// <summary>In miniPaint geopend, met lagen. Bewaren maakt een nieuw bestand en laat het origineel staan.</summary>
+    public bool Paint { get => _paint || Name.EndsWith(".psd", StringComparison.OrdinalIgnoreCase); init => _paint = value; } // Photoshop kent alleen miniPaint.
+    private readonly bool _paint;
+    public StoredFile? Copy { get; set; }
+
     /// <summary>Het Office-bestand waarvan dit de weergave is: een pad op de pc, of een bestand in de container.</summary>
     public string? Office { get; init; }
     public StoredFile? OfficeStored { get; init; }
@@ -40,7 +45,10 @@ public static class DocPage
     public const string Host = "pdf.transparentbrowser.internal";
     /// <summary>ZetaOffice maakt zelf code aan. Op een eigen adres kan die niet bij de pdf's, foto's en andere documenten die openstaan.</summary>
     public const string OfficeHost = "office.transparentbrowser.internal";
+    /// <summary>miniPaint is groot en van een ander: ook dat krijgt een eigen adres.</summary>
+    public const string PaintHost = "foto.transparentbrowser.internal";
     private static readonly string[] Shared = ["/editor/fw3.css", "/editor/fw3.js"]; // Wat de pagina van Office nog van de andere nodig heeft.
+    private static readonly string[] PaintShared = ["/editor/fw3.js", "/editor/foto.js", "/editor/foto/utif.js", "/editor/foto/libheif.mjs"];
     private const string Policy = "Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; "
         + "font-src 'self' data:; connect-src 'self' blob: data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer";
     private static readonly Dictionary<string, string> Types = new()
@@ -59,17 +67,17 @@ public static class DocPage
     // ZetaOffice heeft gedeeld geheugen nodig en maakt zelf code aan. Dat mag alleen op deze ene pagina, en zonder internet.
     private static readonly string OfficePolicy = Policy.Replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'") + "\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCross-Origin-Resource-Policy: same-origin";
 
-    public static bool Is(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host is Host or OfficeHost;
-    private static bool ForOffice(string url) => new Uri(url).Host == OfficeHost;
+    public static bool Is(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host is Host or OfficeHost or PaintHost;
+    private static string HostOf(OpenDocument document) => document.Kind == FileKind.Office ? OfficeHost : document.Paint ? PaintHost : Host;
 
     public static string Add(OpenDocument document)
     {
         Documents[document.Id] = document;
-        var page = document.Kind switch
+        var page = document.Paint ? "editor/paint/index.html" : document.Kind switch
         {
             FileKind.Image => "editor/beeld.html", FileKind.Media => "editor/media.html", FileKind.Zip => "editor/zip.html", FileKind.Model => "editor/model.html", FileKind.Office => "office/office.html", FileKind.Text or FileKind.Page => "editor/tekst.html", _ => "web/viewer.html"
         };
-        return $"https://{(document.Kind == FileKind.Office ? OfficeHost : Host)}/{page}?{(document.Kind == FileKind.Page ? "bekijk=1&" : "")}id={document.Id}";
+        return $"https://{HostOf(document)}/{page}?{(document.Kind == FileKind.Page ? "bekijk=1&" : "")}id={document.Id}";
     }
 
     private static readonly string[] Own = ["/document/", "/bewaar/", "/inhoud/", "/bekijk/"];
@@ -80,7 +88,7 @@ public static class DocPage
         var uri = new Uri(url!);
         var id = Own.Any(p => uri.AbsolutePath.StartsWith(p)) ? uri.AbsolutePath.Split('/')[^1] : uri.Query.IndexOf("id=") is > 0 and var at ? uri.Query[(at + 3)..].Split('&')[0] : "";
         // Elk adres kent alleen zijn eigen documenten.
-        return Documents.GetValueOrDefault(id) is { } document && (document.Kind == FileKind.Office) == ForOffice(url!) ? document : null;
+        return Documents.GetValueOrDefault(id) is { } document && HostOf(document) == uri.Host ? document : null;
     }
 
     public static void Remove(OpenDocument document) => Documents.Remove(document.Id);
@@ -102,8 +110,10 @@ public static class DocPage
             using (stream) { stream.Position = part.From; stream.ReadExactly(data); }
             return (new MemoryStream(data, false), 206, $"Content-Length: {part.Count}\r\nContent-Range: bytes {part.From}-{part.From + part.Count - 1}/{document.Length}\r\n{about}");
         }
-        bool office = ForOffice(url);
+        var host = new Uri(url).Host;
+        bool office = host == OfficeHost;
         if (office ? !path.StartsWith("/office/") && !Shared.Contains(path) : path.StartsWith("/office/")) return (null, 404, "");
+        if ((host == PaintHost) != path.StartsWith("/editor/paint/") && !(host == PaintHost && PaintShared.Contains(path))) return (null, 404, "");
         // Alleen bestanden uit onze eigen mappen, nooit erbuiten.
         if (path.StartsWith("/office/"))
         {

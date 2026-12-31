@@ -9,6 +9,7 @@
 - **Settings in categories**, with a search box (Ctrl+F). The settings themselves have not changed.
 - **Update question at every start and unlock.** FreeW3 did not look again within ten minutes, waited for the whole download before asking, and did not try again when the VPN connected later.
 - **The AI you choose:** Claude, ChatGPT, Gemini, Copilot, Mistral, Grok, an AI at your own address such as Ollama, or none. Through the website with your own account, or with a key and the answer in FreeW3 itself. You can choose another AI per task, and set a limit per month in questions, euro or both. FreeW3 still only prepares a question; you send it.
+- **Layers and more for photos:** a button in the photo editor opens miniPaint inside FreeW3, with layers, masks, selections, brushes, a healing brush and many effects. It opens and saves Photoshop files, has no internet access, and leaves your original as it was.
 - **A connection you disconnected could come back** after a restart, because an old second copy stayed on your PC. That copy is now erased at the first start. If you disconnected a Nextcloud or WebDAV server before, look under Settings, Backup, Connections.
 - Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
 

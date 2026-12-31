@@ -17,6 +17,7 @@ public partial class MainWindow
         for (int i = 0; i < args.MenuItems.Count; i++)
         {
             var item = args.MenuItems[i];
+            Log.FileOnly($"MENU {target.Kind} [{item.Name}] [{item.Label}] {item.CommandId} {target.HasSourceUri}");
             if (!item.Name.StartsWith("save", StringComparison.OrdinalIgnoreCase)) continue;
             bool link = item.Name.Contains("link", StringComparison.OrdinalIgnoreCase);
             // De engine noemt "Save image as" ook "saveAs". Gaat het over de pagina zelf, dan vraagt KeepPage hoe.
@@ -85,13 +86,16 @@ public partial class MainWindow
     {
         var road = _gate is { } gate ? new VpnRoute("socks5", "127.0.0.1", gate.Port) : _route;
         if (road is not null) { var http = VpnRoute.CreateHttpClient(road, redirect: false); http.Timeout = Timeout.InfiniteTimeSpan; return http; }
+        // Een gewone naam die plots thuis uitkomt, is verdacht, ook al is het de site van de pagina zelf. Enkel wat jij zelf thuis opende, mag.
+        var home = page.IdnHost;
+        bool mine = Firewall.IsLocal(home) || _settings.HomeSites.Contains(home, StringComparer.OrdinalIgnoreCase);
         return new HttpClient(new SocketsHttpHandler
         {
             AllowAutoRedirect = false, UseProxy = false,
             ConnectCallback = async (context, stop) =>
             {
                 var found = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, stop);
-                if (context.DnsEndPoint.Host != page.IdnHost && found.Any(a => Firewall.IsLocal(a.ToString()))) throw new IOException($"Denied: {context.DnsEndPoint.Host} is on your home network.");
+                if (!(mine && context.DnsEndPoint.Host.Equals(home, StringComparison.OrdinalIgnoreCase)) && found.Any(a => Firewall.IsLocal(a.ToString()))) throw new IOException($"Denied: {context.DnsEndPoint.Host} is on your home network.");
                 var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
                 try { await socket.ConnectAsync(found, context.DnsEndPoint.Port, stop); return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true); }
                 catch { socket.Dispose(); throw; }
@@ -116,6 +120,7 @@ public partial class MainWindow
             var cookies = string.Join("; ", (await core.CookieManager.GetCookiesAsync(url.AbsoluteUri)).Select(c => $"{c.Name}={c.Value}"));
             if (cookies.Length > 0) ask.Headers.TryAddWithoutValidation("Cookie", cookies);
             AddTraffic($"BROWSER  GET     {url.AbsoluteUri}");
+            _gate?.Asked(url.IdnHost); // Jij vroeg dit, de engine niet.
             var answer = await http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, stop);
             if (answer.StatusCode is HttpStatusCode.OK) return answer;
             var next = (int)answer.StatusCode is 301 or 302 or 303 or 307 or 308 && answer.Headers.Location is { } to ? new Uri(url, to) : null;

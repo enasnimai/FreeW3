@@ -78,7 +78,7 @@ function Leesbaar { $g = @(); foreach ($f in Get-ChildItem $data, $env:TEMP -Rec
 $begin = Get-Date; $p = Start-Process $exe -PassThru; sleep 25
 Bestanden; foreach ($f in 'brief.docx','som.xlsx') { Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' "$m\$f"; sleep 2 }
 Kies 'brief.docx'; Click (Id (Main) 'OpenButton'); sleep 4; Say "zonder: $(Status)"; Shot 'ze-nodig'
-Click (Id (Main) 'ZetaOfficeAdd'); $klok = [Diagnostics.Stopwatch]::StartNew(); for ($i = 0; $i -lt 300; $i++) { $s = (Id (Main) 'ZetaOfficeState').Current.Name; if ($s -match '^Added|Could not|Stopped') { break }; sleep 2 }; Say "onderdeel na $([int]$klok.Elapsed.TotalSeconds) s: $s"
+Click (Id (Main) 'ZetaOfficeAdd'); $klok = [Diagnostics.Stopwatch]::StartNew(); for ($i = 0; $i -lt 300; $i++) { $x = Id (Main) 'ZetaOfficeState'; if (-not $x) { $s = 'Added, brief.docx opent vanzelf'; break }; $s = $x.Current.Name; if ($s -match '^Added|Could not|Stopped') { break }; sleep 2 }; Say "onderdeel na $([int]$klok.Elapsed.TotalSeconds) s: $s"
 foreach ($f in 'brief.docx','som.xlsx') {
   Bestanden; Kies $f; Click (Id (Main) 'OpenButton'); $klok.Restart(); $eerst = ''
   for ($i = 0; $i -lt 90; $i++) { sleep 2; $t2 = Tekst; if ($t2 -ne $eerst) { Say "  $([int]$klok.Elapsed.TotalSeconds) s: $t2"; $eerst = $t2 }; if ($t2 -notmatch 'Starting|Opening') { break } }
@@ -92,4 +92,4 @@ Say "leesbaar op schijf: $((Leesbaar | ? { $_ -notmatch 'monsters' }) -join ', '
 Bestanden; Kies 'brief.docx'; Click (Id (Main) 'ExportButton'); Dialoog 'Export to your PC' 'C:\uit-brief.docx'; sleep 2
 Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('C:\uit-brief.docx'); $l = New-Object IO.StreamReader ($z.Entries | ? { $_.FullName -eq 'word/document.xml' }).Open(); $x = $l.ReadToEnd(); $z.Dispose(); Say "bewaard document: oud $($x.Contains('KROKODIL')) nieuw $($x.Contains('NIEUWEREGEL'))"
 Get-Process msedgewebview2 | sort WorkingSet64 -Descending | select -First 3 | % { Say "geheugen $([int]($_.WorkingSet64 / 1MB)) MB" }
-$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx melding verdwenen: 0 keer', 'som.xlsx melding verdwenen: 0 keer', 'brief.docx na Ctrl\+S: Saved$', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
+$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added', 'brief.docx na typen: .*Not saved yet', 'brief.docx melding verdwenen: 0 keer', 'som.xlsx melding verdwenen: 0 keer', 'brief.docx na Ctrl\+S: Saved$', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')

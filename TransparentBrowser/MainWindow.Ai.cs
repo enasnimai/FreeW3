@@ -90,6 +90,7 @@ public partial class MainWindow
 
     private void ShowAiPane()
     {
+        HideTraffic(false); // Anders komt het antwoord in een paneel dat je niet ziet.
         AiTab.Visibility = Visibility.Visible;
         if (_settings.PanelTab != "claude") AiTab.IsChecked = true;
         else ShowPanel();

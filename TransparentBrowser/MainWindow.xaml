@@ -347,6 +347,10 @@
             <GridSplitter x:Name="TrafficSplitter" Grid.Column="1" Width="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           ResizeBehavior="PreviousAndNext" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Cursor="SizeWE" DragCompleted="Splitter_DragCompleted"
                           ToolTip="Drag to make the Pro panel narrower or wider" AutomationProperties.Name="Splitter"/>
+            <Button x:Name="ShowPanelButton" Grid.Column="2" Visibility="Collapsed" Padding="0" BorderThickness="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="ShowPanel_Click"
+                    ToolTip="Show the Pro panel" AutomationProperties.Name="Show the Pro panel">
+                <TextBlock Text="&#xE76B;" FontFamily="{DynamicResource IconFont}" FontSize="12"/>
+            </Button>
             <Border x:Name="TrafficPanel" Grid.Column="2" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Padding="10">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -354,6 +358,8 @@
                                 ToolTip="Back to Basic" AutomationProperties.Name="Back to Basic"/>
                         <Button x:Name="FloatButton" DockPanel.Dock="Right" Content="Detach" Click="FloatButton_Click"
                                 ToolTip="This panel in its own window, for example on your second screen"/>
+                        <Button x:Name="HidePanelButton" DockPanel.Dock="Right" Content="Hide" Margin="0,0,4,0" Click="HidePanel_Click"
+                                ToolTip="Hide this panel and stay in Pro. A narrow bar on the right brings it back."/>
                         <Ellipse Width="10" Height="10" Margin="2,0,9,0" Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
                         <TextBlock Text="Pro Mode" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>

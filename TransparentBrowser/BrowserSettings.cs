@@ -74,6 +74,7 @@ public sealed class BrowserSettings
     public bool ShowFavoritesBar { get; set; }
     public double TrafficWidth { get; set; } = 460;
     public bool TrafficFloating { get; set; }
+    public bool TrafficHidden { get; set; }
     public bool TrafficMaximized { get; set; }
     public double[]? TrafficBounds { get; set; }
     public EdgeOptions Edge { get; set; } = new();

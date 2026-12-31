@@ -55,8 +55,22 @@ public partial class MainWindow
     private void PlaceTraffic(bool visible)
     {
         if (TrafficPanel.Parent is null) ContentGrid.Children.Add(TrafficPanel);
-        TrafficPanel.Visibility = TrafficSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        TrafficColumn.Width = new GridLength(visible ? Math.Clamp(_settings.TrafficWidth, 160, 4000) : 0);
+        bool open = visible && !_settings.TrafficHidden;
+        TrafficPanel.Visibility = TrafficSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        ShowPanelButton.Visibility = visible && !open ? Visibility.Visible : Visibility.Collapsed;
+        TrafficColumn.Width = new GridLength(open ? Math.Clamp(_settings.TrafficWidth, 160, 4000) : visible ? 24 : 0);
+    }
+
+    private void HidePanel_Click(object sender, RoutedEventArgs e) { HideTraffic(true); ShowPanelButton.Focus(); }
+    private void ShowPanel_Click(object sender, RoutedEventArgs e) { HideTraffic(false); HidePanelButton.Focus(); }
+
+    /// <summary>Verborgen blijft Pro aan en loopt het verkeer door. Een los venster kan je niet verbergen; dat kan je verkleinen.</summary>
+    private void HideTraffic(bool hide)
+    {
+        if (_settings.TrafficHidden == hide || _trafficWindow is not null) return;
+        _settings.TrafficHidden = hide;
+        _settings.Save();
+        PlaceTraffic(_strictMode && _full?.On != true);
     }
 
     private void Splitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
@@ -99,6 +113,7 @@ public partial class MainWindow
         window.Closed += (_, _) => DockTraffic();
         _trafficWindow = window;
         FloatButton.Content = "Attach";
+        HidePanelButton.Visibility = Visibility.Collapsed;
         window.Show();
         Dispatcher.InvokeAsync(window.Activate, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         _settings.TrafficFloating = true;
@@ -111,6 +126,7 @@ public partial class MainWindow
         _trafficWindow = null;
         if (_closing) return; // De browser sluit: onthoud dat het paneel los stond.
         FloatButton.Content = "Detach";
+        HidePanelButton.Visibility = Visibility.Visible;
         if (_hidingTraffic) return; // Bij de volgende keer Pro komt het venster los terug.
         _settings.TrafficFloating = false;
         _settings.Save();

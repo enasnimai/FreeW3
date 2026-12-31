@@ -58,10 +58,10 @@ public partial class MainWindow
         bool open = visible && !_settings.TrafficHidden;
         TrafficPanel.Visibility = TrafficSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         ShowPanelButton.Visibility = visible && !open ? Visibility.Visible : Visibility.Collapsed;
-        TrafficColumn.Width = new GridLength(open ? Math.Clamp(_settings.TrafficWidth, 160, 4000) : visible ? 24 : 0);
+        TrafficColumn.Width = new GridLength(open ? Math.Clamp(_settings.TrafficWidth, 160, 4000) : visible ? 32 : 0);
     }
 
-    private void HidePanel_Click(object sender, RoutedEventArgs e) { HideTraffic(true); ShowPanelButton.Focus(); }
+    private void HidePanel_Click(object sender, RoutedEventArgs e) { HideTraffic(true); ShowPanelButton.Focus(); StatusText.Text = "The Pro panel is hidden. Click the bar on the right to bring it back."; }
     private void ShowPanel_Click(object sender, RoutedEventArgs e) { HideTraffic(false); HidePanelButton.Focus(); }
 
     /// <summary>Verborgen blijft Pro aan en loopt het verkeer door. Een los venster kan je niet verbergen; dat kan je verkleinen.</summary>

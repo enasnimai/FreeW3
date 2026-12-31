@@ -58,7 +58,7 @@ function Main { Win 'FreeW3 Browser*' }
 function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 
 
@@ -69,12 +69,12 @@ function Wacht($w, $id, $patroon, $n = 120) { for ($i=0; $i -lt $n; $i++) { if (
 function Bestanden { Click (Id (Main) 'FilesButton'); sleep 3 }
 Say '== koppelingen'
 Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[]}'
-$p = Start-Process $exe -PassThru; sleep 25; function Open2 { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Click (Id $w 'ConnectionsButton'); sleep 3 }
+$p = Start-Process $exe -PassThru; sleep 25; function Open2 { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Click (Id $w 'ConnectionsButton'); sleep 3 }
 Open2; foreach ($n in 'Google','OneDrive','WebDav') { Say "$n : $((Id (Main) "CloudText$n").Current.Name)" }; Shot 'ko-leeg'
 $k = Id (Main) 'CloudConnectWebDav'; Muis ($k.Current.BoundingRectangle.X + 20) ($k.Current.BoundingRectangle.Y + 10); sleep 2; Say "zonder slot: $([bool](Dlg 'Set a lock first' 6))"; Shot 'ko-slot'; Vraag 'Set a lock first' '7'; sleep 1; Say "formulier open: $([bool](Id (Main) 'DavAddress'))"
 Say "bestand op schijf: $(Test-Path "$data\koppelingen.dat")"
-Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'ko-backup'; Click (Id $b 'CancelButton'); sleep 1
-Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Click (Id $w 'ScanPcButton'); sleep 3; Shot 'ko-scan'; Click (Id (Main) 'ScanButton'); $vorig = ''
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'ko-backup'; Click (Id $b 'CancelButton'); sleep 1
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Click (Id $w 'ScanPcButton'); sleep 3; Shot 'ko-scan'; Click (Id (Main) 'ScanButton'); $vorig = ''
 for ($i = 0; $i -lt 1500; $i++) { sleep 1; $s2 = (Id (Main) 'ScanState').Current.Name; if ($i % 60 -eq 0 -and $s2 -ne $vorig) { Say "  $s2"; $vorig = $s2 }; if ($s2 -notmatch 'Downloading|Checking|Scanning|^$') { break } }; Say "scan: $s2"; Shot 'ko-klaar'
 Say "verslag: $(((Get-Content C:\Windows\debug\msert.log -ErrorAction SilentlyContinue | select -Last 25) | ? { $_.Trim() }) -join ' / ')"; Say "scanner weg: $(-not (Get-ChildItem "$data\onderdelen" -Filter 'scan-*' -ErrorAction SilentlyContinue))"; $p.Kill()
 Klaar @('zonder slot: True', 'formulier open: False', 'bestand op schijf: False', 'scanner weg: True', '^scan: (Nothing found|Found)')

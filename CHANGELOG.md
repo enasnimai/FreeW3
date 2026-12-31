@@ -5,6 +5,7 @@
 - **ZetaOffice has its own address** inside FreeW3. It cannot reach other documents you have open.
 - An unexpected error in one button no longer closes FreeW3 with everything you have open. If it keeps going wrong, FreeW3 still stops.
 - **Messages and questions** now look like FreeW3 instead of old Windows. If the lock closes while a question or window is open, it disappears too, and comes back after unlocking.
+- **Settings in categories**, with a search box (Ctrl+F). The settings themselves have not changed.
 - **Update question at every start and unlock.** FreeW3 did not look again within ten minutes, waited for the whole download before asking, and did not try again when the VPN connected later.
 - Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
 

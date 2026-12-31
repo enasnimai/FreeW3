@@ -51,12 +51,12 @@ function Vraag($titel, $knop) { $d = Kader $titel; if (-not $d) { Say "FOUT geen
 function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id $w $id); sleep 2 }
 Say '== eigen vensters'
 Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $data | Out-Null
 [IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"IctBasics":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"LockAfterMinutes":2}', (New-Object Text.UTF8Encoding $false))
 $p = Start-Process $exe -PassThru; sleep 25
-function Vink($id) { (Id (DWin 'Settings') $id).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep -m 500 }
+function Vink($id) { (Id (DWin 'Settings') 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); (Id (DWin 'Settings') $id).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep -m 500 }
 function Vraagt { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, '65535')), (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id))); $A::RootElement.FindFirst($T::Descendants, $c) }
 function Sluit { Click (Nm (DWin 'Settings') 'Cancel'); sleep 2 }
 Click (Nm (Main) 'Settings'); sleep 2; Vink 'SuggestBox'; Sluit; $v = Vraagt; Say "vraag: $($v.Current.Name)"; Shot 've-vraag'
@@ -72,5 +72,12 @@ MuisOp (Id $A::RootElement '2'); sleep 1; Say "geannuleerd: vraag=$([bool](Vraag
 Sluit; MuisOp (Id $A::RootElement '6'); sleep 3; Say "bewaard en dicht: vraag=$([bool](Vraagt)) instellingen=$([bool](DWin 'Settings' 2)) hoofdvenster bruikbaar=$((Main).Current.IsEnabled)"
 Click (Id (Main) 'LockButton'); $w = DWin 'FreeW3 is locked' 20; [void]$w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); sleep 2; Say "zonder hoofdvenster: $((Vraagt).Current.Name)"; Shot 've-los'
 Toets '{ENTER}'; sleep 2; $w = DWin 'FreeW3 is locked' 20; Say "Enter is No, blijft op slot: $([bool](Id $w 'SecretBox'))"
+Say '== categorieen'
+$w = DWin 'FreeW3 is locked' 5; if ($w) { MuisOp (Id $w 'SecretBox'); Open1 $w 'SecretBox' 'paard batterij nietje lamp' }
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; function Kies($id) { (Id $w $id).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1 }
+Kies 'CatGeneral'; Say "algemeen: start=$([bool](Id $w 'HomeBox')) slot=$([bool](Id $w 'LockSetButton'))"; Shot 'in-algemeen'
+Kies 'CatSecurity'; Say "beveiliging: start=$([bool](Id $w 'HomeBox')) slot=$([bool](Id $w 'LockSetButton')) malware=$([bool](Id $w 'ScanPcButton'))"; Shot 'in-beveiliging'; Kies 'CatWebsites'; Shot 'in-websites'; Kies 'CatLook'; Shot 'in-uiterlijk'
+Val $w 'FindBox' 'malware'; sleep 1; Say "zoeken: malware=$([bool](Id $w 'ScanPcButton')) slot=$([bool](Id $w 'LockSetButton'))"; Shot 'in-zoeken'; Val $w 'FindBox' 'xyzzy'; sleep 1; Say "niets: $((Id $w 'NothingText').Current.Name)"
+(Id $w 'FindBox').SetFocus(); Toets '{ESC}'; Say "Esc wist eerst het zoeken: $([bool](DWin 'Settings' 1)) [$(Val $w 'FindBox')] uiterlijk=$([bool](Id $w 'ThemeBox'))"; Toets '{ESC}'; Say "zoeken is geen wijziging: open=$([bool](DWin 'Settings' 1)) vraag=$([bool](Vraagt))"
 Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='.NET Runtime' } -MaxEvents 2 -ErrorAction SilentlyContinue | % { Say "FOUT crash: $($_.Message.Substring(0,[Math]::Min(900,$_.Message.Length)) -replace '\s+',' ')" }
-Klaar @('^vraag: You changed settings', 'na Esc: vraag=False instellingen=True', 'na N: vraag=False instellingen=False', 'slot gevallen: True', 'achter het slot: vraag zichtbaar=False instellingen zichtbaar=False hoofdvenster zichtbaar=False', 'terug: vraag=True instellingen=True', 'geannuleerd: vraag=False instellingen=True', 'bewaard en dicht: vraag=False instellingen=False hoofdvenster bruikbaar=True', 'blijft op slot: True')
+Klaar @('^vraag: You changed settings', 'na Esc: vraag=False instellingen=True', 'na N: vraag=False instellingen=False', 'slot gevallen: True', 'achter het slot: vraag zichtbaar=False instellingen zichtbaar=False hoofdvenster zichtbaar=False', 'terug: vraag=True instellingen=True', 'geannuleerd: vraag=False instellingen=True', 'bewaard en dicht: vraag=False instellingen=False hoofdvenster bruikbaar=True', 'blijft op slot: True', 'algemeen: start=True slot=False', 'beveiliging: start=False slot=True malware=True', 'zoeken: malware=True slot=False', 'niets: No setting', 'eerst het zoeken: True \[\] uiterlijk=True', 'geen wijziging: open=False vraag=False')

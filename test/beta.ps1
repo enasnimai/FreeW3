@@ -57,7 +57,7 @@ function Main { Win 'FreeW3 Browser*' }
 function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 
 
@@ -69,7 +69,7 @@ function Bestanden { Click (Id (Main) 'FilesButton'); sleep 3 }
 New-Item -ItemType Directory -Force C:\stick | Out-Null; [IO.File]::WriteAllText('C:\stick\nota.txt', 'KROKODIL-4242')
 Say '== back-up maken'; Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[],"ShowFavoritesBar":true,"Favorites":[{"Title":"Voorbeeld","Url":"https://example.com/","Folder":"Werk"}]}'
 $p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6; Bestanden; Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' 'C:\stick\nota.txt'; sleep 2; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"
-Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'back-maken'
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'back-maken'
 Val $b 'PasswordBox' 'short'; Val $b 'AgainBox' 'short'; Click (Id $b 'GoButton'); sleep 1; Say "kort: $((Id $b 'MessageText').Current.Name)"
 Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Val $b 'AgainBox' 'Paard-batterij-Nietje8'; Click (Id $b 'GoButton'); sleep 1; Say "ongelijk: $((Id $b 'MessageText').Current.Name)"
 Val $b 'AgainBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Dialoog 'Where should the backup go?' 'C:\stick\proef.fw3back'; Say "status: $(Wacht (Main) 'StatusText' 'Backup made')"

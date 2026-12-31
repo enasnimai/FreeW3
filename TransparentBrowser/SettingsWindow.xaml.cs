@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace TransparentBrowser;
 
@@ -64,6 +65,14 @@ public partial class SettingsWindow : Window
         foreach (var button in (Button[])[ImportButton, ImportChromeButton])
             if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"No {button.Tag} profile found");
         _filled = Filled();
+        Categories.SelectedIndex = Math.Clamp(_lastCategory, 0, Categories.Items.Count - 1);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) FindBox.Focus();
+            else if (e.Key == Key.Escape && FindBox.Text.Length > 0) FindBox.Clear(); // Eerst het zoeken weg, dan pas het venster.
+            else return;
+            e.Handled = true;
+        };
         // Ook bij het kruisje of Alt+F4.
         Closing += (_, e) => { if (!_leaving && !Saved && !Leave()) e.Cancel = true; };
     }
@@ -137,6 +146,49 @@ public partial class SettingsWindow : Window
     private string _filled = "";
     private bool _leaving;
 
+    // ---- Categorieën en zoeken ----
+
+    private static int _lastCategory; // Zolang FreeW3 loopt, kom je terug waar je was.
+
+    private void Category_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (Categories.SelectedIndex < 0) return;
+        _lastCategory = Categories.SelectedIndex;
+        if (FindBox.Text.Length > 0) FindBox.Clear(); else ShowSections();
+    }
+
+    private void Find_Changed(object sender, TextChangedEventArgs e)
+    {
+        // Tijdens het zoeken is er geen categorie gekozen; daarna weer die van daarvoor.
+        if (FindBox.Text.Length > 0) Categories.SelectedIndex = -1;
+        else if (Categories.SelectedIndex < 0) Categories.SelectedIndex = _lastCategory;
+        ShowSections();
+    }
+
+    private void ShowSections()
+    {
+        FindHint.Visibility = FindBox.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        var words = FindBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var category = (Categories.SelectedItem as ListBoxItem)?.Content as string;
+        bool any = false;
+        foreach (var section in Sections.Children.OfType<StackPanel>())
+        {
+            bool show = words.Length > 0 ? words.All(w => $"{section.Tag} {TextOf(section)}".Contains(w, StringComparison.CurrentCultureIgnoreCase)) : category == "Everything" || category == (string)section.Tag;
+            section.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            any |= show;
+        }
+        NothingText.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        Scroller.ScrollToTop();
+    }
+
+    /// <summary>Alle woorden die in een deel staan, ook de uitleg die pas bij aanwijzen verschijnt. Niet wat je zelf invulde.</summary>
+    private static string TextOf(DependencyObject part)
+    {
+        var text = part switch { TextBlock block => block.Text, ContentControl { Content: string said } => said, _ => "" };
+        if (part is FrameworkElement { ToolTip: string tip }) text += " " + tip;
+        return text + " " + string.Join(' ', LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>().Select(TextOf));
+    }
+
     /// <summary>Alles wat je hier kan invullen, als één tekst.</summary>
     private string Filled()
     {
@@ -151,7 +203,7 @@ public partial class SettingsWindow : Window
                 Walk(child);
             }
         }
-        Walk(this);
+        Walk(Sections); // Niet het zoekvak: zoeken is geen wijziging.
         return string.Join('\n', parts);
     }
 

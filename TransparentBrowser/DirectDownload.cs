@@ -83,6 +83,17 @@ public abstract class ForwardStream : Stream
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
+/// <summary>Een gewone stroom, met een knop om even te wachten.</summary>
+public sealed class PausableStream(Stream inner, PauseGate gate) : ForwardStream
+{
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken stop = default)
+    {
+        await gate.PassAsync(stop);
+        return await inner.ReadAsync(buffer, stop);
+    }
+    protected override void Dispose(bool disposing) { if (disposing) inner.Dispose(); base.Dispose(disposing); }
+}
+
 /// <summary>Leest een bestand van een server, en gaat na een verbroken verbinding verder waar het gebleven was.</summary>
 /// <param name="ask">Maakt een verzoek met dezelfde aanmelding als de browser.</param>
 /// <param name="lost">De verbinding is weg en vanzelf lukt het niet meer: wachten tot je op Resume drukt.</param>

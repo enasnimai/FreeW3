@@ -34,6 +34,7 @@
     <Compile Include="..\TransparentBrowser\CloudLinks.cs" />
     <Compile Include="..\TransparentBrowser\SafetyScan.cs" />
     <Compile Include="..\TransparentBrowser\SetupChoice.cs" />
+    <Compile Include="..\TransparentBrowser\PageArchive.cs" />
     <Compile Include="..\TransparentBrowser\SiteRights.cs" />
     <Compile Include="..\TransparentBrowser\TorSuite.cs" />
     <Compile Include="..\TransparentBrowser\WireGuardFile.cs" />

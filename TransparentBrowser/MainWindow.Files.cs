@@ -68,7 +68,7 @@ public partial class MainWindow
         }, () => PutAway(file));
     }
 
-    /// <summary>"Save as" en Ctrl+S op een pagina. Blijven downloads in FreeW3, dan deze ook: als pdf, die je hier meteen kan openen en die nooit leesbaar op schijf komt.</summary>
+    /// <summary>"Save as" op een pagina. Blijven downloads in FreeW3, dan deze ook: ons eigen venster vraagt hoe, en niets komt leesbaar op schijf.</summary>
     private void KeepPage(BrowserTab tab, CoreWebView2 core, CoreWebView2SaveAsUIShowingEventArgs args)
     {
         if (!_settings.Container) return;
@@ -77,47 +77,90 @@ public partial class MainWindow
         Dispatcher.InvokeAsync(() => SavePageAsync(tab, core, page));
     }
 
+    private bool _savingPage;
+
     private async Task SavePageAsync(BrowserTab tab, CoreWebView2 core, bool page)
     {
-        if (tab.IsClosed) return;
-        ActiveDownload? active = null; // In de lijst, zodat sluiten eerst wacht of waarschuwt.
-        using var stop = new CancellationTokenSource();
-        try
+        if (tab.IsClosed || _savingPage) return;
+        if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
+        var address = core.Source;
+        var host = Uri.TryCreate(address, UriKind.Absolute, out var uri) && !StartPage.Is(address) ? uri.Host : "FreeW3";
+        var title = core.DocumentTitle.Trim();
+        var name = FileKinds.CleanName(!page ? Uri.UnescapeDataString(uri?.Segments[^1] ?? "file") : title.Length == 0 ? host : title.Length > 120 ? title[..120].Trim() : title);
+        var window = new SavePageWindow(name, page, Enum.TryParse<PageFormat>(_settings.SavePageAs, out var last) ? last : PageFormat.Pdf, Save) { Owner = tab.Float is { } apart ? apart : this };
+        _savingPage = true;
+        try { window.ShowDialog(); }
+        finally { _savingPage = false; }
+        if (window.Saved is not { } saved) return;
+        StatusText.Text = $"Saved in FreeW3: {saved.Name}";
+        if (page && _settings.SavePageAs != window.Format.ToString()) { _settings.SavePageAs = window.Format.ToString(); _settings.Save(); }
+        if (!page) _ = ScanDownloadAsync(saved);
+        if (window.Open) await OpenStoredAsync(saved);
+        else if (window.ToFiles) await ShowFilesAsync();
+
+        async Task<(StoredFile, string)> Save(string file, PageFormat format, CancellationToken stop)
         {
-            if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
-            var host = Uri.TryCreate(core.Source, UriKind.Absolute, out var uri) && !StartPage.Is(core.Source) ? uri.Host : "FreeW3";
-            var title = core.DocumentTitle.Trim();
-            var name = FileKinds.CleanName($"{(title.Length is 0 or > 120 ? title.Length == 0 ? host : title[..120].Trim() : title)}.pdf");
-            // Een losse foto of een ander bestand blijft wat het is. De engine heeft het al, dus niet nog eens ophalen.
-            if (!page) name = FileKinds.CleanName(Uri.UnescapeDataString(uri?.Segments[^1] ?? "file"));
-            StatusText.Text = $"Saving: {name}";
-            BeginActive(active = new ActiveDownload(name, stop.Cancel) { Owner = tab, Source = core.Source, Inside = true, HoldsPage = true, EngineGone = stop.Cancel, PageGone = stop.Cancel });
-            active.Enter(TransferPhase.Busy);
-            using var data = new MemoryStream();
-            if (page)
+            if (tab.IsClosed || core.Source != address) throw new InvalidOperationException("The page has changed in the meantime. Close this and try again.");
+            using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop); // Stopt de motor, dan komt er geen antwoord meer.
+            var active = new ActiveDownload(file, ended.Cancel) { Owner = tab, Source = address, Inside = true, HoldsPage = true, EngineGone = ended.Cancel, PageGone = ended.Cancel };
+            _active.Add(active);
+            try
             {
+                var (data, note) = await ReadPageAsync(core, format, ended.Token);
+                using (data) return (await Files.AddAsync(data, file, host, ended.Token), note);
+            }
+            finally { EndActive(active); }
+        }
+    }
+
+    /// <summary>De pagina in het gekozen formaat, enkel in het geheugen.</summary>
+    private static async Task<(MemoryStream Data, string Note)> ReadPageAsync(CoreWebView2 core, PageFormat format, CancellationToken stop)
+    {
+        async Task<JsonDocument> Ask(string method, object ask) => JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync(method, JsonSerializer.Serialize(ask)).WaitAsync(stop));
+        string note = "";
+        byte[] data;
+        switch (format)
+        {
+            case PageFormat.Pdf:
                 var print = core.Environment.CreatePrintSettings();
                 print.ShouldPrintBackgrounds = true;
-                using var pdf = await core.PrintToPdfStreamAsync(print).WaitAsync(stop.Token);
-                await pdf.CopyToAsync(data, stop.Token);
-            }
-            else
-            {
-                await core.CallDevToolsProtocolMethodAsync("Page.enable", "{}").WaitAsync(stop.Token);
-                using var tree = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}").WaitAsync(stop.Token));
-                var frame = tree.RootElement.GetProperty("frameTree").GetProperty("frame");
-                var ask = JsonSerializer.Serialize(new { frameId = frame.GetProperty("id").GetString(), url = frame.GetProperty("url").GetString() });
-                using var answer = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getResourceContent", ask).WaitAsync(stop.Token));
-                var content = answer.RootElement.GetProperty("content").GetString()!;
-                data.Write(answer.RootElement.GetProperty("base64Encoded").GetBoolean() ? Convert.FromBase64String(content) : System.Text.Encoding.UTF8.GetBytes(content));
-            }
-            active.Enter(TransferPhase.Encrypting);
-            data.Position = 0;
-            ShowDownloaded(await Files.AddAsync(data, name, host, stop.Token));
+                using (var pdf = await core.PrintToPdfStreamAsync(print).WaitAsync(stop))
+                using (var all = new MemoryStream()) { await pdf.CopyToAsync(all, stop); data = all.ToArray(); }
+                break;
+            case PageFormat.Html:
+                using (var answer = await Ask("Page.captureSnapshot", new { format = "mhtml" }))
+                {
+                    var page = answer.RootElement.GetProperty("data").GetString()!;
+                    data = await Task.Run(() => System.Text.Encoding.UTF8.GetBytes(PageArchive.ToHtml(page)), stop);
+                }
+                break;
+            case PageFormat.Picture:
+                const int Highest = 16000; // Hoger kan de motor niet in een keer tekenen.
+                using (var sizes = await Ask("Page.getLayoutMetrics", new { }))
+                {
+                    var size = sizes.RootElement.GetProperty("cssContentSize");
+                    double width = Math.Clamp(size.GetProperty("width").GetDouble(), 1, Highest), height = Math.Max(1, size.GetProperty("height").GetDouble());
+                    if (height > Highest) note = "The page is very long; the picture stops after the first part. Choose pdf for all of it.";
+                    using var answer = await Ask("Page.captureScreenshot", new { format = "png", captureBeyondViewport = true, clip = new { x = 0, y = 0, width, height = Math.Min(height, Highest), scale = 1 } });
+                    data = answer.RootElement.GetProperty("data").GetBytesFromBase64();
+                }
+                break;
+            case PageFormat.Text:
+                var text = JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.body ? document.body.innerText : ''").WaitAsync(stop)) ?? "";
+                data = System.Text.Encoding.UTF8.GetBytes($"{core.DocumentTitle}\n{core.Source}\n\n{text}\n".ReplaceLineEndings("\r\n"));
+                break;
+            default: // Een losse foto of een ander bestand. De motor heeft het al, dus niet nog eens ophalen.
+                using (var _ = await Ask("Page.enable", new { }))
+                using (var tree = await Ask("Page.getFrameTree", new { }))
+                {
+                    var frame = tree.RootElement.GetProperty("frameTree").GetProperty("frame");
+                    using var answer = await Ask("Page.getResourceContent", new { frameId = frame.GetProperty("id").GetString(), url = frame.GetProperty("url").GetString() });
+                    var content = answer.RootElement.GetProperty("content").GetString()!;
+                    data = answer.RootElement.GetProperty("base64Encoded").GetBoolean() ? Convert.FromBase64String(content) : System.Text.Encoding.UTF8.GetBytes(content);
+                }
+                break;
         }
-        catch (OperationCanceledException) { StatusText.Text = "Saving this page was stopped."; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or COMException) { StatusText.Text = $"Could not save this page: {ex.Message}"; }
-        finally { if (active is not null) EndActive(active); }
+        return (new MemoryStream(data), note);
     }
 
     /// <summary>Volgt een download van de motor tot het einde, en toont die van begin tot einde.</summary>

@@ -33,7 +33,7 @@ public partial class MainWindow
         Add("Only this", () => Pick("one"));
         Add("The whole row or group", () => Pick("group"));
         // Komt het van een andere site, dan kan alles daarvan overal weg.
-        if (ForeignSite(core.Source, frame, target.HasSourceUri ? target.SourceUri : "", target.HasLinkUri ? target.LinkUri : "") is { } site)
+        if (ForeignSite(core.Source, frame, SourceOf(target), target.HasLinkUri ? target.LinkUri : "") is { } site)
             Add($"Everything from {site}, on every site", () => Block($"||{site}^$third-party", core));
         args.MenuItems.Insert(0, menu);
         if (args.MenuItems.Count > 1) args.MenuItems.Insert(1, core.Environment.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));

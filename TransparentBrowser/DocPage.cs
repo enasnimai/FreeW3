@@ -110,7 +110,7 @@ public static class DocPage
             if (path.StartsWith("/inhoud/")) return (new MemoryStream(ZipFiles.List(document)), 200, $"Content-Type: application/json\r\nCache-Control: no-store\r\n{Policy}");
             var stream = document.Open();
             // Een webpagina van een ander: geen scripts, geen internet, en geen toegang tot onze eigen pagina's.
-            if (path.StartsWith("/bekijk/")) return (stream, 200, "Content-Type: text/html\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox; frame-ancestors 'self'");
+            if (path.StartsWith("/bekijk/")) return (stream, 200, "Content-Type: text/html\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox; frame-ancestors 'self'");
             var about = $"Content-Type: {TypeOf(document)}\r\nCache-Control: no-store\r\nAccept-Ranges: bytes\r\nX-Naam: {Uri.EscapeDataString(document.LoadedName)}\r\nX-Ai: {(AiForFiles() ? 1 : 0)}\r\nX-Grootte: {document.Length}\r\n{Policy}";
             if (Range(range, document.Length) is not { } part) return (stream, 200, $"Content-Length: {document.Length}\r\n{about}");
             var data = new byte[part.Count];

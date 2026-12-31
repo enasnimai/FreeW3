@@ -79,6 +79,8 @@ public partial class MainWindow
     private async Task SavePageAsync(BrowserTab tab, CoreWebView2 core, bool page)
     {
         if (tab.IsClosed) return;
+        ActiveDownload? active = null; // In de lijst, zodat sluiten eerst wacht of waarschuwt.
+        using var stop = new CancellationTokenSource();
         try
         {
             if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
@@ -88,15 +90,20 @@ public partial class MainWindow
             var title = core.DocumentTitle.Trim();
             var name = FileKinds.CleanName($"{(title.Length is 0 or > 120 ? title.Length == 0 ? host : title[..120].Trim() : title)}.pdf");
             StatusText.Text = $"Saving: {name}";
+            BeginActive(active = new ActiveDownload(name, stop.Cancel) { Owner = tab, Source = core.Source, Inside = true, HoldsPage = true, EngineGone = stop.Cancel, PageGone = stop.Cancel });
+            active.Enter(TransferPhase.Busy);
             var print = core.Environment.CreatePrintSettings();
             print.ShouldPrintBackgrounds = true;
-            using var pdf = await core.PrintToPdfStreamAsync(print);
+            using var pdf = await core.PrintToPdfStreamAsync(print).WaitAsync(stop.Token);
             using var data = new MemoryStream();
-            await pdf.CopyToAsync(data);
+            await pdf.CopyToAsync(data, stop.Token);
+            active.Enter(TransferPhase.Encrypting);
             data.Position = 0;
-            ShowDownloaded(await Files.AddAsync(data, name, host));
+            ShowDownloaded(await Files.AddAsync(data, name, host, stop.Token));
         }
+        catch (OperationCanceledException) { StatusText.Text = "Saving this page was stopped."; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or COMException) { StatusText.Text = $"Could not save this page: {ex.Message}"; }
+        finally { if (active is not null) EndActive(active); }
     }
 
     /// <summary>Volgt een download van de motor tot het einde, en toont die van begin tot einde.</summary>

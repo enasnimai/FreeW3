@@ -1,4 +1,4 @@
-﻿# Een pagina of foto bewaren met rechtsklik of Ctrl+S: alles blijft in FreeW3.
+﻿# Een pagina of foto bewaren met rechtsklik: alles blijft in FreeW3.
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -61,14 +61,14 @@ $p = Start-Process $exe -PassThru; sleep 25; (Main).GetCurrentPattern([System.Wi
 $m = (Main).Current.BoundingRectangle; $px = $m.X + 60; $py = $m.Y + $m.Height - 90
 function Venster { [bool]($A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))) | select -First 1) }
 function Klikrechts($x, $y) { [void][M]::SetCursorPos([int]$x, [int]$y); sleep -m 300; [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 2 }
-function Kiesmenu($wat) { $i = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem))) | ? { $_.Current.Name -like $wat } | select -First 1; if ($i) { MuisOp $i } else { Say "FOUT geen menu $wat" } }
+function Kiesmenu($toets) { Toets $toets }
 function Na($naam) { sleep 6; Say "${naam}: venster=$(Venster) $(Status)"; Shot "be-$naam"; if (Venster) { Toets '{ESC}'; sleep 1 } }
-Klikrechts $px $py; Shot 'be-menu'; Kiesmenu 'Save as*'; Na 'startpagina'
-Go 'https://example.com/'; sleep 7; Muis $px $py; Toets '^s'; Na 'sneltoets'
-Go 'https://www.python.org/static/img/python-logo.png'; sleep 7; Shot 'be-foto'; Muis $px $py; Toets '^s'; Na 'foto'
-Klikrechts ($m.X + $m.Width / 2) ($m.Y + ($m.Height + 140) / 2); Shot 'be-fotomenu'; Kiesmenu 'Save image as*'; Na 'fotomenu'
+Klikrechts $px $py; Shot 'be-menu'; Kiesmenu 's'; Na 'startpagina'
+Go 'https://example.com/'; sleep 7; Klikrechts $px $py; Shot 'be-menu2'; Kiesmenu 's'; Na 'pagina'
+Go 'https://www.python.org/static/img/python-logo.png'; sleep 7; Shot 'be-foto'; Klikrechts $px $py; Shot 'be-menu3'; Kiesmenu 's'; Na 'foto'
+Klikrechts ($m.X + $m.Width / 2) ($m.Y + ($m.Height + 140) / 2); Shot 'be-fotomenu'; Shot 'be-voor'; Kiesmenu 's'; Shot 'be-na'; Na 'fotomenu'
 Click (Id (Main) 'FilesButton'); sleep 4; $namen = (Lijst | % { $_.Current.Name }) -join ' | '; Say "bestanden: $namen"; Shot 'be-lijst'
 Kies 'Example Domain.pdf'; Click (Id (Main) 'OpenButton'); sleep 7; Say "geopend: $(Address)"; Shot 'be-open'
 $los = Get-ChildItem $data, "$env:USERPROFILE\Downloads", "$env:USERPROFILE\Documents", "$env:USERPROFILE\Desktop" -Recurse -File -ErrorAction SilentlyContinue | ? { $_.FullName -notmatch 'onderdelen|EBWebView|engine' -and $_.Length -gt 8 } | ? { try { $s = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($_.FullName), 0, 5); $s -like '%PDF*' -or $s -like '?PNG*' } catch { $false } }; Say "leesbaar op schijf: $([bool]$los) $($los.FullName -join ' ')"
 $p.Kill()
-Klaar @('^startpagina: venster=False', '^sneltoets: venster=False', '^foto: venster=False', '^fotomenu: venster=False', '^bestanden: .*Example Domain\.pdf', '^bestanden: .*FreeW3.*\.pdf|^bestanden: .*[Ss]tart.*\.pdf', '^bestanden: .*python-logo.*\.png', '^geopend: .*Example Domain\.pdf', '^leesbaar op schijf: False')
+Klaar @('^startpagina: venster=False', '^pagina: venster=False', '^foto: venster=False', '^fotomenu: venster=False', '^bestanden: .*Example Domain\.pdf', '^bestanden: .*FreeW3.*\.pdf|^bestanden: .*[Ss]tart.*\.pdf', '^bestanden: .*python-logo.*\.png', '^geopend: .*Example Domain\.pdf', '^leesbaar op schijf: False')

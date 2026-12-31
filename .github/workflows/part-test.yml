@@ -28,6 +28,9 @@ jobs:
           Invoke-WebRequest "https://github.com/windtf/wireproxy/releases/download/v1.1.2/wireproxy_windows_amd64.tar.gz" -OutFile wireproxy.tar.gz
           if ((Get-FileHash wireproxy.tar.gz -Algorithm SHA256).Hash -ne "75c2fe17042014b2e98d7203cb839134244437cb1e19d8199daa1406db5906af") { throw "Unexpected wireproxy" }
           tar -xzf wireproxy.tar.gz -C "$env:ProgramFiles\FreeW3" wireproxy.exe
+      - if: ${{ contains(github.event.head_commit.message, '[beta]') }}
+        shell: pwsh
+        run: .\tools\proefversies.ps1
       - shell: powershell
         env:
           MESSAGE: ${{ github.event.head_commit.message }}

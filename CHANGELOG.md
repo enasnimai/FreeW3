@@ -4,6 +4,7 @@
 - **Engine traffic, strictness:** choose how much FreeW3 blocks of what Microsoft's engine does by itself: Normal, Strict or Only what is needed. Engine updates and withdrawn certificates always stay open.
 - **ZetaOffice has its own address** inside FreeW3. It cannot reach other documents you have open.
 - An unexpected error in one button no longer closes FreeW3 with everything you have open. If it keeps going wrong, FreeW3 still stops.
+- **Messages and questions** now look like FreeW3 instead of old Windows. If the lock closes while a question or window is open, it disappears too, and comes back after unlocking.
 - Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
 
 ## 0.26.0

@@ -36,6 +36,9 @@ public partial class MainWindow
 
     private void Lock_Click(object sender, RoutedEventArgs e) => LockNow();
 
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+
     /// <summary>Alles uit beeld en stil. De pagina's blijven geladen; pas bij het sluiten gaat ook het profiel versleuteld naar schijf.</summary>
     private void LockNow()
     {
@@ -46,6 +49,10 @@ public partial class MainWindow
         var windows = Application.Current.Windows.Cast<Window>().Where(w => w.IsVisible).ToList();
         var quiet = Cores.Where(c => !c.IsMuted).ToList();
         foreach (var core in quiet) core.IsMuted = true;
+        // Een open vraag of dialoogvenster zou door Hide() stoppen met wachten op een antwoord. Buiten WPF om verborgen, gaat het na het openen gewoon verder.
+        var dialogs = windows.Where(w => w is not (MainWindow or TabWindow) && w != _trafficWindow).Select(w => new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h => h != IntPtr.Zero).ToList();
+        windows.RemoveAll(w => dialogs.Contains(new System.Windows.Interop.WindowInteropHelper(w).Handle));
+        foreach (var dialog in dialogs) ShowWindow(dialog, 0);
         foreach (var window in windows) window.Hide();
         bool closing = false;
         try
@@ -69,10 +76,11 @@ public partial class MainWindow
             else
             {
                 foreach (var window in windows) window.Show();
+                foreach (var dialog in dialogs) ShowWindow(dialog, 5);
                 foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
                 _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
                 _locked = false;
-                Activate();
+                if (dialogs.Count > 0) SetForegroundWindow(dialogs[^1]); else Activate();
             }
         }
         if (closing) return;

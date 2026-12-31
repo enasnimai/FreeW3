@@ -72,12 +72,6 @@ public partial class MainWindow
     private void KeepPage(BrowserTab tab, CoreWebView2 core, CoreWebView2SaveAsUIShowingEventArgs args)
     {
         if (!_settings.Container) return;
-        if (tab.MenuOnItem)
-        {
-            args.Cancel = true; // Daarvoor heeft ons menu een eigen keuze, zie OfferSaving. Nooit stil iets anders bewaren.
-            StatusText.Text = "FreeW3 cannot save this one.";
-            return;
-        }
         args.Cancel = true;
         bool page = args.ContentMimeType is "" or "text/html" or "application/xhtml+xml";
         Dispatcher.InvokeAsync(() => SavePageAsync(tab, core, page));

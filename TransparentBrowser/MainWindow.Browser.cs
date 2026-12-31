@@ -248,7 +248,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { tab.MenuOnItem = args.ContextMenuTarget is { HasLinkUri: true } or { Kind: CoreWebView2ContextMenuTargetKind.Image or CoreWebView2ContextMenuTargetKind.Audio or CoreWebView2ContextMenuTargetKind.Video }; OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); OfferSaving(tab, core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); OfferSaving(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }

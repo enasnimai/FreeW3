@@ -17,8 +17,10 @@ public partial class MainWindow
         for (int i = 0; i < args.MenuItems.Count; i++)
         {
             var item = args.MenuItems[i];
-            if (!item.Name.StartsWith("save", StringComparison.OrdinalIgnoreCase) || item.Name.Equals("saveAs", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!item.Name.StartsWith("save", StringComparison.OrdinalIgnoreCase)) continue;
             bool link = item.Name.Contains("link", StringComparison.OrdinalIgnoreCase);
+            // De engine noemt "Save image as" ook "saveAs". Gaat het over de pagina zelf, dan vraagt KeepPage hoe.
+            if (!link && target.Kind is not (CoreWebView2ContextMenuTargetKind.Image or CoreWebView2ContextMenuTargetKind.Audio or CoreWebView2ContextMenuTargetKind.Video)) continue;
             var url = link ? target.HasLinkUri ? target.LinkUri : "" : target.HasSourceUri ? target.SourceUri : "";
             if (url.Length == 0) continue;
             bool image = !link && target.Kind == CoreWebView2ContextMenuTargetKind.Image;
@@ -35,28 +37,66 @@ public partial class MainWindow
         try
         {
             var page = Uri.TryCreate(core.Source, UriKind.Absolute, out var at) ? at : new Uri("https://freew3.invalid/");
-            if (InPage(url) || image && await LoadedAsync(core, url) is not null)
+            if ((InPage(url) ? await EvaluateAsync(core, url) : image ? await LoadedAsync(core, url) : null) is { } loaded)
             {
-                var (type, data) = InPage(url) ? await EvaluateAsync(core, url) : (await LoadedAsync(core, url))!.Value;
+                var (type, data) = loaded;
                 // Zonder eigen adres: een gewone naam met het juiste einde.
                 var place = IsWebUri(url) ? url : $"https://{(page.Host.Length > 0 ? page.Host : "freew3.invalid")}/{(type.StartsWith("image/") ? "image" : "file")}{EndOf(type)}";
-                await StoreAsync(tab, new DownloadAnswer(place, "GET", 200, new Dictionary<string, string> { ["content-type"] = type, ["content-length"] = data.Length.ToString() }), holds: false, (_, active, _) => { active.Enter(TransferPhase.Busy); return Task.FromResult<Stream>(new MemoryStream(data)); });
+                await StoreAsync(tab, Named(place, type, new(StringComparer.OrdinalIgnoreCase) { ["content-length"] = data.Length.ToString() }), holds: false, (_, active, _) => { active.Enter(TransferPhase.Busy); return Task.FromResult<Stream>(new MemoryStream(data)); });
                 return;
             }
             if (!IsWebUri(url)) { StatusText.Text = "FreeW3 cannot save this kind of address."; return; }
             if (_settings.VpnEnabled && _route is null) { StatusText.Text = "Not downloaded: the VPN is on but not connected."; return; }
-            using var http = VpnRoute.CreateHttpClient(_route, redirect: false);
-            http.Timeout = Timeout.InfiniteTimeSpan;
-            using var first = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            StatusText.Text = "Downloading…";
-            using var answer = await FetchAsync(http, core, new Uri(url), page, first.Token);
-            var headers = answer.Headers.Concat(answer.Content.Headers).GroupBy(h => h.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => string.Join(", ", g.First().Value), StringComparer.OrdinalIgnoreCase);
-            var found = new DownloadAnswer(answer.RequestMessage!.RequestUri!.AbsoluteUri, "GET", 200, headers);
-            if (Path.GetExtension(found.Name).Length == 0 && EndOf(answer.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? "") is { Length: > 0 } end) headers["content-disposition"] = $"attachment; filename*=utf-8''{Uri.EscapeDataString(found.Name + end)}";
-            await StoreAsync(tab, new DownloadAnswer(answer.RequestMessage!.RequestUri!.AbsoluteUri, "GET", 200, headers), holds: false, async (gate, active, stop) => { active.Enter(TransferPhase.Busy); return new PausableStream(await answer.Content.ReadAsStreamAsync(stop), gate); });
+            using var http = ItemHttp(page);
+            using var first = new CancellationTokenSource();
+            HttpResponseMessage answer;
+            // Meteen in de lijst: wissel je intussen van VPN, dan stopt ook dit.
+            var waiting = new ActiveDownload(new DownloadAnswer(url, "GET", 200, new Dictionary<string, string>()).Name, first.Cancel) { Source = url, Inside = true, EngineGone = first.Cancel };
+            BeginActive(waiting);
+            StatusText.Text = $"Downloading: {waiting.Name}";
+            try
+            {
+                first.CancelAfter(TimeSpan.FromSeconds(60));
+                answer = await FetchAsync(http, core, new Uri(url), page, first.Token);
+                first.CancelAfter(Timeout.Infinite);
+                if (first.IsCancellationRequested) { answer.Dispose(); throw new OperationCanceledException(); }
+            }
+            finally { EndActive(waiting); }
+            using (answer)
+            {
+                var headers = answer.Headers.Concat(answer.Content.Headers).GroupBy(h => h.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => string.Join(", ", g.First().Value), StringComparer.OrdinalIgnoreCase);
+                await StoreAsync(tab, Named(answer.RequestMessage!.RequestUri!.AbsoluteUri, answer.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? "", headers), holds: false, async (gate, active, stop) => { active.Enter(TransferPhase.Busy); return new PausableStream(await answer.Content.ReadAsStreamAsync(stop), gate); });
+            }
         }
-        catch (OperationCanceledException) { StatusText.Text = "Could not download: the server did not answer."; }
+        catch (OperationCanceledException) { StatusText.Text = "Download stopped, or the server did not answer."; }
         catch (Exception ex) when (ex is IOException or HttpRequestException or InvalidDataException or InvalidOperationException or COMException or ArgumentException or JsonException or FormatException or KeyNotFoundException) { StatusText.Text = $"Could not download: {ex.Message}"; }
+    }
+
+    /// <summary>Zegt de server geen einde (.png, .html), dan komt dat uit het soort bestand. Anders weet FreeW3 later niet hoe het open moet.</summary>
+    private static DownloadAnswer Named(string url, string type, Dictionary<string, string> headers)
+    {
+        var plain = new DownloadAnswer(url, "GET", 200, headers);
+        if (Path.GetExtension(plain.Name).Length == 0 && EndOf(type) is { Length: > 0 } end) headers["content-disposition"] = $"attachment; filename*=utf-8''{Uri.EscapeDataString(plain.Name + end)}";
+        return plain;
+    }
+
+    /// <summary>Langs de poortwachter, net als de pagina zelf: die kijkt waar een naam echt uitkomt, en kent de VPN. Loopt die niet, dan kijken we hier zelf.</summary>
+    private HttpClient ItemHttp(Uri page)
+    {
+        var road = _gate is { } gate ? new VpnRoute("socks5", "127.0.0.1", gate.Port) : _route;
+        if (road is not null) { var http = VpnRoute.CreateHttpClient(road, redirect: false); http.Timeout = Timeout.InfiniteTimeSpan; return http; }
+        return new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseProxy = false,
+            ConnectCallback = async (context, stop) =>
+            {
+                var found = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, stop);
+                if (context.DnsEndPoint.Host != page.IdnHost && found.Any(a => Firewall.IsLocal(a.ToString()))) throw new IOException($"Denied: {context.DnsEndPoint.Host} is on your home network.");
+                var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+                try { await socket.ConnectAsync(found, context.DnsEndPoint.Port, stop); return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true); }
+                catch { socket.Dispose(); throw; }
+            }
+        }) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
     private static bool InPage(string url) => url.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || url.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);

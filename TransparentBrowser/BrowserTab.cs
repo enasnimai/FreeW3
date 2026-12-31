@@ -23,9 +23,6 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Het eigen venster, als dit tabblad losgemaakt is.</summary>
     public TabWindow? Float { get; set; }
 
-    /// <summary>Het laatste menu ging over een foto, link of video, niet over de pagina zelf.</summary>
-    public bool MenuOnItem { get; set; }
-
     /// <summary>De pagina zelf heeft volledig scherm gevraagd.</summary>
     public bool PageIsFull { get; set; }
 

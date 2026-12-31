@@ -10,7 +10,7 @@ body:
     attributes:
       label: Version of FreeW3
       description: It is in the title bar.
-      placeholder: 0.26.0
+      placeholder: 0.27.0
     validations:
       required: true
   - type: dropdown

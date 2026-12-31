@@ -164,7 +164,7 @@
                             ToolTip="Fill in or save password" AutomationProperties.Name="Passwords"/>
                     <Button x:Name="FavoriteButton" DockPanel.Dock="Right" Content="&#xE734;" Style="{StaticResource Icon}" Click="Favorite_Click"
                             ToolTip="Add this page to favorites or remove it" AutomationProperties.Name="Favorite"/>
-                    <Button DockPanel.Dock="Right" Content="Go" Width="50" Height="34" Style="{DynamicResource AccentButtonStyle}" Margin="6,0,4,0" Click="GoButton_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Go" Width="50" Height="34" Margin="6,0,4,0" ToolTip="Open (Enter)" Click="GoButton_Click"/>
                     <Button x:Name="SearchButton" DockPanel.Dock="Right" Height="34" Margin="6,0,0,0" Click="Search_Click" ToolTip="Choose search engine"/>
                     <Grid>
                         <TextBox x:Name="AddressBox" Height="34" VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown" TextChanged="AddressBox_TextChanged"/>

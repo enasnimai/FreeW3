@@ -740,17 +740,19 @@ public partial class MainWindow
 
     private static void SetToggle(Button button, string name, bool on, string extra = "")
     {
-        SetCaption(button, $"{name}: {(on ? "ON" : "OFF")}{extra}");
-        // Aan krijgt de accentkleur die in Windows gekozen is.
-        button.SetResourceReference(StyleProperty, on ? "AccentButtonStyle" : "DefaultButtonStyle");
+        SetCaption(button, $"{name}: {(on ? "ON" : "OFF")}{extra}", on);
+        // Aan is te zien aan het pictogram en de rand. Een volle kleur is voor knoppen die nu iets van je vragen.
+        button.SetResourceReference(StyleProperty, "DefaultButtonStyle");
+        if (on) button.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush"); else button.ClearValue(BorderBrushProperty);
     }
 
-    private static void SetCaption(Button button, string text)
+    private static void SetCaption(Button button, string text, bool on = false)
     {
         if (System.Windows.Automation.AutomationProperties.GetName(button) == text) return;
         System.Windows.Automation.AutomationProperties.SetName(button, text);
         var icon = new TextBlock { Text = (string)button.Tag, FontSize = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+        if (on) icon.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } } };
     }
 }

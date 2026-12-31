@@ -6,7 +6,7 @@ namespace TransparentBrowser;
 /// <summary>Filteren en exporteren van de verkeerslijst. Adressen en headers zijn al gemaskeerd voor ze in de lijst komen.</summary>
 public static class TrafficFilter
 {
-    public static readonly string[] Kinds = ["Everything", "Allowed", "Everything denied", "Ads and trackers", "Firewall", "Blocked by you", "Edited", "Errors (4xx and 5xx)", "Engine by itself", "FreeW3 itself"];
+    public static readonly string[] Kinds = ["Everything", "Allowed", "Everything blocked", "Ads and trackers", "Firewall", "Blocked by you", "Edited", "Errors (4xx and 5xx)", "Engine by itself", "FreeW3 itself"];
     public static readonly string[] Types = ["All content", "Pages and frames", "Scripts", "Styles and fonts", "Images", "Audio and video", "Data (fetch, sockets)", "Other"];
 
     private static int TypeOf(string type) => type switch
@@ -24,8 +24,8 @@ public static class TrafficFilter
     {
         bool fits = kind switch
         {
-            1 => entry.Kind is "" or "Edited",
-            2 => entry.Kind is "Ad" or "Firewall" or "Blocked",
+            1 => !entry.Denied && entry.Kind is "" or "Edited",
+            2 => entry.Denied || entry.Kind == "Blocked",
             3 => entry.Kind == "Ad",
             4 => entry.Kind == "Firewall",
             5 => entry.Kind == "Blocked",
@@ -51,7 +51,7 @@ public static class TrafficFilter
 
     public static string Result(TrafficEntry entry) => entry.Kind switch
     {
-        "Ad" => "ad denied", "Firewall" => "firewall denied", "Blocked" => "blocked", "Edited" => "edited", "Own" => "FreeW3 itself", "Engine" => "engine by itself", _ => "allowed"
+        "Ad" => "ad denied", "Firewall" => "firewall denied", "Blocked" => "blocked", "Edited" => "edited", "Own" => "FreeW3 itself", "Engine" => entry.Denied ? "engine by itself, blocked" : "engine by itself", _ => "allowed"
     };
 
     /// <summary>Met puntkomma's, zoals Excel met Belgische of Nederlandse instellingen verwacht.</summary>

@@ -60,20 +60,33 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="TrafficRow">
-            <StackPanel ToolTip="{Binding Line}">
-                <TextBlock x:Name="Row" Text="{Binding Line}"/>
-                <TextBlock x:Name="Place" Text="{Binding Below}" Margin="74,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-            </StackPanel>
+            <Grid x:Name="Whole" ToolTip="{Binding Line}">
+                <Border x:Name="Tint" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" CornerRadius="3" Margin="-4,0" Visibility="Collapsed"/>
+                <DockPanel>
+                    <Border x:Name="Badge" DockPanel.Dock="Left" Width="60" Margin="0,1,8,1" CornerRadius="3" VerticalAlignment="Top">
+                        <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" Foreground="White"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock x:Name="Row" Text="{Binding Line}"/>
+                        <TextBlock x:Name="Place" Text="{Binding Below}" Margin="74,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Below}" Value=""><Setter TargetName="Place" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Denied}" Value="True">
+                    <Setter TargetName="Badge" Property="Background" Value="#C42B1C"/>
+                    <Setter TargetName="BadgeText" Property="Text" Value="BLOCKED"/>
+                    <Setter TargetName="Tint" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Blocked">
                     <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Kind}" Value="Firewall">
-                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-                </DataTrigger>
+                <!-- Reclame is vaak de helft van de lijst: wel hetzelfde etiket, maar niet alles rood. -->
                 <DataTrigger Binding="{Binding Kind}" Value="Ad">
-                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                    <Setter TargetName="Tint" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Edited">
                     <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>

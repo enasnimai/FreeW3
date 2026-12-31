@@ -24,8 +24,9 @@ public partial class MainWindow
             _gate = new Gatekeeper(() => new(_settings.VpnEnabled && _route is null, _route), h => EngineServices.Denied(h, _settings.EngineRules));
             _gate.Seen += async contact =>
             {
+                bool stopped = EngineServices.Denied(contact.Host, _settings.EngineRules); // Zoals het op dat moment was.
                 await Task.Delay(3000); // Vraagt een pagina er zo meteen om, dan is het geen eigen contact van de motor.
-                if (contact.ByEngine) await Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this"));
+                if (contact.ByEngine) await Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this", stopped: stopped));
                 if (EngineServices.Why(contact.Host, _settings.EngineRules) == EngineDenial.Level && EngineServices.Of(contact.Host) is { From: EngineLevel.Needed } service)
                     await Dispatcher.InvokeAsync(() => { if (_toldStrict.Add(service.Ending)) StatusText.Text = $"Blocked by your strictness: {service.Ending} ({service.Text}). You can allow it in Toolbox, Engine traffic."; });
             };

@@ -326,12 +326,12 @@ public partial class MainWindow : Window
         return lines.Count == 0 ? "(no visible headers)" : string.Join(Environment.NewLine, lines);
     }
 
-    private void AddTraffic(string line, string detail = "", string headers = "")
+    private void AddTraffic(string line, string detail = "", string headers = "", bool stopped = false)
     {
         if (line.StartsWith("LIST-ERROR ", StringComparison.Ordinal)) Log.Warn(Log.Problem, line[11..]);
         Dispatcher.Invoke(() =>
         {
-            var entry = new TrafficEntry(DateTime.Now, line, detail, headers);
+            var entry = new TrafficEntry(DateTime.Now, line, detail, headers, stopped);
             if (ShowsPlaces && _placeOfHost.TryGetValue(entry.Host, out var place)) entry.Place = place;
             _traffic.Insert(0, entry);
             while (_traffic.Count > (_strictMode ? 2000 : 500)) _traffic.RemoveAt(_traffic.Count - 1);

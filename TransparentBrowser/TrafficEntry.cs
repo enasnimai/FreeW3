@@ -3,11 +3,14 @@ using System.ComponentModel;
 namespace TransparentBrowser;
 
 /// <summary>Eén regel in het netwerkpaneel. Het eerste woord bepaalt de kleur.</summary>
-public sealed class TrafficEntry(DateTime time, string text, string detail = "", string headers = "") : INotifyPropertyChanged
+public sealed class TrafficEntry(DateTime time, string text, string detail = "", string headers = "", bool stopped = false) : INotifyPropertyChanged
 {
     private string _place = "", _answer = "";
 
     public DateTime Time => time;
+
+    /// <summary>Er is niets naar deze server vertrokken. Bij de motor zegt het eerste woord dat niet, dus daar komt het van de poortwachter.</summary>
+    public bool Denied => stopped || Kind is "Ad" or "Firewall" || text.StartsWith("BLOCK", StringComparison.Ordinal);
     public string Detail => Place.Length > 0 ? $"{detail}{(detail.Length > 0 ? ", " : "")}server: {Place}" : detail;
     public string Line => $"{time:HH:mm:ss}  {text}";
 
@@ -52,5 +55,5 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;
-    public override string ToString() => Line; // Ook wat een schermlezer voorleest.
+    public override string ToString() => Denied ? $"{Line}  (blocked)" : Line; // Ook wat een schermlezer voorleest.
 }

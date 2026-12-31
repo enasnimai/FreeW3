@@ -17,19 +17,32 @@ public partial class MainWindow
         for (int i = 0; i < args.MenuItems.Count; i++)
         {
             var item = args.MenuItems[i];
-            Log.FileOnly($"MENU {target.Kind} [{item.Name}] [{item.Label}] {item.CommandId} {target.HasSourceUri}");
             if (!item.Name.StartsWith("save", StringComparison.OrdinalIgnoreCase)) continue;
             bool link = item.Name.Contains("link", StringComparison.OrdinalIgnoreCase);
             // De engine noemt "Save image as" ook "saveAs". Gaat het over de pagina zelf, dan vraagt KeepPage hoe.
             if (!link && target.Kind is not (CoreWebView2ContextMenuTargetKind.Image or CoreWebView2ContextMenuTargetKind.Audio or CoreWebView2ContextMenuTargetKind.Video)) continue;
-            var url = link ? target.HasLinkUri ? target.LinkUri : "" : target.HasSourceUri ? target.SourceUri : "";
-            if (url.Length == 0) continue;
+            var url = link ? target.HasLinkUri ? target.LinkUri : "" : SourceOf(target);
+            var spot = args.Location;
             bool image = !link && target.Kind == CoreWebView2ContextMenuTargetKind.Image;
             var own = core.Environment.CreateContextMenuItem(item.Label, null, CoreWebView2ContextMenuItemKind.Command);
-            own.CustomItemSelected += (_, _) => Dispatcher.InvokeAsync(() => SaveItemAsync(tab, core, url, image));
+            own.CustomItemSelected += (_, _) => Dispatcher.InvokeAsync(async () => await SaveItemAsync(tab, core, url.Length > 0 || link ? url : await SourceAtAsync(core, spot), image));
             args.MenuItems.RemoveAt(i);
             args.MenuItems.Insert(i, own);
         }
+    }
+
+    /// <summary>De engine zegt bij een foto soms dat er geen adres is (HasSourceUri), terwijl het er wel staat.</summary>
+    private static string SourceOf(CoreWebView2ContextMenuTarget target)
+    {
+        try { return target.SourceUri ?? ""; }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { return ""; }
+    }
+
+    /// <summary>Geeft de engine het echt niet, dan vragen we de pagina wat er op die plek staat.</summary>
+    private static async Task<string> SourceAtAsync(CoreWebView2 core, System.Drawing.Point spot)
+    {
+        try { return JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync($"(()=>{{const e=document.elementFromPoint({spot.X}/devicePixelRatio,{spot.Y}/devicePixelRatio);return e&&(e.currentSrc||e.src)||''}})()")) ?? ""; }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException or JsonException) { return ""; }
     }
 
     private async Task SaveItemAsync(BrowserTab tab, CoreWebView2 core, string url, bool image)

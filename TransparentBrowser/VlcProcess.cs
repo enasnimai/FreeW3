@@ -217,7 +217,7 @@ public static class VlcChild
         if (vlc == 0) return 4;
         var commands = new BlockingCollection<string>();
         Listen(commands);
-        var media = libvlc_media_new_callbacks(vlc, OpenIt, ReadIt, SeekIt, CloseIt, 0);
+        var media = Media(vlc);
         var player = libvlc_media_player_new_from_media(media);
         if (handle != 0) libvlc_media_player_set_hwnd(player, (nint)handle);
         libvlc_video_set_mouse_input(player, 0); // Klikken en toetsen blijven bij FreeW3.
@@ -261,7 +261,7 @@ public static class VlcChild
         var vlc = libvlc_new(options.Length, options);
         if (vlc == 0) return 4;
         Listen(null);
-        var media = libvlc_media_new_callbacks(vlc, OpenIt, ReadIt, SeekIt, CloseIt, 0);
+        var media = Media(vlc);
         foreach (var option in (string[])[$":start-time={from}", $":stop-time={to}", $":sout=#std{{access=file,mux={(mux == "ts" ? "ts" : "avformat{mux=matroska}")},dst=-}}", ":sout-all", ":no-sout-spu"]) libvlc_media_add_option(media, option);
         var player = libvlc_media_player_new_from_media(media);
         libvlc_media_player_play(player);
@@ -425,7 +425,7 @@ public static class VlcChild
             if (single != 0)
             {
                 // Een eigen lezer van hetzelfde bestand.
-                var again = libvlc_media_new_callbacks(vlc, OpenIt, ReadIt, SeekIt, CloseIt, 0);
+                var again = Media(vlc);
                 foreach (var option in (string[])[$":start-time={(time / 1000.0).ToString(CultureInfo.InvariantCulture)}", ":no-audio", ":no-spu", ":avcodec-hw=none"]) libvlc_media_add_option(again, option);
                 var other = libvlc_media_player_new_from_media(again);
                 LockCallback hold = (nint _, nint planes) => { Marshal.WriteIntPtr(planes, single); return 0; };
@@ -470,6 +470,30 @@ public static class VlcChild
         return tracks;
     }
 
+    private static nint Media(nint vlc)
+    {
+        var media = libvlc_media_new_callbacks(vlc, OpenIt, ReadIt, SeekIt, CloseIt, 0);
+        // Een ts-bestand noemt nergens zijn lengte, en VLC zoekt ze niet als het bestand langs ons komt. Dan kan je ook niet springen; de lezer van FFmpeg zoekt ze wel.
+        if (_transport ??= IsTransport(Ask(0, 377))) libvlc_media_add_option(media, ":demux=avformat,any");
+        return media;
+    }
+
+    private static bool? _transport;
+    private static bool IsTransport(byte[] start) => start.Length == 377 && start[0] == 0x47 && start[188] == 0x47 && start[376] == 0x47;
+
+    /// <summary>Vraagt een stuk van het bestand aan FreeW3.</summary>
+    private static byte[] Ask(long place, int count)
+    {
+        lock (Reading)
+        {
+            var ask = new byte[12];
+            BinaryPrimitives.WriteInt64LittleEndian(ask, place);
+            BinaryPrimitives.WriteInt32LittleEndian(ask.AsSpan(8), count);
+            Frames.Write(_out, 'R', ask);
+            return Answers.Take();
+        }
+    }
+
     private static int Open(nint opaque, out nint data, out ulong size) { lock (Reading) { data = ++_readers; Places[data] = 0; } size = (ulong)_size; return 0; }
 
     private static nint Read(nint reader, nint buffer, nuint length)
@@ -477,11 +501,7 @@ public static class VlcChild
         lock (Reading)
         {
             if (!Places.TryGetValue(reader, out long place) || place >= _size) return 0;
-            var ask = new byte[12];
-            BinaryPrimitives.WriteInt64LittleEndian(ask, place);
-            BinaryPrimitives.WriteInt32LittleEndian(ask.AsSpan(8), (int)Math.Min(length, 256 << 10));
-            Frames.Write(_out, 'R', ask);
-            var data = Answers.Take();
+            var data = Ask(place, (int)Math.Min(length, 256 << 10));
             Marshal.Copy(data, 0, buffer, data.Length);
             Places[reader] = place + data.Length;
             return data.Length;

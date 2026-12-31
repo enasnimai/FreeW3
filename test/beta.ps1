@@ -11,7 +11,8 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -99,3 +100,5 @@ if (Test-Path .\update-proef\server\l) {
   Weg; Stop-Job $s
 } else { Say 'FOUT geen proefinstallatie' }
 Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -MaxEvents 2 -ErrorAction SilentlyContinue | % { Say "CRASH $($_.Message.Substring(0, [Math]::Min(900, $_.Message.Length)))" }; Say "crash: $(@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -ErrorAction SilentlyContinue).Count)"
+$moet = 'geknoeid na: .*knop: Update$', 'popup vanzelf: True; FreeW3 0.98.0 is here', 'later: popup weg True, knop: Update: 0.98.0', 'volgende keer opnieuw: True', 'overslaan: FreeW3 does not ask about 0.98.0 again', 'na overslaan stil: True', 'overslaan niet bij eigen klik: True', 'na \d+ s: versie 0.98.*favoriet: True, resten: False', 'crash: 0'
+$mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0

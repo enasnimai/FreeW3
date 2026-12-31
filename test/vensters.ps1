@@ -57,7 +57,7 @@ Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2;
 [IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"IctBasics":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"LockAfterMinutes":2}', (New-Object Text.UTF8Encoding $false))
 $p = Start-Process $exe -PassThru; sleep 25
 function Vink($id) { (Id (DWin 'Settings') $id).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep -m 500 }
-function Vraagt { $c = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, '65535'); $A::RootElement.FindFirst($T::Descendants, $c) }
+function Vraagt { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, '65535')), (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id))); $A::RootElement.FindFirst($T::Descendants, $c) }
 function Sluit { Click (Nm (DWin 'Settings') 'Cancel'); sleep 2 }
 Click (Nm (Main) 'Settings'); sleep 2; Vink 'SuggestBox'; Sluit; $v = Vraagt; Say "vraag: $($v.Current.Name)"; Shot 've-vraag'
 Toets '{ESC}'; Say "na Esc: vraag=$([bool](Vraagt)) instellingen=$([bool](DWin 'Settings' 2))"

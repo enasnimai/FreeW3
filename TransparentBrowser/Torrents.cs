@@ -124,7 +124,7 @@ public sealed class Torrents : IDisposable
             AllowLocalPeerDiscovery = false, AllowPortForwarding = listen && _options.Upnp, AutoSaveLoadDhtCache = false, AutoSaveLoadFastResume = false, AutoSaveLoadMagnetLinkMetadata = false,
             CacheDirectory = Path.Combine(_folder, "werk"),
             ListenEndPoints = listen ? new() { ["ipv4"] = new(IPAddress.Any, _options.Port), ["ipv6"] = new(IPAddress.IPv6Any, _options.Port) } : [],
-            DhtEndPoint = route is null && _options.Dht ? new IPEndPoint(IPAddress.Any, 0) : null, // DHT is UDP en kan niet door de tunnel.
+            DhtEndPoint = route is null && _options.Dht ? new IPEndPoint(IPAddress.Any, 0) : null, // Door de VPN zoekt TorrentSearch in DHT.
             MaximumUploadRate = up * 1024, MaximumDownloadRate = down * 1024, MaximumConnections = _options.MaxConnections, DiskCacheBytes = _options.CacheMb * 1024 * 1024,
             AllowedEncryption = _options.Encryption switch
             {
@@ -159,7 +159,10 @@ public sealed class Torrents : IDisposable
                 .WithPeerConnectionCreator("ipv6", uri => new SocketPeerConnection(uri, connector))
                 .WithHttpClientCreator(_ => VpnRoute.CreateHttpClient(route))
                 .WithPieceWriterCreator(most => new SealedWriter(_folder, KeyOf, most));
-            if (route is not null) factories = factories.WithTrackerCreator("udp", _ => throw new NotSupportedException("UDP cannot go through the VPN."));
+            // MonoTorrent geeft WithHttpClientCreator niet door aan zijn trackers: die maken anders hun eigen verbinding, los van de VPN. Daarom allemaal zelf.
+            foreach (var kind in (string[])["http", "https"]) factories = factories.WithTrackerCreator(kind, uri => new MonoTorrent.Trackers.Tracker(new MonoTorrent.Connections.Tracker.HttpTrackerConnection(uri, _ => VpnRoute.CreateHttpClient(route), AddressFamily.InterNetwork)));
+            if (route is not null) factories = factories.WithTrackerCreator("udp", uri => route.Scheme == "socks5" ? new MonoTorrent.Trackers.Tracker(new TunnelTracker(uri, route)) : throw new NotSupportedException("UDP cannot go through this proxy."));
+            _search = route is { Scheme: "socks5" } ? SearchThrough(route) : null;
             _limits = _options.Limits(DateTime.Now);
             _engine = new ClientEngine(Settings(route), factories);
             // Geldt ook voor wie bij ons aanklopt.
@@ -228,6 +231,10 @@ public sealed class Torrents : IDisposable
         _extended.Clear();
         _speeds.Clear();
         _alone.Clear();
+        _search = null;
+        _searchStop.Cancel();
+        _searchStop = new();
+        _searched.Clear();
         try { await engine.StopAllAsync(TimeSpan.FromSeconds(3)); } catch (Exception ex) when (ex is TorrentException or IOException or OperationCanceledException or InvalidOperationException) { }
         engine.Dispose();
     }
@@ -520,28 +527,50 @@ public sealed class Torrents : IDisposable
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             if (manager.CanUseDht) await manager.DhtAnnounceAsync();
+            _searched.Remove(id); // Door de VPN: bij de volgende tik.
             await manager.TrackerManager.AnnounceAsync(limit.Token);
         }
         catch (Exception ex) when (ex is TorrentException or InvalidOperationException or OperationCanceledException) { }
     }
 
-    public bool IsPrivate(string id) => _running.TryGetValue(id, out var m) && m.Torrent?.IsPrivate == true;
+    public bool IsPrivate(string id) => _running.TryGetValue(id, out var m) ? m.Torrent?.IsPrivate == true : _saved.FirstOrDefault(t => t.Id == id) is { File.Length: > 0 } s && Torrent.TryLoad(s.File, out var t) && t.IsPrivate;
 
     public Task ChangeTrackersAsync(string id, IEnumerable<string> add, IEnumerable<string> remove) => ChangeAsync(id, s =>
     {
         foreach (var url in add) { s.LessTrackers.Remove(url); if (!s.MoreTrackers.Contains(url)) s.MoreTrackers.Add(url); }
         foreach (var url in remove) { s.MoreTrackers.Remove(url); if (!s.LessTrackers.Contains(url)) s.LessTrackers.Add(url); }
         _extended.Remove(id);
+        _extended.Remove(id + "?");
     });
 
     /// <summary>Eigen trackers erbij en ongewenste eraf. Een besloten torrent mag alleen zijn eigen trackers gebruiken, dus dat kan pas als de inhoud bekend is.</summary>
     private async Task ExtendAsync(SavedTorrent saved, TorrentManager manager)
     {
-        if (manager.Torrent is null || !_extended.Add(saved.Id) || manager.Torrent.IsPrivate || manager.TrackerManager.Private) return;
+        // Zolang de inhoud van een magneetlink niet bekend is, tellen alleen de trackers die je er zelf bij zette: juist dan heb je ze nodig.
+        bool known = manager.Torrent is not null;
+        if (!_extended.Add(known ? saved.Id : saved.Id + "?") || manager.Torrent?.IsPrivate == true || manager.TrackerManager.Private) return;
         var have = manager.TrackerManager.Tiers.SelectMany(t => t.Trackers).ToList();
         foreach (var tracker in have.Where(t => saved.LessTrackers.Contains(t.Uri.OriginalString))) await manager.TrackerManager.RemoveTrackerAsync(tracker);
-        foreach (var url in TorrentOptions.Trackers(_options.ExtraTrackers).Concat(saved.MoreTrackers).Distinct().Where(u => !saved.LessTrackers.Contains(u) && have.All(h => h.Uri.OriginalString != u)))
-            try { await manager.TrackerManager.AddTrackerAsync(new Uri(url)); } catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException) { } // UDP kan niet door de VPN.
+        bool more = false;
+        foreach (var url in (known ? TorrentOptions.Trackers(_options.ExtraTrackers) : []).Concat(saved.MoreTrackers).Distinct().Where(u => !saved.LessTrackers.Contains(u) && have.All(h => h.Uri.OriginalString != u)))
+            try { await manager.TrackerManager.AddTrackerAsync(new Uri(url)); more = true; } catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException) { } // UDP kan niet door elke proxy.
+        if (more) _ = AnnounceAsync(saved.Id); // Een nieuwe tracker meteen vragen.
+    }
+
+    /// <summary>De trackers van een torrent zoals jij ze wil, ook als hij stilstaat.</summary>
+    public List<string> OwnTrackers(string id)
+    {
+        if (_saved.FirstOrDefault(t => t.Id == id) is not { } s) return [];
+        IEnumerable<string> own = s.File.Length > 0 ? Torrent.TryLoad(s.File, out var t) ? t.AnnounceUrls.SelectMany(u => u) : [] : MagnetLink.TryParse(s.Magnet, out var m) ? m.AnnounceUrls ?? [] : [];
+        if (!IsPrivate(id)) own = own.Concat(TorrentOptions.Trackers(_options.ExtraTrackers)); // Uit Instellingen, voor elke open torrent.
+        return own.Concat(s.MoreTrackers).Distinct().Where(u => !s.LessTrackers.Contains(u)).ToList();
+    }
+
+    /// <summary>Vervangt de hele lijst.</summary>
+    public Task SetTrackersAsync(string id, IReadOnlyCollection<string> wanted)
+    {
+        var now = OwnTrackers(id);
+        return ChangeTrackersAsync(id, wanted.Except(now), now.Except(wanted));
     }
 
     // ---- Een eigen torrent ----
@@ -605,15 +634,58 @@ public sealed class Torrents : IDisposable
         };
     }).ToList();
 
+    // ---- DHT door de VPN ----
+
+    private TorrentSearch? _search;
+    private CancellationTokenSource _searchStop = new();
+    private Task _searching = Task.CompletedTask;
+    private readonly Dictionary<string, DateTime> _searched = [];
+    private string _searchProblem = "";
+    /// <summary>Voor de tests: andere eerste adressen.</summary>
+    public Func<VpnRoute, TorrentSearch> SearchThrough { get; init; } = route => new(route);
+
+    /// <summary>Eén zoektocht tegelijk, en alleen voor wie nog iets nodig heeft. Weinig bronnen: vaker.</summary>
+    private void SearchNext()
+    {
+        if (_search is not { } search || !_options.Dht || !_searching.IsCompleted) return;
+        var next = _running.Where(r => r.Value.State is TorrentState.Metadata or TorrentState.Downloading && r.Value.Torrent?.IsPrivate != true)
+            .Where(r => !_searched.TryGetValue(r.Key, out var at) || DateTime.UtcNow - at > TimeSpan.FromMinutes(r.Value.OpenConnections < 5 ? 2 : 15))
+            .OrderBy(r => _searched.GetValueOrDefault(r.Key)).Select(r => (r.Key, r.Value)).FirstOrDefault();
+        if (next.Value is not { } manager) return;
+        _searched[next.Key] = DateTime.UtcNow;
+        _searching = SearchAsync(search, manager, _searchStop.Token);
+    }
+
+    private async Task SearchAsync(TorrentSearch search, TorrentManager manager, CancellationToken stop)
+    {
+        try
+        {
+            var hash = manager.InfoHashes.V1OrV2.Truncate().Span.ToArray();
+            var found = new List<IPEndPoint>();
+            await Task.Run(() => search.FindAsync(hash, peer => { lock (found) found.Add(peer); }, stop), stop);
+            _searchProblem = "";
+            if (stop.IsCancellationRequested) return;
+            foreach (var peer in found) await manager.AddPeerAsync(new PeerInfo(new Uri($"ipv4://{peer}")));
+        }
+        catch (IOException ex) { _searchProblem = ex.Message; }
+        catch (Exception ex) when (ex is OperationCanceledException or TorrentException or InvalidOperationException or SocketException or ObjectDisposedException) { }
+    }
+
     // Sinds wanneer een torrent niemand vindt.
     private readonly Dictionary<string, DateTime> _alone = [];
     public bool Lonely(string id) => _alone.TryGetValue(id, out var since) && DateTime.UtcNow - since > TimeSpan.FromMinutes(1);
 
     /// <summary>Waarom er niets gebeurt, en wat je eraan kan doen.</summary>
-    public static string WhyAlone(bool vpn, bool dht, bool onlyUdp) => "No one with this torrent was found yet. "
-        + (vpn ? "Through the VPN, DHT and udp trackers do not work; only http and https trackers do. " + (onlyUdp ? "This torrent has none. " : "The ones in this torrent have not helped so far. ") + "Add one under Trackers, or add the torrent file instead of the magnet link: it often has more trackers."
+    public static string WhyAlone(bool vpn, bool udp, bool dht, bool freeProton) => "No one with this torrent was found yet. "
+        + (freeProton ? "You use a free server of Proton VPN, and those block torrents. FreeW3 cannot change that. Use a VPN that allows torrents, for example a paid Proton VPN plan with a P2P server."
+            : vpn && !udp ? "This proxy does not carry UDP, so DHT and udp trackers do not work; only http and https trackers do. Add one under Trackers, or use a WireGuard VPN."
+            : dht && vpn ? "Perhaps nobody is sharing it right now, or your VPN blocks torrents: free servers often do. FreeW3 keeps looking."
             : dht ? "Perhaps nobody is sharing it right now. FreeW3 keeps looking." : "DHT is off. Turn it on under Settings, Connection, to find more people.");
-    public string WhyAlone(string id) => WhyAlone(_route is not null, _options.Dht, !TrackersOf(id).Any(t => t.Address.StartsWith("http", StringComparison.OrdinalIgnoreCase)));
+    public string WhyAlone(string id) => WhyAlone(_route is not null, _search is not null && _searchProblem.Length == 0, _options.Dht, _route is not null && FreeVpn);
+    /// <summary>De VPN is een gratis server van Proton, en die laat geen torrents door.</summary>
+    public bool FreeVpn { get; set; }
+    /// <summary>Proton zet het land en FREE in de naam van een gratis server, bijvoorbeeld NL-FREE#12.</summary>
+    public static bool FreeProton(string text) => System.Text.RegularExpressions.Regex.IsMatch(text, @"\b[A-Z]{2}-FREE\b");
 
     private static bool IsPadding(ITorrentManagerFile file) => file.Path.Contains(".pad");
     public static readonly (int Value, string Text)[] Levels = [(0, "no"), (2, "low"), (4, "normal"), (8, "high")];
@@ -627,11 +699,11 @@ public sealed class Torrents : IDisposable
 
     public List<TorrentTrackerRow> TrackersOf(string id)
     {
-        if (!_running.TryGetValue(id, out var m)) return [];
+        if (!_running.TryGetValue(id, out var m)) return OwnTrackers(id).Select(u => new TorrentTrackerRow(u, "not running", "")).ToList();
         var rows = m.TrackerManager.Tiers.SelectMany(t => t.Trackers.Select(k => new TorrentTrackerRow(k.Uri.OriginalString,
             k.Status switch { MonoTorrent.Trackers.TrackerState.Ok => "working", MonoTorrent.Trackers.TrackerState.Connecting => "connecting…", MonoTorrent.Trackers.TrackerState.Offline => "no response", MonoTorrent.Trackers.TrackerState.InvalidResponse => $"error: {k.FailureMessage}", _ => "not asked yet" },
             t.ScrapeInfo.Values.FirstOrDefault() is var s && s.Complete + s.Incomplete > 0 ? $"{s.Complete} complete, {s.Incomplete} busy" : ""))).ToList();
-        rows.Add(new("DHT", m.CanUseDht && _engine?.Settings.DhtEndPoint is not null ? "on" : _route is not null ? "not possible through the VPN" : "off", ""));
+        rows.Add(new("DHT", m.CanUseDht && _engine?.Settings.DhtEndPoint is not null ? "on" : _search is not null && _options.Dht && m.Torrent?.IsPrivate != true ? _searchProblem.Length > 0 ? $"error: {_searchProblem}" : _search.Answered > 0 ? $"on, through the VPN: {_search.Answered} answers" : "on, through the VPN: no answer yet" : _route is not null && _options.Dht && _search is null ? "not possible through this proxy" : "off", ""));
         rows.Add(new("Peers via peers (PEX)", m.Settings.AllowPeerExchange && m.Torrent?.IsPrivate != true ? "on" : "off", ""));
         return rows;
     }
@@ -700,10 +772,12 @@ public sealed class Torrents : IDisposable
         _lastTick = now;
         Count(passed);
         if (_limits != _options.Limits(DateTime.Now)) await ApplyAsync();
+        SearchNext();
         bool finished = false;
         foreach (var (id, manager) in _running.ToList())
         {
-            if (_saved.FirstOrDefault(t => t.Id == id) is not { } saved || manager.Torrent is null) continue;
+            if (_saved.FirstOrDefault(t => t.Id == id) is not { } saved) continue;
+            if (manager.Torrent is null) { await ExtendAsync(saved, manager); continue; }
             if (saved.Choose) { if (_asked.Add(id)) { await QueueAsync(); Choosing?.Invoke(saved); } continue; }
             await ExtendAsync(saved, manager);
             if (saved.Own || saved.Done != default || manager.State is not (TorrentState.Downloading or TorrentState.Seeding)) continue;
@@ -757,6 +831,7 @@ public sealed class Torrents : IDisposable
         Count(0);
         if (_changed) try { Save(); } catch (IOException) { }
         _engine = null;
+        _searchStop.Cancel();
         try { engine.StopAllAsync(TimeSpan.FromSeconds(1)).Wait(1500); } catch (AggregateException) { }
         engine.Dispose();
     }

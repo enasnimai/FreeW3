@@ -43,6 +43,8 @@
     <Compile Include="..\TransparentBrowser\IrcClient.cs" />
     <Compile Include="..\TransparentBrowser\SshSession.cs" />
     <Compile Include="..\TransparentBrowser\Torrents.cs" />
+    <Compile Include="..\TransparentBrowser\TorrentSearch.cs" />
+    <Compile Include="..\TransparentBrowser\SocksUdp.cs" />
     <Compile Include="..\TransparentBrowser\TorrentOptions.cs" />
     <Compile Include="..\TransparentBrowser\WebVideo.cs" />
     <Compile Include="..\TransparentBrowser\PasswordBook.cs" />

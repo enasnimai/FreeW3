@@ -417,6 +417,7 @@ public partial class MainWindow
     private async Task<bool> TryOpenRouteAsync(bool enabled)
     {
         CloseRoute();
+        _freeServer = false;
         if (!enabled) return true;
         try
         {
@@ -426,6 +427,8 @@ public partial class MainWindow
             else
             {
                 string? inside = !WireGuardFile.IsInside(_settings.WireGuardConfig) ? null : WireGuardFile.Load(DataFolder) ?? throw new InvalidDataException("The stored WireGuard file is gone. Choose it again in VPN settings.");
+                try { _freeServer = Torrents.FreeProton(_settings.WireGuardName + "\n" + (inside ?? await File.ReadAllTextAsync(_settings.WireGuardConfig))); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _freeServer = false; } // Het starten zelf meldt wat er mis is.
                 _tunnel = await WireGuardTunnel.StartAsync(Path.Combine(AppContext.BaseDirectory, "wireproxy.exe"),
                     _settings.WireGuardConfig, inside, inside is null ? Path.Combine(DataFolder, "vpn") : WorkFolder);
                 _tunnel.Stopped += () => Dispatcher.InvokeAsync(() =>

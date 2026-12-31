@@ -33,12 +33,13 @@ public static class Socks
         if (head[0] != 5 || head[1] != 0) throw new IOException($"The VPN could not reach {host} (code {head[1]}).");
         int rest = head[3] switch { 1 => 4, 4 => 16, 3 => (await ReadAsync(socket, 1, stop))[0], _ => throw new IOException("Unexpected answer from the VPN.") };
         await ReadAsync(socket, rest + 2, stop);
+    }
 
-        static byte[] Name(string host)
-        {
-            var name = Encoding.ASCII.GetBytes(new System.Globalization.IdnMapping().GetAscii(host));
-            return name.Length is > 0 and < 256 ? [3, (byte)name.Length, .. name] : throw new IOException("Invalid server name.");
-        }
+    /// <summary>Een naam zoals SOCKS5 ze verwacht: soort 3, lengte, tekst.</summary>
+    internal static byte[] Name(string host)
+    {
+        var name = Encoding.ASCII.GetBytes(new System.Globalization.IdnMapping().GetAscii(host));
+        return name.Length is > 0 and < 256 ? [3, (byte)name.Length, .. name] : throw new IOException("Invalid server name.");
     }
 
     private static async Task HttpAsync(Socket socket, string host, int port, CancellationToken stop)
@@ -51,12 +52,12 @@ public static class Socks
         if (answer.ToString().Split(' ', 3) is not [_, "200", ..]) throw new IOException($"The proxy could not reach {host}.");
     }
 
-    private static async Task SendAsync(Socket socket, byte[] data, CancellationToken stop)
+    internal static async Task SendAsync(Socket socket, byte[] data, CancellationToken stop)
     {
         for (int sent = 0; sent < data.Length;) sent += await socket.SendAsync(data.AsMemory(sent), stop);
     }
 
-    private static async Task<byte[]> ReadAsync(Socket socket, int count, CancellationToken stop)
+    internal static async Task<byte[]> ReadAsync(Socket socket, int count, CancellationToken stop)
     {
         var data = new byte[count];
         for (int have = 0; have < count;)

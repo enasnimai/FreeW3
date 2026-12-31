@@ -15,7 +15,7 @@
         <TextBlock x:Name="WaitText" TextWrapping="Wrap" Margin="0,4,0,8" Text="As soon as the file is downloaded, FreeW3 asks whether to use it. You can also choose a file yourself."/>
         <Button x:Name="ChooseButton" Content="Choose a file…" HorizontalAlignment="Left" Click="Choose_Click"/>
         <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,18,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   Text="A VPN hides your IP address from websites, but the VPN provider can see which sites you connect to. It does not make you anonymous."/>
+                   Text="A VPN hides your IP address from websites, but the VPN provider can see which sites you connect to. It does not make you anonymous. The free servers of Proton VPN do not allow torrents."/>
         <Button Content="Close" HorizontalAlignment="Right" MinWidth="90" Margin="0,14,0,0" IsCancel="True" Click="Close_Click"/>
     </StackPanel>
 </Window>

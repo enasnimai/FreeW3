@@ -49,6 +49,28 @@ public static class TorrentWindows
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(owner, ex.Message, "Could not save", MessageBoxButton.OK, MessageBoxImage.Error); return false; }
     }
 
+    /// <summary>De trackers van een torrent als tekst: één per regel, vrij te wijzigen.</summary>
+    /// <returns>null als je annuleert.</returns>
+    public static List<string>? EditTrackers(Window owner, string name, IEnumerable<string> trackers)
+    {
+        List<string>? result = null;
+        var box = Named(new TextBox { Text = string.Join("\r\n", trackers), AcceptsReturn = true, Height = 260, FontFamily = new("Consolas"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new(0, 4, 0, 6) }, "TrackerText", "Trackers");
+        var wrong = Named(Text(""), "TrackerWrong");
+        Window window = null!;
+        var save = Push("TrackerSave", "Save", () =>
+        {
+            var lines = box.Text.Split((char[])['\r', '\n', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            var good = TorrentOptions.Trackers(box.Text);
+            if (lines.FirstOrDefault(l => !good.Contains(l)) is { } bad) { wrong.Text = $"This is not a tracker: {bad}. Use an address that starts with http://, https:// or udp://."; return; }
+            result = good;
+            window.DialogResult = true;
+        }, true);
+        window = Make(owner, "Trackers", 640, Stack(Text(name), Text("One address per line. Remove a line to stop using that tracker. This only changes this torrent.", true), box, wrong,
+            Line(save, Named(new Button { Content = "Cancel", IsCancel = true, Margin = new(0, 0, 8, 6) }, "TrackerCancel"))));
+        window.ShowDialog();
+        return result;
+    }
+
     // ---- Toevoegen: welke bestanden? ----
 
     /// <returns>null als je annuleert.</returns>

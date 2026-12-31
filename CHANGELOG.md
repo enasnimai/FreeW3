@@ -2,6 +2,7 @@
 
 ## 0.27.1
 - **The installer asks which AI FreeW3 may use**, on a new installation. None is the choice until you pick another one, and you can turn on an AI later in Settings. An update changes nothing in what you chose.
+- **Save as on a page** (right-click or Ctrl+S) saved to your PC, even with "Keep downloads in FreeW3" on. The page now goes encrypted to Files, as a pdf that you can open in FreeW3.
 - **Hidden Pro panel:** the bar on the right that brings it back is now clear to see, with a coloured edge and the text Show Pro panel.
 
 ## 0.27.0

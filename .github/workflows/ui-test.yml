@@ -87,6 +87,9 @@ jobs:
       - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
         shell: powershell
         run: .\test\zeta.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\bewaar.ps1
       - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel4', matrix.deel) }}
         shell: powershell
         run: .\test\afzonder.ps1

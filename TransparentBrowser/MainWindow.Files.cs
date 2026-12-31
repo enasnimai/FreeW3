@@ -67,6 +67,38 @@ public partial class MainWindow
         }, () => PutAway(file));
     }
 
+    /// <summary>"Save as" en Ctrl+S op een pagina. Blijven downloads in FreeW3, dan deze ook: als pdf, die je hier meteen kan openen en die nooit leesbaar op schijf komt.</summary>
+    private void KeepPage(BrowserTab tab, CoreWebView2 core, CoreWebView2SaveAsUIShowingEventArgs args)
+    {
+        if (!_settings.Container) return;
+        args.Cancel = true;
+        bool page = args.ContentMimeType is "" or "text/html" or "application/xhtml+xml";
+        Dispatcher.InvokeAsync(() => SavePageAsync(tab, core, page));
+    }
+
+    private async Task SavePageAsync(BrowserTab tab, CoreWebView2 core, bool page)
+    {
+        if (tab.IsClosed) return;
+        try
+        {
+            if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
+            // Een losse foto of een ander bestand: gewoon downloaden, dan blijft het wat het is.
+            if (!page) { await core.ExecuteScriptAsync("(()=>{const a=document.createElement('a');a.href=location.href;a.download='';a.click()})()"); return; }
+            var host = Uri.TryCreate(core.Source, UriKind.Absolute, out var uri) && !StartPage.Is(core.Source) ? uri.Host : "FreeW3";
+            var title = core.DocumentTitle.Trim();
+            var name = FileKinds.CleanName($"{(title.Length is 0 or > 120 ? title.Length == 0 ? host : title[..120].Trim() : title)}.pdf");
+            StatusText.Text = $"Saving: {name}";
+            var print = core.Environment.CreatePrintSettings();
+            print.ShouldPrintBackgrounds = true;
+            using var pdf = await core.PrintToPdfStreamAsync(print);
+            using var data = new MemoryStream();
+            await pdf.CopyToAsync(data);
+            data.Position = 0;
+            ShowDownloaded(await Files.AddAsync(data, name, host));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or COMException) { StatusText.Text = $"Could not save this page: {ex.Message}"; }
+    }
+
     /// <summary>Volgt een download van de motor tot het einde, en toont die van begin tot einde.</summary>
     /// <param name="completed">Wat er gebeurt als alles binnen is.</param>
     /// <param name="cleanup">Loopt altijd, ook na een fout.</param>

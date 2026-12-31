@@ -6,7 +6,7 @@ const paint = window.miniPaint, bytes = async blob => new Uint8Array(await blob.
 const problem = text => { const p = document.createElement('p'); p.style.cssText = 'padding:24px;color:#e8eef2;font:15px "Segoe UI",sans-serif'; p.textContent = text; document.body.replaceChildren(p); };
 
 try {
-  const { name } = await info(), stem = name.replace(/\.[^.]*$/, ''), layered = /\.psd$/i.test(name);
+  const { name } = await info(), stem = name.replace(/\.[^.]*$/, '').replace(/-edited$/, ''), layered = /\.psd$/i.test(name);
   document.title = `${name}, miniPaint`;
   await paint.ready;
   if (special(name)) await paint.open(await (await pages(name))[0](), { name: stem + '.png' });

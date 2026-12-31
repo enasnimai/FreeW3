@@ -4,7 +4,7 @@ const Max = 30_000_000;
 const load = names => new Promise((ok, no) => { window.require.config({ paths: { vs: '/editor/monaco/vs' } }); window.require(names, ok, no); });
 
 try {
-  const { name, size } = await info();
+  const { name, size, ai } = await info(); $('ai').hidden = !ai;
   document.title = $('naam').textContent = $('naam').title = name;
   if (size > Max) throw new Error('This file is too large to edit here (more than 30 MB). Export it to open it elsewhere.');
   const bytes = new Uint8Array(await (await fetch(source)).arrayBuffer());

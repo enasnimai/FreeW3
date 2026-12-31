@@ -251,9 +251,9 @@ public partial class MainWindow
         if (document.Paint && own && (document.Stored is not null || _settings.Container && document.Target is null))
         {
             // De eerste keer een nieuw bestand, daarna steeds datzelfde. Het origineel blijft bestaan.
-            if (document.Copy is { } copy && Files.Files.Contains(copy) && Path.GetExtension(copy.Name) == Path.GetExtension(name)) await Files.ReplaceAsync(copy, new MemoryStream(data));
-            else document.Copy = await Files.AddAsync(new MemoryStream(data), name, document.Name);
-            StatusText.Text = $"Saved in FreeW3: {document.Copy.Name}. You find it in Files.";
+            if (document.Copy is { } copy && Path.GetExtension(copy.File.Name) == Path.GetExtension(name)) await Files.ReplaceAsync(copy.File, new MemoryStream(data));
+            else document.Copy = (Files, await Files.AddAsync(new MemoryStream(data), name, document.Name));
+            StatusText.Text = $"Saved in FreeW3: {document.LoadedName}. You find it in Files.";
             return true;
         }
         // Wat uit de container komt, blijft erin. Met de container aan geldt dat ook voor wat van het web komt.

@@ -19,10 +19,10 @@ public static class HomeNet
         {
             RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
             {
-                if (errors == SslPolicyErrors.None) return true;
                 if (certificate is null) return false;
                 var seen = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
-                if (pin.Length > 0 && CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(seen), System.Text.Encoding.ASCII.GetBytes(pin))) return true;
+                // Keurde je er een goed, dan telt alleen dat ene: ook een ander dat Windows wel vertrouwt, wordt geweigerd.
+                if (pin.Length > 0 ? CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(seen), System.Text.Encoding.ASCII.GetBytes(pin)) : errors == SslPolicyErrors.None) return true;
                 unknown?.Invoke(seen);
                 return false;
             }

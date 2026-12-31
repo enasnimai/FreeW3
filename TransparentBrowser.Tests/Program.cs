@@ -575,6 +575,7 @@ Check("Struikelen: niet verder met kapot geheugen", !new Stumble().MayGoOn(new O
 Directory.CreateDirectory(Path.Combine(docs, "editor", "paint", "dist")); File.WriteAllText(Path.Combine(docs, "editor", "paint", "index.html"), "x"); File.WriteAllText(Path.Combine(docs, "editor", "foto.js"), "x");
 string Foto(string path) => $"https://{DocPage.PaintHost}{path}"; var odFoto = new OpenDocument("a.jpg", [1]) { Paint = true }; var odPsd = new OpenDocument("Werk.PSD", [1]); var urFoto = DocPage.Add(odFoto);
 Check("miniPaint: eigen adres", urFoto.StartsWith(Foto("/editor/paint/index.html")) && DocPage.Add(odPsd).StartsWith(Foto("/")) && StartPage.Is(urFoto) && DocPage.Get(Foto("/editor/paint/index.html")).Status == 200 && DocPage.Get(Foto("/editor/foto.js")).Status == 200 && DocPage.Of(urFoto) == odFoto && DocPage.Get(Foto($"/document/{odFoto.Id}")).Status == 200);
+{ var pfolder = Directory.CreateTempSubdirectory("fw3mp").FullName; var pstore = new FileStore(pfolder); var pkept = await pstore.AddAsync(new MemoryStream([7, 8]), "a-edited.png", "a"); odFoto.Copy = (pstore, pkept); using var pnow = odFoto.Open(); Check("miniPaint: herladen gaat verder met wat bewaard is", pnow.ReadByte() == 7 && odFoto is { Length: 2, LoadedName: "a-edited.png", Name: "a.jpg" }); pstore.Remove([pkept]); Check("miniPaint: kopie gewist, dan weer het origineel", odFoto.Copy is null && odFoto.Length == 1); }
 Check("miniPaint: ziet niets anders, en niets anders ziet miniPaint", DocPage.Of(Foto($"/bewaar/{odPdf.Id}")) is null && DocPage.Of(At($"/document/{odFoto.Id}")) is null && DocPage.Get(Foto("/editor/tekst.js")).Status == 404 && DocPage.Get(Foto("/web/viewer.html")).Status == 404 && DocPage.Get(At("/editor/paint/index.html")).Status == 404 && DocPage.Get(Kantoor("/editor/paint/index.html")).Status == 404 && !DocPage.Get(Foto("/editor/paint/index.html")).Headers.Contains("'unsafe-eval'"));
 Check("Pdf-lezer: eigen bestand", DocPage.Get(At("/web/viewer.html")).Content is { Length: 5 });
 Check("Pdf-lezer: nooit buiten de eigen map", new[] { "/../geheim.txt", "/%2e%2e/geheim.txt", "/web/..%2f..%2fgeheim.txt", "/..%5cgeheim.txt", "/../pdfjs-anders/x.js", "/%2e%2e%2fpdfjs-anders/x.js", "//etc/passwd", "/web" }.All(p => DocPage.Get(At(p)).Content is null));
@@ -593,6 +594,7 @@ Check("Document: herkent een pdf", DocPage.IsPdf(pdfData) && !DocPage.IsPdf("<ht
 DocPage.Write(Path.Combine(docs, "uit.pdf"), pdfData); DocPage.Write(Path.Combine(docs, "uit.pdf"), [.. pdfData, 1]);
 Check("Document: bewaren vervangt en laat geen rest achter", File.ReadAllBytes(Path.Combine(docs, "uit.pdf")).Length == 15 && Directory.GetFiles(docs, "*nieuw*").Length == 0);
 Check("LibreOffice: nieuwste versie", OfficeSuite.Newest("""<a href="25.8.4/">25.8.4/</a> <a href="26.2.10/">x</a> <a href="26.2.9/">x</a> <a href="?C=N">""") == "26.2.10" && OfficeSuite.Newest("empty") is null);
+GC.Collect(); GC.WaitForPendingFinalizers(); // De test liet hierboven bestanden open; Windows wist die dan niet.
 Directory.Delete(docs, true);
 
 // ---- Kluis ----
@@ -759,6 +761,7 @@ Check("Synology: thuis niet langs de VPN", new CloudLink { Kind = CloudKind.Syno
     async Task<string> Nas(string pin, Action<string>? unknown = null) { using var h = HomeNet.Create(pin, unknown); try { h.DefaultRequestHeaders.Add("Authorization", "geheim"); return await h.GetStringAsync($"https://127.0.0.1:{nasPort}/"); } catch (HttpRequestException) { return "geweigerd"; } }
     string nasSeen = ""; var first = await Nas("", p => nasSeen = p);
     Check("Certificaat in huis: zonder ja vertrekt er niets", first == "geweigerd" && nasSeen.Length == 64 && nasGot == "");
+    using (var other = HomeNet.Create(new string('A', 64))) { var check = (((System.Net.Http.SocketsHttpHandler)typeof(HttpMessageInvoker).GetField("_handler", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(other)!).SslOptions.RemoteCertificateValidationCallback!); Check("Certificaat in huis: ook een erkend ander certificaat wordt geweigerd", !check(new object(), nasCert, null, System.Net.Security.SslPolicyErrors.None)); }
     Check("Certificaat in huis: na goedkeuring, en geen ander", await Nas(nasSeen) == "ok" && nasGot.Contains("geheim") && await Nas(new string('A', 64)) == "geweigerd");
     nas.Stop();
 }
@@ -1061,7 +1064,7 @@ Check("Blokken: twee bestanden verwisseld wordt geweigerd", new FileStore(root).
 
     var meter = new AiLink { Name = "x", MaxQuestions = 10, Questions = 8, Month = "2026-12", MaxEuro = 1, PriceIn = 2, PriceOut = 10, Euro = 0.5m };
     AiMeter.Roll(meter, new DateTime(2026, 12, 31)); Check("AI: teller", AiMeter.Part(meter) == 0.8 && AiMeter.Refusal(meter, 1000) is null && AiMeter.Cost(meter, 1_000_000, 100_000) == 3m);
-    Check("AI: grens in euro telt de vraag zelf mee", AiMeter.Refusal(meter, 250_000) is not null && AiMeter.Refusal(meter, 249_000) is null); meter.Questions = 10; Check("AI: grens in vragen", AiMeter.Refusal(meter, 1) is not null && AiMeter.Part(meter) == 1);
+    Check("AI: grens in euro telt de vraag zelf mee", AiMeter.Refusal(meter, 250_000) is not null && AiMeter.Refusal(meter, 249_000) is not null && AiMeter.Refusal(meter, 240_000) is null && AiMeter.Room(meter, 200_000) == 10_000 && AiMeter.Room(new AiLink(), 5) is null); meter.Questions = 10; Check("AI: grens in vragen", AiMeter.Refusal(meter, 1) is not null && AiMeter.Part(meter) == 1);
     AiMeter.Roll(meter, new DateTime(2027, 1, 1)); Check("AI: nieuwe maand", meter is { Questions: 0, Euro: 0, Month: "2027-01" });
 
     string? Bad(string a) { try { return AiClient.CleanAddress(a); } catch (FormatException) { return null; } }
@@ -1074,6 +1077,7 @@ Check("Blokken: twee bestanden verwisseld wordt geweigerd", new FileStore(root).
     Check("AI: vorm van OpenAI", aiOne is { Text: "Dag **jij**", TokensIn: 10, TokensOut: 30, Cut: true } && server.Url == "https://api.openai.com/v1/chat/completions" && server.Auth == "Bearer sk-1234567" && server.Body.Contains("\"assistant\"") && !server.Body.Contains("sk-1234567"));
     var aiTwo = await Ask("claude", """{"content":[{"type":"thinking","thinking":"hm"},{"type":"text","text":"Goed"}],"stop_reason":"end_turn","usage":{"input_tokens":7,"output_tokens":3}}""");
     Check("AI: vorm van Anthropic", aiTwo is { Text: "Goed", TokensIn: 7, TokensOut: 3, Cut: false } && server.Url == "https://api.anthropic.com/v1/messages" && server.Auth == "" && server.XKey == "sk-1234567" && server.Body.Contains("max_tokens"));
+    { var change = new AiLink { Maker = "chatgpt", Key = "k", Model = "m" }; server.Reply = """{"choices":[{"message":{"content":"ja"}}]}"""; var busy = new AiClient(aiHttp, change); change.Maker = "claude"; Check("AI: een lopende vraag volgt de oude koppeling", (await busy.AskAsync([new(true, "x")], default, 700)).Text == "ja" && server.Url.Contains("openai.com") && server.Body.Contains("\"max_completion_tokens\":700")); }
     var aiThree = await Ask("own", """{"choices":[{"message":{"content":""}}]}"""); Check("AI: leeg antwoord en geen telling", aiThree.Text.Contains("empty") && aiThree.TokensIn > 0);
     foreach (var odd in new[] { "[]", "{}", """{"choices":[]}""", """{"choices":[null]}""", """{"choices":[{"message":null}],"usage":null}""" }) aiThree = await Ask("own", odd); Check("AI: vreemde antwoorden geven geen fout", aiThree.Text.Contains("empty"));
     string said = ""; try { await Ask("gemini", """[{"error":{"message":"Bad key sk-1234567\n here"}}]""", HttpStatusCode.Unauthorized); } catch (AiRefusedException ex) { said = ex.Message; } Check("AI: een fout toont nooit de sleutel", said.Contains("[key] here") && !said.Contains("sk-1234567"));

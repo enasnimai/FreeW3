@@ -6,7 +6,7 @@ export const source = `/document/${id}`;
 export async function info() {
   const answer = await fetch(source, { method: 'HEAD' });
   if (!answer.ok) throw new Error('This file is no longer available.');
-  return { name: decodeURIComponent(answer.headers.get('X-Naam') ?? 'file'), size: Number(answer.headers.get('X-Grootte') ?? 0) };
+  return { name: decodeURIComponent(answer.headers.get('X-Naam') ?? 'file'), size: Number(answer.headers.get('X-Grootte') ?? 0), ai: answer.headers.get('X-Ai') === '1' };
 }
 export async function save(bytes, name, own) {
   const answer = await fetch(`/bewaar/${id}?naam=${encodeURIComponent(name)}&eigen=${own ? 1 : 0}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes.slice().buffer });

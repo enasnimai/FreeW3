@@ -108,6 +108,8 @@ public partial class AiChatPage : UserControl
         List<AiMessage> talk = [.. _talk, new(true, text)];
         long guess = talk.Sum(m => AiMeter.Guess(m.Text));
         AiMeter.Roll(link, DateTime.Now);
+        var book = _do.Book();
+        if (book.Waiting.Contains(link.Id)) { AiState.Text = $"{link.Name} is still answering another question. Wait for that one, or stop it."; return; }
         if (AiMeter.Refusal(link, guess) is { } no) { AiState.Text = no + " You can change the limit in Settings, AI."; ShowMeter(); return; }
         using var http = _do.Http(link);
         if (http is null) { AiState.Text = "The VPN is on but not connected. Nothing was sent."; return; }
@@ -116,6 +118,8 @@ public partial class AiChatPage : UserControl
         link.Questions++;
         try { _do.Book().Save(); }
         catch (Exception ex) when (ConnectionsPage.Known(ex)) { link.Questions--; AiState.Text = $"The counter could not be saved, so nothing was sent: {ex.Message}"; return; }
+        book.Waiting.Add(link.Id);
+        var asked0 = link.Copy(); // Prijs en dienst van dit moment.
         using var stop = _busy = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         Talk.Children.Remove(EmptyText);
         var asked = Bubble(text, mine: true);
@@ -130,7 +134,7 @@ public partial class AiChatPage : UserControl
         bool counts = true;
         try
         {
-            var answer = await new AiClient(http, link).AskAsync(talk, stop.Token);
+            var answer = await new AiClient(http, link).AskAsync(talk, stop.Token, AiMeter.Room(link, guess));
             (used, made) = (answer.TokensIn, answer.TokensOut);
             _talk.Clear();
             _talk.AddRange([.. talk, new(false, answer.Text)]);
@@ -150,8 +154,9 @@ public partial class AiChatPage : UserControl
         finally
         {
             _busy = null;
+            book.Waiting.Remove(link.Id);
             if (Link is { } now) // Na een ander slot is dit een nieuw exemplaar.
-                if (counts) (now.TokensIn, now.TokensOut, now.Euro) = (now.TokensIn + used, now.TokensOut + made, now.Euro + AiMeter.Cost(now, used, made));
+                if (counts) (now.TokensIn, now.TokensOut, now.Euro) = (now.TokensIn + used, now.TokensOut + made, now.Euro + AiMeter.Cost(asked0, used, made));
                 else now.Questions = Math.Max(0, now.Questions - 1);
             try { _do.Book().Save(); } catch (Exception ex) when (ConnectionsPage.Known(ex)) { AiState.Text = $"The counter could not be saved: {ex.Message}"; }
             SendButton.Content = "Send";

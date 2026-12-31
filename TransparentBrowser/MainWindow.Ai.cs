@@ -61,6 +61,8 @@ public partial class MainWindow
         var pane = new[] { AskPageButton, AskSourceButton, AskSecurityButton }.Any(b => b.Visibility == Visibility.Visible) || _settings.AiDefault != AiChoice.None;
         AiTab.Visibility = pane ? Visibility.Visible : Visibility.Collapsed;
         foreach (var inner in AllTabs.Select(t => t.Inner)) { if (inner is ToolPage tool) tool.AsksAi = AiFor("tools") is not null; if (inner is EnginePage engine) engine.AsksAi = AiFor("engine") is not null; }
+        DocPage.AiForFiles = () => AiFor("file") is not null;
+        foreach (var core in Cores.Where(c => DocPage.Is(c.Source)).ToList()) try { _ = core.ExecuteScriptAsync($"{{const b=document.getElementById('ai');if(b)b.hidden={(DocPage.AiForFiles() ? "false" : "true")}}}"); } catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
         if (_panelChat is { } chat && Ai.Find(chat.LinkId) is null) ClosePanelChat();
         ShowIntro();
         ShowPanel();

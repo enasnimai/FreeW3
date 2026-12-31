@@ -56,6 +56,9 @@ public sealed class AiLink
     public long TokensOut { get; set; }
     public decimal Euro { get; set; }
 
+    /// <summary>Zoals het nu is. Wijzig je de koppeling terwijl een vraag loopt, dan geldt voor die vraag nog het oude.</summary>
+    public AiLink Copy() => (AiLink)MemberwiseClone();
+
     [System.Text.Json.Serialization.JsonIgnore] public string Base => Maker == AiMaker.Own ? Address : AiMaker.Of(Maker)?.Api ?? "";
     [System.Text.Json.Serialization.JsonIgnore] public bool AtHome => Uri.TryCreate(Base, UriKind.Absolute, out var uri) && Firewall.IsLocal(uri.IdnHost);
 }
@@ -79,10 +82,20 @@ public static class AiMeter
     /// <summary>Hoeveel van de strengste grens op is: 1 is alles.</summary>
     public static double Part(AiLink link) => Math.Max(link.MaxQuestions > 0 ? (double)link.Questions / link.MaxQuestions : 0, link.MaxEuro > 0 ? (double)(link.Euro / link.MaxEuro) : 0);
 
+    private const int ShortestAnswer = 300;
+
+    /// <summary>Hoe lang het antwoord mag worden om binnen het bedrag te blijven. Null: er is geen grens in euro.</summary>
+    public static int? Room(AiLink link, long tokensIn)
+    {
+        if (link.MaxEuro <= 0) return null;
+        var left = link.MaxEuro - link.Euro - Cost(link, tokensIn, 0);
+        return left <= 0 ? 0 : link.PriceOut <= 0 ? null : (int)Math.Min(100_000, Math.Floor(left / link.PriceOut * 1_000_000m));
+    }
+
     /// <returns>Waarom deze vraag niet meer mag; null als het nog kan.</returns>
     public static string? Refusal(AiLink link, long tokensIn) =>
         link.MaxQuestions > 0 && link.Questions >= link.MaxQuestions ? $"You have reached your limit of {link.MaxQuestions} questions this month for {link.Name}. Nothing was sent."
-        : link.MaxEuro > 0 && link.Euro + Cost(link, tokensIn, 0) >= link.MaxEuro ? $"This question would pass your limit of € {link.MaxEuro:0.00} this month for {link.Name}. Nothing was sent."
+        : Room(link, tokensIn) < ShortestAnswer ? $"This question and its answer would pass your limit of € {link.MaxEuro:0.00} this month for {link.Name}. Nothing was sent."
         : null;
 
     public static string Text(AiLink link)
@@ -98,6 +111,8 @@ public static class AiMeter
 public sealed class AiBook(string path)
 {
     public List<AiLink> Links { get; } = Secrets.Vault is null ? [] : Secrets.Load<List<AiLink>>(path, out _) ?? [];
+    /// <summary>Koppelingen waar een vraag loopt: eentje tegelijk, anders gaan er samen meer over de grens dan je koos.</summary>
+    public HashSet<string> Waiting { get; } = [];
     public AiLink? Find(string id) => Links.FirstOrDefault(l => l.Id == id);
 
     public void Save()
@@ -152,8 +167,9 @@ public sealed record AiAnswer(string Text, long TokensIn, long TokensOut, bool C
 public sealed class AiRefusedException(string message) : Exception(message);
 
 /// <summary>Praat met de API van een dienst. Die van Anthropic heeft een eigen vorm, alle andere die van OpenAI.</summary>
-public sealed class AiClient(HttpClient http, AiLink link)
+public sealed class AiClient(HttpClient http, AiLink given)
 {
+    private readonly AiLink link = given.Copy();
     private const int Largest = 8 * 1024 * 1024;
     private bool Anthropic => link.Maker == "claude";
 
@@ -232,12 +248,19 @@ public sealed class AiClient(HttpClient http, AiLink link)
             .Select(id => id.StartsWith("models/", StringComparison.Ordinal) ? id[7..] : id).Where(id => id.Length is > 0 and < 200).Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public async Task<AiAnswer> AskAsync(IReadOnlyList<AiMessage> talk, CancellationToken stop)
+    /// <param name="most">Hoogstens zoveel tokens in het antwoord.</param>
+    public async Task<AiAnswer> AskAsync(IReadOnlyList<AiMessage> talk, CancellationToken stop, int? most = null)
     {
         var messages = talk.Select(m => new { role = m.Mine ? "user" : "assistant", content = m.Text }).ToList();
-        using var json = Anthropic
-            ? await SendAsync(HttpMethod.Post, "/messages", new { model = link.Model, max_tokens = 8192, messages }, stop)
-            : await SendAsync(HttpMethod.Post, "/chat/completions", new { model = link.Model, messages, stream = false }, stop);
+        var body = new Dictionary<string, object> { ["model"] = link.Model, ["messages"] = messages };
+        if (Anthropic) body["max_tokens"] = Math.Min(8192, most ?? 8192);
+        else
+        {
+            body["stream"] = false;
+            // OpenAI kent alleen nog de nieuwe naam, de andere diensten de oude.
+            if (most is { } limit) body[link.Maker == "chatgpt" ? "max_completion_tokens" : "max_tokens"] = limit;
+        }
+        using var json = await SendAsync(HttpMethod.Post, Anthropic ? "/messages" : "/chat/completions", body, stop);
         var root = json.RootElement;
         string text = "", end = "";
         long used = 0, made = 0;

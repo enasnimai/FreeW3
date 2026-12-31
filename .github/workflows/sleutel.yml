@@ -2,16 +2,14 @@ name: Check the signing key
 
 # Alleen nagaan of het geheim bij de publieke sleutel in update.json hoort. Toont niets van de sleutel.
 on:
-  workflow_dispatch:
-  push:
-    branches: ['feature/**']
+  workflow_dispatch: # Alleen vanaf main: de sleutel zit in de omgeving release.
 
 permissions:
   contents: read
 
 jobs:
   check:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sleutel]') }}
+    environment: release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

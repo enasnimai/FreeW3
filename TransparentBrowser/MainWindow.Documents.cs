@@ -186,17 +186,21 @@ public partial class MainWindow
     private async Task OpenComponentsAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage { Waiting: null }) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, .. Isolated.Version is null ? (Component[])[] : [Isolated]], ComponentHttp, ShowDocBar), "Components");
+        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, .. Isolated.Version is null ? (Component[])[] : [Isolated]], ComponentHttp, ComponentsChanged), "Components");
     }
 
-    /// <summary>Haalt op wat in het installatieprogramma aangevinkt is. Sluit je FreeW3 intussen, dan gaat het de volgende keer verder.</summary>
-    private async Task AddChosenAsync(SetupChoice choice)
+    private ExtrasWindow? _extras;
+
+    /// <summary>Haalt op wat in het installatieprogramma aangevinkt is, in een klein venster naast de startpagina. Sluit je FreeW3 intussen, dan gaat het de volgende keer verder.</summary>
+    private void AddChosen(SetupChoice choice)
     {
         var wanted = choice.Wanted(_settings.ExtrasDone);
         Component[] missing = [.. new Component[] { Zeta, Vlc, Office, Tor }.Where(c => wanted.Contains(c.Name) && c.Program is null)];
         if (missing.Length == 0) { Done(); return; }
-        await OpenComponentsAsync();
-        if (_tab?.Inner is ComponentsPage page) _ = AddAsync(page);
+        _extras = new ExtrasWindow(missing, ComponentHttp, ComponentsChanged, () => _ = OpenComponentsAsync()) { Owner = this };
+        _extras.Closed += (_, _) => _extras = null;
+        _extras.Show();
+        _ = AddAsync(_extras);
 
         void Done()
         {
@@ -204,7 +208,7 @@ public partial class MainWindow
             _settings.ExtrasDone = choice.Picked;
             _settings.Save();
         }
-        async Task AddAsync(ComponentsPage page) { if (await page.AddAsync([.. missing.Select(c => c.Name)])) Done(); }
+        async Task AddAsync(ExtrasWindow window) { if (await window.AddAsync()) Done(); }
     }
 
     // ---- Bewaren ----

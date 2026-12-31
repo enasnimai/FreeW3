@@ -64,11 +64,11 @@ function Effect($naam) { Toets '{F3}'; Toets $naam; Toets '{ENTER}'; sleep 2 }
 Click (Id (Main) 'FilesButton'); sleep 3; Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' 'C:\proef.png'
 Kies 'proef.png'; Click (Id (Main) 'OpenButton'); sleep 6; Shot 'pa-foto'; Click (Nm (Main) 'Layers and more'); sleep 10; Say "geopend: $(Titels)"; Shot 'pa-open'
 Say "onderdelen: Layers=$([bool](Nm (Main) 'Layers')) File=$([bool](Nm (Main) 'File')) adres=$(Address)"
-$r = (Id (Main) 'BrowserHost'); $m = (Main).Current.BoundingRectangle; Muis ($m.X + $m.Width / 2) ($m.Y + $m.Height / 2 + 40)
-Effect 'vignette'; Shot 'pa-effect'; $ok = Nm (Main) 'Ok'; if ($ok) { MuisOp $ok }; sleep 3; Shot 'pa-na'
+$r = (Id (Main) 'BrowserHost'); $m = (Main).Current.BoundingRectangle; Muis ($m.X + 330) ($m.Y + $m.Height - 50)
+Effect 'vignette'; Shot 'pa-effect'; $ok = Nm (Main) 'Ok'; if ($ok) { MuisOp $ok }; sleep 3; Shot 'pa-na'; Say "effect: $(Kleur ($m.X + 250) ($m.Y + 295)) midden $(Kleur ($m.X + 440) ($m.Y + 440))"
 Toets '^s'; sleep 4; Say "bewaard: $(Status)"; Toets '^s'; sleep 3
 Effect 'sepia'; $ok = Nm (Main) 'Ok'; if ($ok) { MuisOp $ok }; sleep 3
-Toets '^{F4}'; sleep 1; Toets '^w'; sleep 2; $v = Kader 'Not saved' 10; Say "waarschuwt voor verlies: $([bool]$v)"; Shot 'pa-verlies'; if ($v) { MuisOp (El $v $A::AutomationIdProperty '7'); sleep 1 }
+Toets '^{F4}'; sleep 1; Toets '^w'; sleep 2; $v = $null; for ($i = 0; $i -lt 10 -and -not $v; $i++) { $v = (Main).FindFirst($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Not saved'))); sleep -m 500 }; Say "waarschuwt voor verlies: $([bool]$v)"; Shot 'pa-verlies'; if ($v) { MuisOp (El $v $A::AutomationIdProperty '7'); sleep 1 }
 Toets '^s'; sleep 4; Say "opnieuw: $(Status)"
 Click (Id (Main) 'FilesButton'); sleep 4; Say "bestanden: $((Lijst | % { $_.Current.Name }) -join ' | ')"; Shot 'pa-lijst'
 $los = Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | ? { $_.FullName -match 'bestanden' -and $_.Length -gt 8 } | ? { try { $b = [IO.File]::ReadAllBytes($_.FullName); $b[0] -eq 0x89 -and $b[1] -eq 0x50 } catch { $false } }; Say "leesbare foto op schijf: $([bool]$los)"

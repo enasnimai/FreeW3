@@ -84,7 +84,7 @@ public partial class MainWindow
     {
         ComponentsPage? page = null;
         async Task Close() { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) await CloseTabAsync(tab); }
-        page = new ComponentsPage([component], ComponentHttp, ShowDocBar, new(name, async () => { await open(); await Close(); }, stored is null ? null : () => ExportAsync([stored])));
+        page = new ComponentsPage([component], ComponentHttp, ComponentsChanged, new(name, async () => { await open(); await Close(); }, stored is null ? null : () => ExportAsync([stored])));
         await OpenInnerAsync(page, name);
         StatusText.Text = $"FreeW3 needs {component.Name} for {name}.";
     }

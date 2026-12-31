@@ -43,6 +43,12 @@ public partial class MainWindow
         new("help", "FreeW3", "Help and FAQ", "\uE897", "How everything works (F1).", () => _ = OpenTabAsync(StartPage.Help))
     ];
 
+    /// <summary>Tor Browser staat er pas bij als je hem toegevoegd hebt.</summary>
+    private bool Has(BoxItem item) => item.Id != "tor" || Tor.Program is not null;
+
+    /// <summary>Er is een onderdeel bij of weg.</summary>
+    private void ComponentsChanged() { ShowDocBar(); ShowShortcuts(); }
+
     private void Tools_Click(object sender, RoutedEventArgs e)
     {
         if (ToolsPopup.IsOpen) { ToolsPopup.IsOpen = false; return; }
@@ -50,7 +56,7 @@ public partial class MainWindow
         // Vier naast elkaar: zo past alles ook op een laag scherm zonder schuiven.
         int columns = SystemParameters.WorkArea.Width >= 980 ? 4 : 3;
         ToolsScroll.MaxHeight = Math.Max(200, SystemParameters.WorkArea.Height - 240);
-        foreach (var group in Box.Where(i => _strictMode || !i.Pro).GroupBy(i => i.Group))
+        foreach (var group in Box.Where(i => Has(i) && (_strictMode || !i.Pro)).GroupBy(i => i.Group))
         {
             var head = new TextBlock { Text = group.Key, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, ToolsPanel.Children.Count == 0 ? 2 : 10, 0, 3) };
             head.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
@@ -99,7 +105,7 @@ public partial class MainWindow
     {
         foreach (var old in Shortcuts()) ButtonBar.Children.Remove(old);
         int at = ButtonBar.Children.IndexOf(ToolsButton) + 1;
-        foreach (var item in _settings.ToolShortcuts.Select(id => Box.FirstOrDefault(t => t.Id == id)).OfType<BoxItem>())
+        foreach (var item in _settings.ToolShortcuts.Select(id => Box.FirstOrDefault(t => t.Id == id && Has(t))).OfType<BoxItem>())
             ButtonBar.Children.Insert(at++, BoxElement(item, inMenu: false));
         KeepFirewallViews();
     }

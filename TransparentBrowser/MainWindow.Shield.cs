@@ -78,6 +78,7 @@ public partial class MainWindow
     private void PrivacyMenu_Opened(object sender, RoutedEventArgs e)
     {
         var page = _browser?.CoreWebView2?.Source;
+        TorPageItem.Visibility = Tor.Program is null ? Visibility.Collapsed : Visibility.Visible;
         ShieldSiteItem.IsEnabled = _settings.FingerprintShield && IsWebUri(page ?? "") && !StartPage.Is(page);
         ShieldSiteItem.IsChecked = ShieldSiteItem.IsEnabled && _settings.IsShieldOff(page);
     }

@@ -13,6 +13,7 @@ public partial class MainWindow
 
     private void OfferTor(CoreWebView2 core, CoreWebView2ContextMenuRequestedEventArgs args)
     {
+        if (Tor.Program is null) return; // Niet gekozen, dan ook niet aanbieden.
         var target = args.ContextMenuTarget;
         var link = target.HasLinkUri ? target.LinkUri : null;
         if (target.IsEditable || target.HasSelection && link is null) return;

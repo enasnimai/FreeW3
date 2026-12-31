@@ -46,8 +46,7 @@ public partial class MainWindow
             await StartBrowserAsync();
         });
         if (_leaving) return;
-        await AddChosenAsync(choice);
-        if (_leaving) return;
+        AddChosen(choice);
         if (check) await OpenScanAsync();
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();

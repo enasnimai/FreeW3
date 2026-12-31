@@ -139,7 +139,7 @@ public partial class AiPage : UserControl
         _editing = link;
         var from = link ?? new AiLink { Maker = "claude" };
         MakerBox.SelectedItem = MakerBox.Items.Cast<Option>().First(o => o.Id == from.Maker);
-        AddressBox.Text = from.Address;
+        OwnAddressBox.Text = from.Address;
         KeyBox.Clear();
         ModelBox.ItemsSource = null;
         ModelBox.Text = from.Model;
@@ -173,7 +173,7 @@ public partial class AiPage : UserControl
     private AiLink Read(bool complete)
     {
         var maker = ChosenMaker;
-        var address = maker == AiMaker.Own ? AiClient.CleanAddress(AddressBox.Text) : "";
+        var address = maker == AiMaker.Own ? AiClient.CleanAddress(OwnAddressBox.Text) : "";
         var key = KeyBox.Password.Trim();
         if (key.Any(c => c is < '!' or > '~')) throw new FormatException("A key has no spaces or special letters. Copy it again.");
         bool same = _editing is not null && _editing.Maker == maker && _editing.Address == address;

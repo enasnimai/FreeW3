@@ -21,7 +21,7 @@
                     <ComboBox x:Name="MakerBox" Margin="0,4,0,0" AutomationProperties.Name="Service" SelectionChanged="Maker_Changed"/>
                     <StackPanel x:Name="AddressPart" Margin="0,10,0,0">
                         <TextBlock TextWrapping="Wrap" Text="Address, for example http://localhost:11434 for Ollama on this PC. It has to work like the API of OpenAI."/>
-                        <TextBox x:Name="AddressBox" Margin="0,4,0,0" AutomationProperties.Name="Address"/>
+                        <TextBox x:Name="OwnAddressBox" Margin="0,4,0,0" AutomationProperties.Name="Address"/>
                     </StackPanel>
                     <TextBlock x:Name="KeyText" Margin="0,10,0,0" TextWrapping="Wrap"/>
                     <DockPanel Margin="0,4,0,0">

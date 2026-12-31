@@ -76,8 +76,8 @@ Click (Id (Main) 'AiServicesButton'); sleep 3; Say "pagina: $([bool](Id (Main) '
 MuisOp (Id (Main) 'AddButton'); sleep 1; Say "zonder slot: $([bool](Dlg 'Set a lock first' 6))"; Vraag 'Set a lock first' '7'; Say "geen formulier: $(-not (Id (Main) 'KeyBox'))"
 Inst 'LockSetButton'; $w = DWin 'Lock on FreeW3'; sleep 6; Val $w 'FirstBox' 'paard batterij nietje lamp'; Val $w 'SecondBox' 'paard batterij nietje lamp'; Click (Id $w 'NextButton'); sleep 1; (Id $w 'KeptBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep 1; Click (Id $w 'NextButton'); sleep 8; Say "slot: $(Status)"
 Inst 'AiButton'; sleep 2; Click (Id (Main) 'AddButton'); sleep 1; Shot 'ai-formulier'
-Keus (Id (Main) 'MakerBox') 'Own address*'; Val (Main) 'AddressBox' 'http://ai.example.com'; Click (Id (Main) 'ModelsButton'); sleep 1; Say "onveilig adres: $(Tekst 'AiPageState')"
-Val (Main) 'AddressBox' 'localhost:11434'; Val (Main) 'KeyBox' 'sk-proef-123456'; Click (Id (Main) 'ModelsButton'); Say "lijst: $(Tot 'AiPageState' 'It works|Could|No |not')"
+Keus (Id (Main) 'MakerBox') 'Own address*'; Val (Main) 'OwnAddressBox' 'http://ai.example.com'; Click (Id (Main) 'ModelsButton'); sleep 1; Say "onveilig adres: $(Tekst 'AiPageState')"
+Val (Main) 'OwnAddressBox' 'localhost:11434'; Val (Main) 'KeyBox' 'sk-proef-123456'; Click (Id (Main) 'ModelsButton'); Say "lijst: $(Tot 'AiPageState' 'It works|Could|No |not')"
 Val (Main) 'ModelBox' 'proef:8b'; Val (Main) 'QuestionsBox' '5'; Val (Main) 'EuroBox' '1,50'; Click (Id (Main) 'SaveButton'); sleep 1; Say "euro zonder prijs: $(Tekst 'AiPageState')"
 Val (Main) 'PriceInBox' '2'; Val (Main) 'PriceOutBox' '10'; Shot 'ai-ingevuld'; Click (Id (Main) 'SaveButton'); sleep 2; Say "bewaard: $(Tekst 'AiPageState')"; Say "teller op de kaart: $(Tekst 'AiMeter')"; Shot 'ai-kaart'
 Say "sleutel op schijf leesbaar: $([bool](Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | ? { $_.Length -lt 5MB } | ? { try { [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($_.FullName)).Contains('sk-proef-123456') } catch { $false } })) bestand=$(Test-Path "$data\ai.dat")"

@@ -41,7 +41,7 @@ public partial class MainWindow
     /// <summary>Geeft de engine het echt niet, dan vragen we de pagina wat er op die plek staat.</summary>
     private static async Task<string> SourceAtAsync(CoreWebView2 core, System.Drawing.Point spot)
     {
-        try { return JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync($"(()=>{{const e=document.elementFromPoint({spot.X}/devicePixelRatio,{spot.Y}/devicePixelRatio);return e&&(e.currentSrc||e.src)||''}})()")) ?? ""; }
+        try { return JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync($"(()=>{{const e=document.elementFromPoint({spot.X}/devicePixelRatio,{spot.Y}/devicePixelRatio);return e&&/^(IMG|VIDEO|AUDIO|INPUT)$/.test(e.tagName)&&(e.currentSrc||e.src)||''}})()")) ?? ""; }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException or JsonException) { return ""; }
     }
 

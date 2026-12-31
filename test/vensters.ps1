@@ -66,8 +66,8 @@ Inst 'LockSetButton'; $w = DWin 'Lock on FreeW3'; sleep 6; Val $w 'FirstBox' 'pa
 Say '== op slot met een open vraag'
 Click (Nm (Main) 'Settings'); sleep 2; Vink 'SuggestBox'; Sluit; Say "open vraag: $([bool](Vraagt))"
 $w = $null; for ($i = 0; $i -lt 40 -and -not $w; $i++) { sleep 5; $w = DWin 'FreeW3 is locked' 1 }; Say "slot gevallen: $([bool]$w)"; Shot 've-slot'
-Say "achter het slot: vraag zichtbaar=$([bool](Vraagt)) instellingen zichtbaar=$([bool](DWin 'Settings' 1)) hoofdvenster zichtbaar=$([bool](Main))"
-Open1 $w 'SecretBox' 'paard batterij nietje lamp'; Say "terug: vraag=$([bool](Vraagt)) instellingen=$([bool](DWin 'Settings' 2))"; Shot 've-terug'
+Say "achter het slot: vraag zichtbaar=$([bool](Vraagt)) instellingen zichtbaar=$([bool](DWin 'Settings' 1)) hoofdvenster zichtbaar=$([bool](Win 'FreeW3 Browser*'))"
+MuisOp (Id $w 'SecretBox'); Open1 $w 'SecretBox' 'paard batterij nietje lamp'; Say "terug: vraag=$([bool](Vraagt)) instellingen=$([bool](DWin 'Settings' 2))"; Shot 've-terug'
 MuisOp (Id $A::RootElement '2'); sleep 1; Say "geannuleerd: vraag=$([bool](Vraagt)) instellingen=$([bool](DWin 'Settings' 2))"
 Sluit; MuisOp (Id $A::RootElement '6'); sleep 3; Say "bewaard en dicht: vraag=$([bool](Vraagt)) instellingen=$([bool](DWin 'Settings' 2)) hoofdvenster bruikbaar=$((Main).Current.IsEnabled)"
 Click (Id (Main) 'LockButton'); $w = DWin 'FreeW3 is locked' 20; [void]$w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); sleep 2; Say "zonder hoofdvenster: $((Vraagt).Current.Name)"; Shot 've-los'

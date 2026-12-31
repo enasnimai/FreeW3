@@ -111,8 +111,9 @@ public static class AiMeter
 public sealed class AiBook(string path)
 {
     public List<AiLink> Links { get; } = Secrets.Vault is null ? [] : Secrets.Load<List<AiLink>>(path, out _) ?? [];
-    /// <summary>Koppelingen waar een vraag loopt: eentje tegelijk, anders gaan er samen meer over de grens dan je koos.</summary>
-    public HashSet<string> Waiting { get; } = [];
+    /// <summary>Koppelingen waar een vraag loopt: eentje tegelijk, anders gaan er samen meer over de grens dan je koos.
+    /// Van het hele programma: na een ander slot is er een nieuw boek, maar de vraag loopt nog.</summary>
+    public static HashSet<string> Waiting { get; } = [];
     public AiLink? Find(string id) => Links.FirstOrDefault(l => l.Id == id);
 
     public void Save()

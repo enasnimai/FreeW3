@@ -11,3 +11,4 @@ TransparentBrowser/editor/office/zeta.js -text
 TransparentBrowser/terminal/xterm.js -text
 TransparentBrowser/translate/worker/bergamot-translator-worker.wasm -text
 TransparentBrowser/adblock/scriptlets.json -text
+TransparentBrowser/editor/paint/dist/bundle.js -text

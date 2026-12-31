@@ -20,7 +20,7 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - **Firewall** per site, type and port, which keeps websites away from your home network
 - **Translates pages on your own PC**; the text goes nowhere
 - **Downloads encrypted straight away** and a **lock** with password, USB key and recovery code
-- **Password vault** and **encrypted backups**, also to your own Nextcloud or WebDAV server (Google Drive and OneDrive are planned)
+- **Password vault** and **encrypted backups**, also to your own Nextcloud or WebDAV server, or to your Google Drive (OneDrive is planned)
 - **Fingerprint protection** and permissions per site
 - **18 network tools**, an **SSH terminal**, a pdf editor, torrents and IRC
 - **Checks programs** before you trust them, without starting them

@@ -85,7 +85,7 @@ Menu 'Torrents'; Val (Main) 'MagnetBox' "magnet:?xt=urn:btih:$hash"; Click (Id (
 $d = $null; for ($i = 0; $i -lt 60 -and -not $d; $i++) { sleep 4; $d = DWin 'Choose files' 1; if (-not $d) { $d = Kader 'Add torrent' 1 }; $x = (Lijst | select -First 1); if ($i % 5 -eq 0 -and $x) { Say "na $($i * 4) s: $((Id (Main) 'StateText').Current.Name -replace '\s+',' ')" }; if ($x -and ((Cellen 'List') -match 'debian')) { break } }
 Shot 'tv-magneet'; Say "lijst: $((Cellen 'List') -join ' | ')"
 foreach ($w in $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))) { Say "venster: $($w.Current.Name)" }
-$k = $A::RootElement.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'ChooseOk'))); if ($k) { Click $k; sleep 3 }
+$w = DWin 'Add torrent' 10; if ($w) { Click (Id $w 'OkButton'); sleep 3 }
 sleep 60; $rij = Lijst | select -First 1; $rij.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Tab 'TrackersTab'; Say "trackers: $((Cellen 'TrackerList') -join ' | ')"; Tab 'PeersTab'; Say "bronnen: $(@(Cellen 'PeerList').Count)"; Say "na een minuut: $((Cellen 'List') -join ' | ')"; Shot 'tv-bezig'
 
 Say '== rechtsklik en trackers'

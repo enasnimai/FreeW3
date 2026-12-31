@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.27.0
+- **Engine traffic, strictness:** choose how much FreeW3 blocks of what Microsoft's engine does by itself: Normal, Strict or Only what is needed. Engine updates and withdrawn certificates always stay open.
+- **ZetaOffice has its own address** inside FreeW3. It cannot reach other documents you have open.
+- An unexpected error in one button no longer closes FreeW3 with everything you have open. If it keeps going wrong, FreeW3 still stops.
+- **Messages and questions** now look like FreeW3 instead of old Windows. If the lock closes while a question or window is open, it disappears too, and comes back after unlocking.
+- **Calmer bars:** a button that is on now has a coloured icon and edge instead of a full colour. Full colour is only for something that needs you, such as an update.
+- **Settings in categories**, with a search box (Ctrl+F). The settings themselves have not changed.
+- **Update question at every start and unlock.** FreeW3 did not look again within ten minutes, waited for the whole download before asking, and did not try again when the VPN connected later.
+- **The AI you choose:** Claude, ChatGPT, Gemini, Copilot, Mistral, Grok, an AI at your own address such as Ollama, or none. Through the website with your own account, or with a key and the answer in FreeW3 itself. You can choose another AI per task, and set a limit per month in questions, euro or both. FreeW3 still only prepares a question; you send it.
+- **Layers and more for photos:** a button in the photo editor opens miniPaint inside FreeW3, with layers, masks, selections, brushes, a healing brush and many effects. It opens and saves Photoshop files, has no internet access, and leaves your original as it was.
+- **Traffic:** a blocked line now has a red label BLOCKED in front, also for what the engine does by itself. Before, those looked the same as allowed ones.
+- **Hide the Pro panel:** next to Detach there is now a button Hide. Pro stays on and keeps recording; a narrow bar on the right brings the panel back.
+- **Synology NAS** in Connections, for your encrypted backups, with the steps for your NAS. A NAS or Nextcloud on your home network is now reached directly, also with the VPN on. If it uses its own certificate, FreeW3 shows it, asks you once, and then refuses any other.
+- **First start:** FreeW3 opens the start page, and a small window in the corner shows the progress of the extra programs you chose in the installer. Before, it jumped to the Components tab.
+- **Tor Browser** only appears in the Toolbox and the menus once you have added it. You find it in Components.
+- **A connection you disconnected could come back** after a restart, because an old second copy stayed on your PC. That copy is now erased at the first start. If you disconnected a Nextcloud or WebDAV server before, look under Settings, Backup, Connections.
+- Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
+
 ## 0.26.1
 - **Torrents and the VPN, important:** requests to http and https trackers went around the VPN and showed the tracker your real IP address. They now go through the VPN, like everything else. If you used torrents with the VPN on, update now.
 - **Torrents find people through the VPN.** DHT and udp trackers now work through a WireGuard VPN, so a magnet link alone is enough. The free servers of Proton VPN block torrents; FreeW3 now tells you.

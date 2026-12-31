@@ -1,12 +1,12 @@
 <Window x:Class="TransparentBrowser.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Icon="app.ico" Title="Settings" Width="720" Height="760" MinWidth="520" MinHeight="400" WindowStartupLocation="CenterOwner">
+        Icon="app.ico" Title="Settings" Width="900" Height="700" MinWidth="680" MinHeight="400" WindowStartupLocation="CenterOwner">
     <Window.Resources>
         <Style x:Key="Head" TargetType="TextBlock">
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,18,0,8"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
         <Style x:Key="Note" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -20,104 +20,159 @@
             <Button DockPanel.Dock="Right" Content="Cancel" Width="110" Margin="0,0,8,0" IsCancel="True"/>
         </DockPanel>
         <TextBlock x:Name="MessageText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <DockPanel DockPanel.Dock="Left" Width="196" Margin="0,0,18,0">
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                <TextBox x:Name="FindBox" ToolTip="Find a setting (Ctrl+F)" AutomationProperties.Name="Find a setting" TextChanged="Find_Changed"/>
+                <TextBlock x:Name="FindHint" Text="Find a setting" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </Grid>
+            <ListBox x:Name="Categories" AutomationProperties.Name="Categories" BorderThickness="0" Background="Transparent" SelectionChanged="Category_Changed">
+                <ListBoxItem Content="General" AutomationProperties.AutomationId="CatGeneral"/>
+                <ListBoxItem Content="Look and downloads" AutomationProperties.AutomationId="CatLook"/>
+                <ListBoxItem Content="Websites" AutomationProperties.AutomationId="CatWebsites"/>
+                <ListBoxItem Content="Security" AutomationProperties.AutomationId="CatSecurity"/>
+                <ListBoxItem Content="Backup" AutomationProperties.AutomationId="CatBackup"/>
+                <ListBoxItem Content="AI" AutomationProperties.AutomationId="CatAi"/>
+                <ListBoxItem Content="Files and components" AutomationProperties.AutomationId="CatFiles"/>
+                <ListBoxItem Content="About and advanced" AutomationProperties.AutomationId="CatAbout"/>
+                <ListBoxItem Content="Everything" AutomationProperties.AutomationId="CatAll"/>
+            </ListBox>
+        </DockPanel>
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="0,0,16,0">
-                <TextBlock Text="Home page" Style="{StaticResource Head}" Margin="0,0,0,8"/>
-                <TextBlock Style="{StaticResource Note}" Text="Opens at startup, with the Home page button and in a new tab. You customize the built-in page there with the Customize button."/>
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Built-in page" Margin="8,0,0,0" Click="BuiltInHome_Click"/>
-                    <Button x:Name="CurrentHomeButton" DockPanel.Dock="Right" Content="Current page" Margin="8,0,0,0" Click="CurrentHome_Click"/>
-                    <TextBox x:Name="HomeBox" ToolTip="Empty: the built-in start page" AutomationProperties.Name="Home page"/>
-                </DockPanel>
-                <TextBlock Text="Import from Edge or Chrome" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Imports favorites, download folder, language, zoom and the choices for passwords and autofill. Your home page, adblock, VPN, privacy and Pro Mode stay as they are. Saved passwords and cookies are not read."/>
-                <StackPanel Orientation="Horizontal">
-                    <Button x:Name="ImportButton" Tag="Edge" Content="Import from Edge" Click="Import_Click"/>
-                    <Button x:Name="ImportChromeButton" Tag="Chrome" Content="Import from Chrome" Margin="8,0,0,0" Click="Import_Click"/>
+                <TextBlock x:Name="NothingText" Text="No setting matches. Try another word, or open about:config under About and advanced." TextWrapping="Wrap" Visibility="Collapsed"/>
+                <StackPanel x:Name="Sections">
+                    <StackPanel Margin="0,0,0,22" Tag="General">
+                        <TextBlock Text="Home page" Style="{StaticResource Head}" />
+                        <TextBlock Style="{StaticResource Note}" Text="Opens at startup, with the Home page button and in a new tab. You customize the built-in page there with the Customize button."/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Built-in page" Margin="8,0,0,0" Click="BuiltInHome_Click"/>
+                            <Button x:Name="CurrentHomeButton" DockPanel.Dock="Right" Content="Current page" Margin="8,0,0,0" Click="CurrentHome_Click"/>
+                            <TextBox x:Name="HomeBox" ToolTip="Empty: the built-in start page" AutomationProperties.Name="Home page"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="General">
+                        <TextBlock Text="Search" Style="{StaticResource Head}"/>
+                        <CheckBox x:Name="SuggestBox" Content="Show suggestions while you type (sends your text to the search engine)"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="General">
+                        <TextBlock Text="Default browser" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Windows does not let a program set this itself. The button opens the right screen; choose FreeW3 there for HTTP, HTTPS, .html and, if you like, .pdf. Links from other programs then open here in a tab."/>
+                        <Button x:Name="DefaultButton" Content="Choose default browser" HorizontalAlignment="Left" Click="Default_Click"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="General">
+                        <TextBlock Text="Import from Edge or Chrome" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Imports favorites, download folder, language, zoom and the choices for passwords and autofill. Your home page, adblock, VPN, privacy and Pro Mode stay as they are. Saved passwords and cookies are not read."/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="ImportButton" Tag="Edge" Content="Import from Edge" Click="Import_Click"/>
+                            <Button x:Name="ImportChromeButton" Tag="Chrome" Content="Import from Chrome" Margin="8,0,0,0" Click="Import_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Look and downloads">
+                        <TextBlock Text="Display and downloads" Style="{StaticResource Head}"/>
+                        <DockPanel Margin="0,0,0,3">
+                            <TextBlock Text="FreeW3 appearance" Width="190" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ThemeBox" AutomationProperties.Name="Appearance">
+                                <ComboBoxItem Content="Dark"/><ComboBoxItem Content="Same as Windows"/><ComboBoxItem Content="Light"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <CheckBox x:Name="RestoreBox" Content="At startup, open the tabs of last time" ToolTip="The list is stored encrypted. Not in Privacy, and not if you erase everything on exit."/>
+                        <CheckBox x:Name="BasicsBox" Content="IT basics: show short tips above the page" Margin="0,0,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <TextBlock Text="Website colors" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SchemeBox" Grid.Column="1" Margin="0,3">
+                                <ComboBoxItem Content="Same as FreeW3"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="Dark"/>
+                            </ComboBox>
+                            <TextBlock Text="Default zoom (%)" Grid.Row="1" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ZoomBox" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
+                            <TextBlock Text="Language (e.g. en-GB)" Grid.Row="2" VerticalAlignment="Center"/>
+                            <TextBox x:Name="LanguageBox" Grid.Row="2" Grid.Column="1" Margin="0,3" ToolTip="Empty: the Windows language"/>
+                            <TextBlock Text="Download folder" Grid.Row="3" VerticalAlignment="Center"/>
+                            <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,3">
+                                <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="Folder_Click"/>
+                                <TextBox x:Name="DownloadBox" ToolTip="Empty: the normal Downloads folder"/>
+                            </DockPanel>
+                            <TextBlock Text="User-Agent" Grid.Row="4" VerticalAlignment="Center"/>
+                            <TextBox x:Name="AgentBox" Grid.Row="4" Grid.Column="1" Margin="0,3" ToolTip="Empty: Edge's own"/>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Websites">
+                        <TextBlock Text="Websites" Style="{StaticResource Head}"/>
+                        <StackPanel x:Name="Toggles"/>
+                        <CheckBox x:Name="ThirdPartyBox" Content="Block third-party cookies" ToolTip="You make exceptions per site with the Cookies button."/>
+                        <CheckBox x:Name="ShieldBox" Content="Fingerprint protection" ToolTip="Every page sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. Background scripts (workers) still see the real values. If a site does not work, turn it off there: right-click the Privacy button."/>
+                        <CheckBox x:Name="SignalsBox" Content="Ask sites not to track you" ToolTip="Sends 'Do Not Track' and 'Global Privacy Control'. Few browsers do, so it also makes you easier to recognize."/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Security">
+                        <TextBlock Text="Lock and encryption" Style="{StaticResource Head}"/>
+                        <TextBlock x:Name="LockText" Style="{StaticResource Note}"/>
+                        <WrapPanel>
+                            <Button x:Name="LockSetButton" Margin="0,0,8,8" Click="LockSet_Click"/>
+                            <Button x:Name="LockRemoveButton" Content="Remove lock" Margin="0,0,8,8" Click="LockRemove_Click"/>
+                        </WrapPanel>
+                        <StackPanel x:Name="LockOptions">
+                            <CheckBox x:Name="UsbLockBox" Content="Lock as soon as I remove the USB key"/>
+                            <DockPanel Margin="0,3,0,0" HorizontalAlignment="Left"><TextBlock Text="Lock after this many minutes without keyboard or mouse (0 is never)" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBox x:Name="IdleBox" Width="60"/></DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Security">
+                        <TextBlock Text="Container" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Downloads stay encrypted inside FreeW3 and open in FreeW3 itself. They only reach your PC when you export them. While downloading, the file is briefly unencrypted in FreeW3's folder."/>
+                        <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3"/>
+                        <CheckBox x:Name="WindowsAppsBox" Content="Windows apps may open files from FreeW3 (not recommended)" Click="WindowsApps_Click"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Security">
+                        <TextBlock Text="Malware" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Have this PC checked with a fresh scanner from Microsoft, or outside Windows."/>
+                        <Button x:Name="ScanPcButton" Content="Check this PC" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ScanPc_Click"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Backup">
+                        <TextBlock Text="Backup" Style="{StaticResource Head}"/>
+                        <TextBlock x:Name="BackupText" Style="{StaticResource Note}"/>
+                        <WrapPanel>
+                            <Button x:Name="BackupButton" Content="Make backup" Margin="0,0,8,8" Click="Backup_Click"/>
+                            <Button x:Name="RestoreButton" Content="Restore backup" Margin="0,0,8,8" Click="Restore_Click"/>
+                            <Button x:Name="ConnectionsButton" Content="Connections: Google Drive, OneDrive, Nextcloud, Synology" Margin="0,0,8,8" Click="Connections_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="AI">
+                        <TextBlock Text="AI" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Choose who explains pages, traffic and files: Claude, ChatGPT, Gemini, Copilot, Mistral, Grok, an AI at your own address such as Ollama, or none. FreeW3 only prepares a question; you send it yourself."/>
+                        <Button x:Name="AiButton" Content="AI services" HorizontalAlignment="Left" Click="Ai_Click"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="Files and components">
+                        <TextBlock Text="Files and components" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Ctrl+O opens a file from your PC. Viewing and editing pdf is built in; add ZetaOffice for Word, Excel and PowerPoint, and VLC for more video formats."/>
+                        <Button x:Name="ComponentsButton" Content="Add or manage ZetaOffice, VLC and more" HorizontalAlignment="Left" Click="Components_Click"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="About and advanced">
+                        <TextBlock Text="About" Style="{StaticResource Head}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="About FreeW3" Click="About_Click"/>
+                            <Button Content="IT basics" Margin="8,0,0,0" Click="Basics_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="About and advanced">
+                        <TextBlock Text="Log" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Starting, stopping, crashes, updates, VPN and errors, for 14 days. Windows also keeps it, in a separate FreeW3 log under Applications and Services Logs. Visited addresses are not included; for a load error, only the name of the site is in the file. With Privacy on, nothing is written."/>
+                        <CheckBox x:Name="LogBox" Content="Keep a log" Margin="0,0,0,6"/>
+                        <WrapPanel>
+                            <Button x:Name="LogViewButton" Content="View log" Margin="0,0,8,8" Click="LogView_Click"/>
+                            <Button x:Name="LogClearButton" Content="Erase log files" Margin="0,0,8,8" Click="LogClear_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="About and advanced">
+                        <TextBlock Text="All settings" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Every setting by name, including those of the engine. You can also open this by typing about:config in the address bar."/>
+                        <Button x:Name="ConfigButton" Content="Open about:config" HorizontalAlignment="Left" Click="Config_Click"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,22" Tag="About and advanced">
+                        <TextBlock Text="Erase FreeW3 completely" Style="{StaticResource Head}"/>
+                        <TextBlock Style="{StaticResource Note}" Text="Removes the program and all your data from this PC. You first see what will go and must type a sentence."/>
+                        <Button x:Name="EraseButton" Content="Erase ME!" HorizontalAlignment="Left" Background="#C42B1C" Foreground="White" Click="Erase_Click"/>
+                    </StackPanel>
                 </StackPanel>
-                <TextBlock Text="Websites" Style="{StaticResource Head}"/>
-                <StackPanel x:Name="Toggles"/>
-                <CheckBox x:Name="ThirdPartyBox" Content="Block third-party cookies" ToolTip="You make exceptions per site with the Cookies button."/>
-                <CheckBox x:Name="ShieldBox" Content="Fingerprint protection" ToolTip="Every page sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. Background scripts (workers) still see the real values. If a site does not work, turn it off there: right-click the Privacy button."/>
-                <CheckBox x:Name="SignalsBox" Content="Ask sites not to track you" ToolTip="Sends 'Do Not Track' and 'Global Privacy Control'. Few browsers do, so it also makes you easier to recognize."/>
-                <TextBlock Text="Display and downloads" Style="{StaticResource Head}"/>
-                <DockPanel Margin="0,0,0,3">
-                    <TextBlock Text="FreeW3 appearance" Width="190" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="ThemeBox" AutomationProperties.Name="Appearance">
-                        <ComboBoxItem Content="Dark"/><ComboBoxItem Content="Same as Windows"/><ComboBoxItem Content="Light"/>
-                    </ComboBox>
-                </DockPanel>
-                <CheckBox x:Name="RestoreBox" Content="At startup, open the tabs of last time" ToolTip="The list is stored encrypted. Not in Privacy, and not if you erase everything on exit."/>
-                <CheckBox x:Name="BasicsBox" Content="IT basics: show short tips above the page" Margin="0,0,0,6"/>
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                    <TextBlock Text="Website colors" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="SchemeBox" Grid.Column="1" Margin="0,3">
-                        <ComboBoxItem Content="Same as FreeW3"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="Dark"/>
-                    </ComboBox>
-                    <TextBlock Text="Default zoom (%)" Grid.Row="1" VerticalAlignment="Center"/>
-                    <TextBox x:Name="ZoomBox" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
-                    <TextBlock Text="Language (e.g. en-GB)" Grid.Row="2" VerticalAlignment="Center"/>
-                    <TextBox x:Name="LanguageBox" Grid.Row="2" Grid.Column="1" Margin="0,3" ToolTip="Empty: the Windows language"/>
-                    <TextBlock Text="Download folder" Grid.Row="3" VerticalAlignment="Center"/>
-                    <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,3">
-                        <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="Folder_Click"/>
-                        <TextBox x:Name="DownloadBox" ToolTip="Empty: the normal Downloads folder"/>
-                    </DockPanel>
-                    <TextBlock Text="User-Agent" Grid.Row="4" VerticalAlignment="Center"/>
-                    <TextBox x:Name="AgentBox" Grid.Row="4" Grid.Column="1" Margin="0,3" ToolTip="Empty: Edge's own"/>
-                </Grid>
-                <TextBlock Text="Lock and encryption" Style="{StaticResource Head}"/>
-                <TextBlock x:Name="LockText" Style="{StaticResource Note}"/>
-                <WrapPanel>
-                    <Button x:Name="LockSetButton" Margin="0,0,8,8" Click="LockSet_Click"/>
-                    <Button x:Name="LockRemoveButton" Content="Remove lock" Margin="0,0,8,8" Click="LockRemove_Click"/>
-                </WrapPanel>
-                <StackPanel x:Name="LockOptions">
-                    <CheckBox x:Name="UsbLockBox" Content="Lock as soon as I remove the USB key"/>
-                    <DockPanel Margin="0,3,0,0" HorizontalAlignment="Left"><TextBlock Text="Lock after this many minutes without keyboard or mouse (0 is never)" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBox x:Name="IdleBox" Width="60"/></DockPanel>
-                </StackPanel>
-                <TextBlock Text="Backup" Style="{StaticResource Head}"/>
-                <TextBlock x:Name="BackupText" Style="{StaticResource Note}"/>
-                <WrapPanel>
-                    <Button x:Name="BackupButton" Content="Make backup" Margin="0,0,8,8" Click="Backup_Click"/>
-                    <Button x:Name="RestoreButton" Content="Restore backup" Margin="0,0,8,8" Click="Restore_Click"/>
-                    <Button x:Name="ConnectionsButton" Content="Connections: Google Drive, OneDrive, Nextcloud" Margin="0,0,8,8" Click="Connections_Click"/>
-                </WrapPanel>
-                <TextBlock Text="Malware" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Have this PC checked with a fresh scanner from Microsoft, or outside Windows."/>
-                <Button x:Name="ScanPcButton" Content="Check this PC" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ScanPc_Click"/>
-                <TextBlock Text="Container" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Downloads stay encrypted inside FreeW3 and open in FreeW3 itself. They only reach your PC when you export them. While downloading, the file is briefly unencrypted in FreeW3's folder."/>
-                <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3"/>
-                <CheckBox x:Name="WindowsAppsBox" Content="Windows apps may open files from FreeW3 (not recommended)" Click="WindowsApps_Click"/>
-                <TextBlock Text="Files and components" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Ctrl+O opens a file from your PC. Viewing and editing pdf is built in; add ZetaOffice for Word, Excel and PowerPoint, and VLC for more video formats."/>
-                <Button x:Name="ComponentsButton" Content="Add or manage ZetaOffice, VLC and more" HorizontalAlignment="Left" Click="Components_Click"/>
-                <TextBlock Text="Default browser" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Windows does not let a program set this itself. The button opens the right screen; choose FreeW3 there for HTTP, HTTPS, .html and, if you like, .pdf. Links from other programs then open here in a tab."/>
-                <Button x:Name="DefaultButton" Content="Choose default browser" HorizontalAlignment="Left" Click="Default_Click"/>
-                <TextBlock Text="Log" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Starting, stopping, crashes, updates, VPN and errors, for 14 days. Windows also keeps it, in a separate FreeW3 log under Applications and Services Logs. Visited addresses are not included; for a load error, only the name of the site is in the file. With Privacy on, nothing is written."/>
-                <CheckBox x:Name="LogBox" Content="Keep a log" Margin="0,0,0,6"/>
-                <WrapPanel>
-                    <Button x:Name="LogViewButton" Content="View log" Margin="0,0,8,8" Click="LogView_Click"/>
-                    <Button x:Name="LogClearButton" Content="Erase log files" Margin="0,0,8,8" Click="LogClear_Click"/>
-                </WrapPanel>
-                <TextBlock Text="About" Style="{StaticResource Head}"/>
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="About FreeW3" Click="About_Click"/>
-                    <Button Content="IT basics" Margin="8,0,0,0" Click="Basics_Click"/>
-                </StackPanel>
-                <TextBlock Text="Search" Style="{StaticResource Head}"/>
-                <CheckBox x:Name="SuggestBox" Content="Show suggestions while you type (sends your text to the search engine)"/>
-                <TextBlock Text="All settings" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Every setting by name, including those of the engine. You can also open this by typing about:config in the address bar."/>
-                <Button x:Name="ConfigButton" Content="Open about:config" HorizontalAlignment="Left" Click="Config_Click"/>
-                <TextBlock Text="Erase FreeW3 completely" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Removes the program and all your data from this PC. You first see what will go and must type a sentence."/>
-                <Button x:Name="EraseButton" Content="Erase ME!" HorizontalAlignment="Left" Background="#C42B1C" Foreground="White" Click="Erase_Click"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

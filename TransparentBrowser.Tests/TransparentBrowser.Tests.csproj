@@ -10,6 +10,7 @@
     <Compile Include="..\TransparentBrowser\Log.cs" />
     <Compile Include="..\TransparentBrowser\ListOrder.cs" />
     <Compile Include="..\TransparentBrowser\Subtitles.cs" />
+    <Compile Include="..\TransparentBrowser\Stumble.cs" />
     <Compile Include="..\TransparentBrowser\OpenRequest.cs" />
     <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
     <Compile Include="..\TransparentBrowser\DocPage.cs" />
@@ -68,7 +69,9 @@
     <Compile Include="..\TransparentBrowser\StartPage.cs" />
     <Compile Include="..\TransparentBrowser\ExtensionPackage.cs" />
     <Compile Include="..\TransparentBrowser\EdgeImport.cs" />
-    <Compile Include="..\TransparentBrowser\ClaudeChat.cs" />
+    <Compile Include="..\TransparentBrowser\Ai.cs" />
+    <Compile Include="..\TransparentBrowser\HomeNet.cs" />
+    <Compile Include="..\TransparentBrowser\AiQuestion.cs" />
     <Compile Include="..\TransparentBrowser\EngineUpdater.cs" />
     <Compile Include="..\TransparentBrowser\ToolKit.cs" />
     <Compile Include="..\TransparentBrowser\NetTools.cs" />

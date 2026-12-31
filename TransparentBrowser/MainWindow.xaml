@@ -60,20 +60,33 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="TrafficRow">
-            <StackPanel ToolTip="{Binding Line}">
-                <TextBlock x:Name="Row" Text="{Binding Line}"/>
-                <TextBlock x:Name="Place" Text="{Binding Below}" Margin="74,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-            </StackPanel>
+            <Grid x:Name="Whole" ToolTip="{Binding Line}">
+                <Border x:Name="Tint" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" CornerRadius="3" Margin="-4,0" Visibility="Collapsed"/>
+                <DockPanel>
+                    <Border x:Name="Badge" DockPanel.Dock="Left" Width="60" Margin="0,1,8,1" CornerRadius="3" VerticalAlignment="Top">
+                        <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" Foreground="White"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock x:Name="Row" Text="{Binding Line}"/>
+                        <TextBlock x:Name="Place" Text="{Binding Below}" Margin="74,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Below}" Value=""><Setter TargetName="Place" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Denied}" Value="True">
+                    <Setter TargetName="Badge" Property="Background" Value="#C42B1C"/>
+                    <Setter TargetName="BadgeText" Property="Text" Value="BLOCKED"/>
+                    <Setter TargetName="Tint" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Blocked">
                     <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Kind}" Value="Firewall">
-                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-                </DataTrigger>
+                <!-- Reclame is vaak de helft van de lijst: wel hetzelfde etiket, maar niet alles rood. -->
                 <DataTrigger Binding="{Binding Kind}" Value="Ad">
-                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                    <Setter TargetName="Tint" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Edited">
                     <Setter TargetName="Row" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
@@ -149,7 +162,7 @@
                     <Button x:Name="HistoryButton" DockPanel.Dock="Right" Content="&#xE81C;" Style="{StaticResource Icon}" Margin="4,0,0,0" Click="History_Click"
                             ToolTip="History (Ctrl+H)" AutomationProperties.Name="History"/>
                     <Button x:Name="StrictModeButton" DockPanel.Dock="Right" Height="34" Padding="10,0" Margin="8,0,4,0" Click="ToggleStrictMode_Click"
-                            ToolTip="Basic: calm browsing. Pro: read everything along, with Claude, headers, DNS and network traffic next to the page.">
+                            ToolTip="Basic: calm browsing. Pro: read everything along, with AI, headers, DNS and network traffic next to the page.">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="BasicText" Text="Basic" VerticalAlignment="Center"/>
                             <Border x:Name="ProTrack" Width="30" Height="16" CornerRadius="8" Margin="9,0" Background="{DynamicResource ControlStrongFillColorDisabledBrush}">
@@ -164,7 +177,7 @@
                             ToolTip="Fill in or save password" AutomationProperties.Name="Passwords"/>
                     <Button x:Name="FavoriteButton" DockPanel.Dock="Right" Content="&#xE734;" Style="{StaticResource Icon}" Click="Favorite_Click"
                             ToolTip="Add this page to favorites or remove it" AutomationProperties.Name="Favorite"/>
-                    <Button DockPanel.Dock="Right" Content="Go" Width="50" Height="34" Style="{DynamicResource AccentButtonStyle}" Margin="6,0,4,0" Click="GoButton_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Go" Width="50" Height="34" Margin="6,0,4,0" ToolTip="Open (Enter)" Click="GoButton_Click"/>
                     <Button x:Name="SearchButton" DockPanel.Dock="Right" Height="34" Margin="6,0,0,0" Click="Search_Click" ToolTip="Choose search engine"/>
                     <Grid>
                         <TextBox x:Name="AddressBox" Height="34" VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown" TextChanged="AddressBox_TextChanged"/>
@@ -334,6 +347,10 @@
             <GridSplitter x:Name="TrafficSplitter" Grid.Column="1" Width="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           ResizeBehavior="PreviousAndNext" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Cursor="SizeWE" DragCompleted="Splitter_DragCompleted"
                           ToolTip="Drag to make the Pro panel narrower or wider" AutomationProperties.Name="Splitter"/>
+            <Button x:Name="ShowPanelButton" Grid.Column="2" Visibility="Collapsed" Padding="0" BorderThickness="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="ShowPanel_Click"
+                    ToolTip="Show the Pro panel" AutomationProperties.Name="Show the Pro panel">
+                <TextBlock Text="&#xE76B;" FontFamily="{DynamicResource IconFont}" FontSize="12"/>
+            </Button>
             <Border x:Name="TrafficPanel" Grid.Column="2" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Padding="10">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -341,35 +358,37 @@
                                 ToolTip="Back to Basic" AutomationProperties.Name="Back to Basic"/>
                         <Button x:Name="FloatButton" DockPanel.Dock="Right" Content="Detach" Click="FloatButton_Click"
                                 ToolTip="This panel in its own window, for example on your second screen"/>
+                        <Button x:Name="HidePanelButton" DockPanel.Dock="Right" Content="Hide" Margin="0,0,4,0" Click="HidePanel_Click"
+                                ToolTip="Hide this panel and stay in Pro. A narrow bar on the right brings it back."/>
                         <Ellipse Width="10" Height="10" Margin="2,0,9,0" Fill="{DynamicResource AccentFillColorDefaultBrush}"/>
                         <TextBlock Text="Pro Mode" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <Border DockPanel.Dock="Top" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" CornerRadius="7" Margin="0,0,0,10">
                         <UniformGrid Rows="1">
-                            <RadioButton x:Name="ClaudeTab" Tag="claude" Content="Claude AI" GroupName="Panel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
+                            <RadioButton x:Name="AiTab" Tag="claude" Content="AI" GroupName="Panel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
                             <RadioButton x:Name="HeadersTab" Tag="headers" Content="Headers" GroupName="Panel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
                             <RadioButton x:Name="DnsTab" Tag="dns" Content="DNS" GroupName="Panel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
                             <RadioButton x:Name="TrafficTab" Tag="netwerk" Content="Traffic" GroupName="Panel" Style="{StaticResource PanelTab}" Checked="PanelTab_Checked"/>
                         </UniformGrid>
                     </Border>
                     <Grid>
-                    <DockPanel x:Name="ClaudePane" Visibility="Collapsed">
+                    <DockPanel x:Name="AiPane" Visibility="Collapsed">
                         <WrapPanel DockPanel.Dock="Top" Margin="-6,0,0,8">
-                            <Button Content="Summarize page" Tag="samenvatting" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Prepares the text of this page for Claude. You send it."/>
-                            <Button Content="Explain source" Tag="broncode" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Prepares the source code, without filled-in fields. You send it."/>
-                            <Button Content="How secure?" Tag="veiligheid" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Prepares the headers and security of this site. You send it."/>
+                            <Button x:Name="AskPageButton" Content="Summarize page" Tag="samenvatting" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Prepares the text of this page for the AI you chose. You send it."/>
+                            <Button x:Name="AskSourceButton" Content="Explain source" Tag="broncode" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Prepares the source code, without filled-in fields. You send it."/>
+                            <Button x:Name="AskSecurityButton" Content="How secure?" Tag="veiligheid" Margin="6,0,0,6" Click="AskPage_Click" ToolTip="Prepares the headers and security of this site. You send it."/>
+                            <Button x:Name="AiServicesButton" Content="&#xE713;" Style="{StaticResource Icon}" Width="32" Height="32" FontSize="13" Margin="6,0,0,6" Click="AiServices_Click" ToolTip="Choose another AI" AutomationProperties.Name="Choose another AI"/>
                         </WrapPanel>
-                        <Grid x:Name="ClaudeHost">
-                            <StackPanel x:Name="ClaudeIntro" VerticalAlignment="Center" Margin="16">
-                                <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,14"
-                                           Text="This opens claude.ai, with your own Claude account. Nothing is sent there until you click a button. A question about a page is prepared first; you send it yourself."/>
-                                <Button x:Name="OpenClaudeButton" Content="Open Claude" HorizontalAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Click="OpenClaude_Click"/>
+                        <Grid x:Name="AiHost">
+                            <StackPanel x:Name="AiIntro" VerticalAlignment="Center" Margin="16">
+                                <TextBlock x:Name="AiIntroText" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,14"/>
+                                <Button x:Name="OpenAiButton" HorizontalAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Click="OpenAi_Click"/>
                             </StackPanel>
                         </Grid>
                     </DockPanel>
                     <DockPanel x:Name="HeadersPane" Visibility="Collapsed">
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="Ask Claude" Tag="veiligheid" Margin="6,0,0,0" VerticalAlignment="Top" Click="AskPage_Click"/>
+                            <Button x:Name="AskHeadersButton" DockPanel.Dock="Right" Content="Ask AI" Tag="veiligheid" Margin="6,0,0,0" VerticalAlignment="Top" Click="AskPage_Click"/>
                             <Button x:Name="ExportHeadersButton" DockPanel.Dock="Right" Content="Export" Margin="6,0,0,0" VerticalAlignment="Top" Click="ExportHeaders_Click"/>
                             <TextBlock x:Name="HeadersTitle" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </DockPanel>
@@ -409,7 +428,7 @@
                         <Button x:Name="ClearFiltersButton" Content="Clear filters" Margin="0,0,6,4" Visibility="Collapsed" Click="ClearFilters_Click"/>
                         <Button x:Name="ExportButton" Content="Export ▾" Margin="0,0,6,4" Click="ExportTraffic_Click" ToolTip="Saves the lines you see now, or only the selected ones"/>
                         <Button Content="Clear" Margin="0,0,6,4" Click="ClearTraffic_Click" ToolTip="Clears the list. A running Pro session in the history then starts again too."/>
-                        <Button Content="Ask Claude" Margin="0,0,10,4" Click="AskClaude_Click" ToolTip="Prepares a question about the selected lines for Claude"/>
+                        <Button x:Name="AskTrafficButton" Content="Ask AI" Margin="0,0,10,4" Click="AskTraffic_Click" ToolTip="Prepares a question about the selected lines for the AI you chose"/>
                         <TextBlock x:Name="TrafficCount" Margin="0,0,0,4" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                     </WrapPanel>
                     <TextBox x:Name="TrafficDetail" DockPanel.Dock="Bottom" Height="200" Margin="0,8,0,0" IsReadOnly="True" Visibility="Collapsed" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12"

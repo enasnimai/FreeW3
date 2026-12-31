@@ -36,7 +36,18 @@ public abstract class Component(string root)
 
     public async Task<string> NewestAsync(HttpClient http, CancellationToken stop) { Introduce(http); return (await LatestAsync(http, stop)).Version; }
 
+    /// <summary>Er loopt al een poging. Twee tegelijk zouden elkaars map vervangen.</summary>
+    public bool Busy { get; private set; }
+
     public async Task InstallAsync(HttpClient http, IProgress<(string Text, double Part)> progress, CancellationToken stop)
+    {
+        if (Busy) throw new InvalidOperationException($"{Name} is already being added.");
+        Busy = true;
+        try { await PlaceAsync(http, progress, stop); }
+        finally { Busy = false; }
+    }
+
+    private async Task PlaceAsync(HttpClient http, IProgress<(string Text, double Part)> progress, CancellationToken stop)
     {
         Introduce(http);
         progress.Report(("Looking for the latest version…", 0));

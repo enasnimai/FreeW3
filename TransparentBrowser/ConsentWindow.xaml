@@ -10,7 +10,7 @@
                        Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
             <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Ask Claude" Margin="0,0,8,0" Click="Claude_Click" ToolTip="Opens a new chat on claude.ai with a question about this request"/>
+                <Button x:Name="AskButton" Content="Ask AI" Margin="0,0,8,0" Click="Ask_Click" ToolTip="Prepares a question about this request for the AI you chose. You send it yourself."/>
                 <Button Content="Continue without steps" Margin="0,0,8,0" Click="StepsOff_Click"
                         ToolTip="Lets this request and all waiting requests through, and stops asking. You keep reading along in Pro Mode."/>
                 <Button Content="Cancel / block" Width="170" Margin="0,0,8,0"

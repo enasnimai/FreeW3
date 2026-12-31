@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  FREEW3_STOP_ON_ERROR: "1" # Anders gaat FreeW3 verder na een onverwachte fout, en zien de tests ze niet.
+
 jobs:
   ui:
     strategy:
@@ -24,8 +27,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -o "$env:ProgramFiles\FreeW3"
@@ -111,25 +114,7 @@ jobs:
       # Twee versies met een proefsleutel: de oude werkt zichzelf bij naar de nieuwe.
       - if: ${{ contains(github.event.head_commit.message, '[beta]') || matrix.deel == 'deel3' }}
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          dotnet tool install --global wix --version 5.0.2
-          wix extension add --global WixToolset.UI.wixext/5.0.2
-          $env:FREEW3_PROEF = '1'; $k = powershell -NoProfile -ExecutionPolicy Bypass -Command "`$s = .\tools\sleutel-maken.ps1; `$s.prive; `$s.publiek"
-          $env:SIGNING_KEY = $k[0]; $publiek = $k[1]
-          $bewaard = Get-Content TransparentBrowser\update.json -Raw; $wxs = Get-Content installer\Product.wxs -Raw
-          @{ latest = 'http://localhost:8620/l/'; files = 'http://localhost:8620/f/v{version}/'; key = $publiek } | ConvertTo-Json | Set-Content TransparentBrowser\update.json
-          New-Item -ItemType Directory -Force update-proef\server\f\v0.98.0 | Out-Null
-          foreach ($v in '0.97.0','0.98.0') {
-            dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -p:Version=$v -o ".\update-proef\p$v" | Select-Object -Last 1
-            $wxs -replace 'Version="\d+\.\d+\.\d+"', "Version=`"$v`"" | Set-Content installer\Proef.wxs
-            wix build .\installer\Proef.wxs -ext WixToolset.UI.wixext -arch x64 -d PublishDir="$PWD\update-proef\p$v" -d IconFile="$PWD\TransparentBrowser\app.ico" -o ".\update-proef\$v.msi"
-            if ($LASTEXITCODE) { throw "wix $v" }
-          }
-          Move-Item update-proef\0.97.0.msi update-proef\oud.msi
-          .\tools\onderteken.ps1 -Msi update-proef\0.98.0.msi -Version 0.98.0 -Out update-proef\server\l
-          Move-Item update-proef\server\l\*.msi update-proef\server\f\v0.98.0\
-          [IO.File]::WriteAllText("$PWD\TransparentBrowser\update.json", $bewaard)
+        run: .\tools\proefversies.ps1
       - if: ${{ contains(github.event.head_commit.message, '[beta]') || matrix.deel == 'deel3' }}
         shell: powershell
         run: .\test\beta.ps1

@@ -26,7 +26,7 @@ public partial class MainWindow
 
     private async Task UploadAsync(string file, string name, CloudLink link, IProgress<double> progress, CancellationToken stop)
     {
-        using var http = CloudHttp() ?? throw new IOException("The VPN is on but not connected, so FreeW3 sends nothing.");
+        using var http = CloudHttp(link) ?? throw new IOException("The VPN is on but not connected, so FreeW3 sends nothing.");
         await new CloudClient(http, link, _cloudApps, () => Cloud.Save()).UploadAsync(file, name, progress, stop);
         link.LastBackup = DateTime.Now;
         Cloud.Save();

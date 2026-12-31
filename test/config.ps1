@@ -56,7 +56,7 @@ function Main { Win 'FreeW3 Browser*' }
 function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 
 $web = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8501/'); $l.Start(); while ($true) { $q = $l.GetContext(); $r = $q.Response; $r.ContentType = 'text/html'; $r.AddHeader('Cache-Control','no-store')

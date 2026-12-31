@@ -74,6 +74,7 @@ public sealed class BrowserSettings
     public bool ShowFavoritesBar { get; set; }
     public double TrafficWidth { get; set; } = 460;
     public bool TrafficFloating { get; set; }
+    public bool TrafficHidden { get; set; }
     public bool TrafficMaximized { get; set; }
     public double[]? TrafficBounds { get; set; }
     public EdgeOptions Edge { get; set; } = new();
@@ -132,6 +133,10 @@ public sealed class BrowserSettings
     public bool IrcSecure { get; set; } = true;
     /// <summary>De taal waarin je pagina's wilt lezen. Leeg: die van Windows.</summary>
     public string TranslateTo { get; set; } = "";
+    /// <summary>Welke AI: een dienst (via de website), het kenmerk van een koppeling, of "none".</summary>
+    public string AiDefault { get; set; } = "claude";
+    /// <summary>Per taak een andere AI. Wat er niet in staat, volgt de gewone keuze.</summary>
+    public Dictionary<string, string> AiTasks { get; set; } = new();
     public bool LockOnUsbRemoval { get; set; } = true;
     public int LockAfterMinutes { get; set; } = 15; // 0: nooit.
     public FirewallMode Firewall { get; set; }
@@ -153,6 +158,9 @@ public sealed class BrowserSettings
     /// <summary>Servers die je zelf blokkeerde of net toeliet voor de motor.</summary>
     public List<string> EngineBlocked { get; set; } = [];
     public List<string> EngineAllowed { get; set; } = [];
+    public string EngineStrictness { get; set; } = "Normal"; // Normal, Strict of Needed.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public EngineRules EngineRules => new(Enum.TryParse<EngineLevel>(EngineStrictness, out var level) && level is EngineLevel.Strict or EngineLevel.Needed ? level : EngineLevel.Normal, BlockTelemetry, Edge.SmartScreen, EngineBlocked, EngineAllowed);
     /// <summary>Sites met een gewone naam die op je thuisnetwerk staan en die je zelf opende.</summary>
     public List<string> HomeSites { get; set; } = [];
     public bool AutoUpdateApp { get; set; } = true; // Zoeken en vragen; installeren doe je zelf.

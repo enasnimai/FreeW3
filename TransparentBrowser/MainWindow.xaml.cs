@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         ShowShortcuts();
         StartHistory();
         StartLock();
+        AiChanged();
         EmptyWorkFolder();
         _downloadBarTimer.Tick += (_, _) => HideDownloadBar();
         _activeTimer.Tick += (_, _) => WatchActive();
@@ -121,6 +122,9 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Enter) Navigate(AddressBox.Text);
     }
+
+    /// <summary>Er ging iets onverwachts mis, maar alles staat nog open.</summary>
+    public void Stumbled() => StatusText.Text = "Something went wrong and that action stopped. Everything you have open is still here. Save your work; the details are in the log.";
 
     private static bool IsWebUri(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
@@ -208,7 +212,7 @@ public partial class MainWindow : Window
                 Body = text is null ? $"[not plain text or too large to show: {size:N0} bytes]"
                     : text.Length == 0 ? "(no request body)" : Redactor.Body(text),
                 BodyNote = text is null ? "Note: you do not see what is in this request, for example a file." : ""
-            }, original, AskClaude) { Owner = this };
+            }, original, AiFor("traffic") is null ? null : AskAboutRequests) { Owner = this };
             // Niet modaal: tabbladen en knoppen blijven bruikbaar terwijl dit ene verzoek wacht.
             (_consent, _consentTab) = (dialog, tab);
             ConsentButton.Visibility = Visibility.Visible;
@@ -265,7 +269,7 @@ public partial class MainWindow : Window
     private bool ApplyWithoutPrompt(BrowserTab tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e,
         string ruleKey, string method, string shownUrl, string detail)
     {
-        var decision = RequestPolicy.Decide(_permissions, ruleKey, _stepping && !tab.ForTool && !IsClaudeChat(tab, e.Request.Uri));
+        var decision = RequestPolicy.Decide(_permissions, ruleKey, _stepping && !tab.ForTool && !IsAiChat(tab, e.Request.Uri));
         if (decision == RequestDecision.Prompt) return false;
 
         if (decision == RequestDecision.BlockRemembered) Block(core, e, "Blocked by FreeW3");
@@ -322,12 +326,12 @@ public partial class MainWindow : Window
         return lines.Count == 0 ? "(no visible headers)" : string.Join(Environment.NewLine, lines);
     }
 
-    private void AddTraffic(string line, string detail = "", string headers = "")
+    private void AddTraffic(string line, string detail = "", string headers = "", bool stopped = false)
     {
         if (line.StartsWith("LIST-ERROR ", StringComparison.Ordinal)) Log.Warn(Log.Problem, line[11..]);
         Dispatcher.Invoke(() =>
         {
-            var entry = new TrafficEntry(DateTime.Now, line, detail, headers);
+            var entry = new TrafficEntry(DateTime.Now, line, detail, headers, stopped);
             if (ShowsPlaces && _placeOfHost.TryGetValue(entry.Host, out var place)) entry.Place = place;
             _traffic.Insert(0, entry);
             while (_traffic.Count > (_strictMode ? 2000 : 500)) _traffic.RemoveAt(_traffic.Count - 1);

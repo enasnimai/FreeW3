@@ -100,6 +100,8 @@ try {
     make(w, h, (c, n) => c.drawImage(step, 0, 0, n.width, n.height)); $('maat').click();
   };
 
+  $('lagen').onclick = () => { if (now === clean || confirm('What you changed here is not saved and does not go along. Open the original photo in the large editor?')) send({ pdf: 'lagen' }); };
+
   // ---- Bewaren ----
   const own = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', webp: 'image/webp' }[name.split('.').pop().toLowerCase()];
   $('soort').value = own ?? 'image/png';

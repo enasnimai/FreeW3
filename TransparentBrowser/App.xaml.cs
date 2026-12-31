@@ -20,7 +20,15 @@ public partial class App : Application
             Environment.Exit(0);
             return;
         }
-        DispatcherUnhandledException += (_, args) => Log.Error(Log.Crashed, $"FreeW3 has crashed.\n{args.Exception}");
+        var stumble = new Stumble();
+        bool strict = Environment.GetEnvironmentVariable("FREEW3_STOP_ON_ERROR") == "1"; // De tests willen elke fout zien.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            // Zonder venster is er niets om te redden: dan bleef er een onzichtbaar programma achter.
+            args.Handled = !strict && MainWindow is MainWindow { IsLoaded: true } && stumble.MayGoOn(args.Exception, DateTime.UtcNow);
+            Log.Error(args.Handled ? Log.Problem : Log.Crashed, $"{(args.Handled ? "Something went wrong. FreeW3 went on." : "FreeW3 has crashed.")}\n{args.Exception}");
+            if (args.Handled) (MainWindow as MainWindow)?.Stumbled();
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception ex && !Dispatcher.CheckAccess()) Log.Error(Log.Crashed, $"FreeW3 has crashed.\n{ex}"); };
         ListSort.Start();
         // Geen enkel venster hoger of breder dan het scherm.

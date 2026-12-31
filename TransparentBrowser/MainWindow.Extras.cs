@@ -18,6 +18,8 @@ public partial class MainWindow
         if (tab.Inner is PlayerPage player) player.Stop();
         if (tab.Inner is ScanPage scan) scan.Stop();
         if (tab.Inner is ConnectionsPage cloud) cloud.Stop();
+        if (tab.Inner is AiPage ai) ai.Stop();
+        if (tab.Inner is AiChatPage chat) chat.Stop();
         if (tab.Inner is IrcPage irc) irc.Stop();
         if (tab.Inner is SshPage ssh) ssh.Stop();
         if (tab.Inner is CheckPage check) _closingChecks.Add(check.CloseAsync());
@@ -82,7 +84,7 @@ public partial class MainWindow
     {
         ComponentsPage? page = null;
         async Task Close() { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) await CloseTabAsync(tab); }
-        page = new ComponentsPage([component], ComponentHttp, ShowDocBar, new(name, async () => { await open(); await Close(); }, stored is null ? null : () => ExportAsync([stored])));
+        page = new ComponentsPage([component], ComponentHttp, ComponentsChanged, new(name, async () => { await open(); await Close(); }, stored is null ? null : () => ExportAsync([stored])));
         await OpenInnerAsync(page, name);
         StatusText.Text = $"FreeW3 needs {component.Name} for {name}.";
     }
@@ -122,10 +124,12 @@ public partial class MainWindow
     private void StopDirect()
     {
         _updateStop.Cancel();
+        _prepareStop.Cancel();
         _signInStop?.Cancel();
         _addingLanguage?.Cancel();
         foreach (var tab in AllTabs) if (tab.Translation is { Online: not null } job) { job.Stop.Cancel(); job.Text = "Stopped, because the connection changed. Press Translate to go on."; }
-        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); (page as FavoritesPage)?.StopCare(); }
+        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); (page as FavoritesPage)?.StopCare(); (page as AiPage)?.Stop(); (page as AiChatPage)?.Stop(); }
+        _panelChat?.Stop();
     }
 
     private async Task RouteChangedAsync()

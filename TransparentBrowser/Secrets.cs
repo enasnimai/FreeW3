@@ -70,7 +70,11 @@ public static class Secrets
     {
         Exception? problem = null;
         intact = false;
-        foreach (var file in new[] { path, MirrorOf(path) })
+        bool doubled = IsDoubled(path);
+        if (!doubled)
+            // Tot 0.26 kwam er hier ook een tweede exemplaar bij, dat daarna niet meer meeging: een verbroken koppeling kwam zo terug.
+            try { File.Delete(MirrorOf(path)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        foreach (var file in doubled ? new[] { path, MirrorOf(path) } : [path])
         {
             if (!File.Exists(file)) continue;
             var data = Read(file); // Wel aanwezig maar bezet: een fout, want het tweede exemplaar kan ouder zijn.
@@ -78,7 +82,7 @@ public static class Secrets
             {
                 if (System.Text.Json.JsonSerializer.Deserialize<T>(Unprotect(data)) is not { } result) throw new InvalidDataException("The file is empty.");
                 intact = file == path;
-                if (intact) Mirror(path, data);
+                if (intact) { if (doubled) Mirror(path, data); }
                 else { Replace(path, data); Log.Warn(Log.Problem, $"{Path.GetFileName(path)} was restored from its second copy."); }
                 return result;
             }
@@ -91,7 +95,7 @@ public static class Secrets
 
     /// <summary>De losse bestanden met gegevens van jou. gevoelig: zonder slot houdt Windows ze versleuteld.</summary>
     private static IEnumerable<(string Path, bool Sensitive)> Files(string root) =>
-        new (string, bool)[] { ("settings.json", false), ("permissions.json", false), ("filters/eigen-filters.txt", false), ("geschiedenis.dat", true), ("downloads.dat", true), ("bestanden/index.dat", true), ("torrents/lijst.dat", true), ("tabbladen.dat", true), ("koppelingen.dat", true), ("vertaaldienst.dat", true), ("bladwijzers.dat", true), ("ssh.dat", true), ("vpn.dat", true), ("wachtwoorden.dat", true) }
+        new (string, bool)[] { ("settings.json", false), ("permissions.json", false), ("filters/eigen-filters.txt", false), ("geschiedenis.dat", true), ("downloads.dat", true), ("bestanden/index.dat", true), ("torrents/lijst.dat", true), ("tabbladen.dat", true), ("koppelingen.dat", true), ("ai.dat", true), ("vertaaldienst.dat", true), ("bladwijzers.dat", true), ("ssh.dat", true), ("vpn.dat", true), ("wachtwoorden.dat", true) }
             .Select(f => (System.IO.Path.Combine(root, f.Item1), f.Item2)).Where(f => File.Exists(f.Item1) || IsDoubled(f.Item1) && File.Exists(MirrorOf(f.Item1)));
 
     /// <summary>Het eerste exemplaar, of het tweede als dat weg of beschadigd is.</summary>

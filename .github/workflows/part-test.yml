@@ -9,14 +9,17 @@ on:
 permissions:
   contents: read
 
+env:
+  FREEW3_STOP_ON_ERROR: "1" # Anders gaat FreeW3 verder na een onverwachte fout, en zien de tests ze niet.
+
 jobs:
   part:
     if: ${{ contains(github.event.head_commit.message, '[') }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -o "$env:ProgramFiles\FreeW3"
@@ -25,6 +28,9 @@ jobs:
           Invoke-WebRequest "https://github.com/windtf/wireproxy/releases/download/v1.1.2/wireproxy_windows_amd64.tar.gz" -OutFile wireproxy.tar.gz
           if ((Get-FileHash wireproxy.tar.gz -Algorithm SHA256).Hash -ne "75c2fe17042014b2e98d7203cb839134244437cb1e19d8199daa1406db5906af") { throw "Unexpected wireproxy" }
           tar -xzf wireproxy.tar.gz -C "$env:ProgramFiles\FreeW3" wireproxy.exe
+      - if: ${{ contains(github.event.head_commit.message, '[beta]') }}
+        shell: pwsh
+        run: .\tools\proefversies.ps1
       - shell: powershell
         env:
           MESSAGE: ${{ github.event.head_commit.message }}

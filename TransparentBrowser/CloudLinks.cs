@@ -9,7 +9,7 @@ using System.Xml.Linq;
 
 namespace TransparentBrowser;
 
-public enum CloudKind { Google, OneDrive, WebDav }
+public enum CloudKind { Google, OneDrive, WebDav, Synology }
 
 public sealed record CloudFile(string Id, string Name, long Size, DateTime Changed)
 {
@@ -22,11 +22,16 @@ public sealed class CloudLink
 {
     public CloudKind Kind { get; set; }
     public string Account { get; set; } = "";
-    public string Address { get; set; } = ""; // Alleen WebDAV.
+    public string Address { get; set; } = ""; // Alleen WebDAV, ook bij Synology.
+    /// <summary>Het certificaat van een toestel in huis dat je zelf goedkeurde.</summary>
+    public string Pin { get; set; } = "";
     public string Secret { get; set; } = "";
     public DateTime Since { get; set; }
     public DateTime LastBackup { get; set; }
-    public string Name => Kind switch { CloudKind.Google => "Google Drive", CloudKind.OneDrive => "OneDrive", _ => "Nextcloud or WebDAV" };
+    public string Name => Kind switch { CloudKind.Google => "Google Drive", CloudKind.OneDrive => "OneDrive", CloudKind.Synology => "Synology NAS", _ => "Nextcloud or WebDAV" };
+    public bool IsDav => Kind is CloudKind.WebDav or CloudKind.Synology;
+    /// <summary>Een server in huis is niet langs de VPN te bereiken.</summary>
+    public bool AtHome => IsDav && Uri.TryCreate(Address, UriKind.Absolute, out var uri) && Firewall.IsLocal(uri.IdnHost);
 }
 
 /// <summary>De koppelingen, versleuteld bewaard. Zonder slot blijven ze niet staan.</summary>
@@ -133,7 +138,7 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, HttpContent? content, CancellationToken stop, Action<HttpRequestMessage>? more = null, bool check = true)
     {
         var request = new HttpRequestMessage(method, url) { Content = content };
-        if (link.Kind == CloudKind.WebDav) request.Headers.Authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{link.Account}:{link.Secret}")));
+        if (link.IsDav) request.Headers.Authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{link.Account}:{link.Secret}")));
         else
         {
             if (_access.Length == 0 || DateTime.UtcNow > _until)
@@ -145,7 +150,13 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
             request.Headers.Authorization = new("Bearer", _access);
         }
         more?.Invoke(request);
-        var answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
+        HttpResponseMessage answer;
+        try { answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop); }
+        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.SecureConnectionError)
+        {
+            throw new HttpRequestException(HttpRequestError.SecureConnectionError, link.Pin.Length > 0 ? "Your NAS shows another certificate than the one you approved. Did you renew it? Then disconnect and connect again. Otherwise something is wrong on your network."
+                : "The server has no certificate that is recognized.", ex);
+        }
         if (check) try { await CheckAsync(answer); } catch { answer.Dispose(); throw; }
         return answer;
     }
@@ -164,6 +175,20 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
 
     /// <summary>Alleen de naam van een Nextcloud is genoeg; de rest van het adres vullen we zelf aan.</summary>
     public static string DavAddress(string address, string user) => new Uri(address) is { AbsolutePath: "/" } uri ? $"{uri.GetLeftPart(UriPartial.Authority)}/remote.php/dav/files/{Uri.EscapeDataString(user)}" : address.TrimEnd('/');
+
+    /// <summary>Van 192.168.1.20 of nas.example.com en een gedeelde map naar het volledige adres. De WebDAV Server van Synology gebruikt poort 5006 voor https.</summary>
+    /// <returns>null als het adres niet kan.</returns>
+    public static string? SynologyAddress(string text, string folder)
+    {
+        text = text.Trim();
+        if (!text.Contains("://")) text = "https://" + text;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || DavProblem(text) is not null || uri.Fragment.Length > 0) return null;
+        // 5000 en 5001 zijn de poorten van de beheerpagina; daar zit geen WebDAV achter.
+        int port = uri.IsDefaultPort && !uri.Authority.EndsWith(":443", StringComparison.Ordinal) && !text.TrimEnd('/').EndsWith(":443", StringComparison.Ordinal) || uri.Port is 5000 or 5001 ? 5006 : uri.Port;
+        var parts = folder.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Any(p => p is "." or "..")) return null;
+        return $"https://{(uri.HostNameType == UriHostNameType.IPv6 ? uri.Host : uri.IdnHost)}:{port}/{string.Join('/', (parts.Length == 0 ? ["home"] : parts).Select(Uri.EscapeDataString))}";
+    }
 
     private string DavRoot => link.Address.TrimEnd('/') + "/" + Uri.EscapeDataString(DavFolder) + "/";
 
@@ -187,7 +212,7 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
     public async Task<List<CloudFile>> ListAsync(CancellationToken stop)
     {
         var found = new List<CloudFile>();
-        if (link.Kind == CloudKind.WebDav)
+        if (link.IsDav)
         {
             using var answer = await SendAsync(new("PROPFIND"), DavRoot, new StringContent("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>", Encoding.UTF8, "application/xml"), stop, r => r.Headers.Add("Depth", "1"));
             found = DavList(await answer.Content.ReadAsStringAsync(stop));
@@ -222,7 +247,7 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
     {
         await using var data = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
         long length = data.Length; // Na het versturen sluit .NET het bestand zelf.
-        if (link.Kind == CloudKind.WebDav)
+        if (link.IsDav)
         {
             // Eerst onder een andere naam: wat er half staat, ziet er nooit uit als een back-up.
             var part = DavRoot + Uri.EscapeDataString(name + ".part");

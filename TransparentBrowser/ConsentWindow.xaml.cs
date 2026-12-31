@@ -16,12 +16,13 @@ public partial class ConsentWindow : Window
     /// <summary>Dit verzoek toestaan en daarna niets meer vragen.</summary>
     public bool StopStepping { get; private set; }
 
-    private readonly Action<string> _askClaude;
+    private readonly Action<string>? _askAi;
 
-    public ConsentWindow(RequestPreview preview, EditableRequest original, Action<string> askClaude)
+    public ConsentWindow(RequestPreview preview, EditableRequest original, Action<string>? askAi)
     {
         InitializeComponent();
-        (_preview, _original, _askClaude) = (preview, original, askClaude);
+        (_preview, _original, _askAi) = (preview, original, askAi);
+        if (askAi is null) AskButton.Visibility = Visibility.Collapsed;
         ContextText.Text = $"METHOD   ({preview.Context})";
         ShowRequest();
     }
@@ -105,10 +106,10 @@ public partial class ConsentWindow : Window
     }
 
     // Altijd de gemaskeerde versie, ook tijdens het aanpassen.
-    private void Claude_Click(object sender, RoutedEventArgs e)
+    private void Ask_Click(object sender, RoutedEventArgs e)
     {
         WindowState = WindowState.Minimized; // Je antwoord kan wachten; terug via de knop in de browser of de taakbalk.
-        _askClaude(
+        _askAi?.Invoke(
         $"{_original.Method} {_preview.Url}\nType: {_preview.Context}\n\nHeaders:\n{_preview.Headers}\n\nContent:\n{_preview.Body}");
     }
 

@@ -87,7 +87,7 @@ public partial class MainWindow
 
     private static string SyncFile => Path.Combine(DataFolder, "bladwijzers.dat");
 
-    private FavoriteTools FavoriteHelp() => new(CloudHttp, () => { if (_settings.VpnEnabled && _route is null) return null; var http = VpnRoute.CreateHttpClient(_route, redirect: false); http.Timeout = Timeout.InfiniteTimeSpan; return http; },
+    private FavoriteTools FavoriteHelp() => new(() => CloudHttp(Cloud.Links.FirstOrDefault(l => l.Kind == CloudKind.WebDav)), () => { if (_settings.VpnEnabled && _route is null) return null; var http = VpnRoute.CreateHttpClient(_route, redirect: false); http.Timeout = Timeout.InfiniteTimeSpan; return http; },
         () => _settings.PrivacyEnabled ? null : Cloud.Links.FirstOrDefault(l => l.Kind == CloudKind.WebDav), () => _ = ShowConnectionsAsync("Connect your Nextcloud here first. After that you can sync your favorites."), SyncFile,
         async (name, html) => { using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)); await Files.AddAsync(data, name, "Favorites"); });
 

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace TransparentBrowser;
 
-/// <summary>De vraag aan Claude over een resultaat, en de regel waarmee Claude een volgend hulpmiddel voorstelt.</summary>
+/// <summary>De vraag aan een AI over een resultaat, en de regel waarmee die een volgend hulpmiddel voorstelt.</summary>
 public static partial class ToolAdvice
 {
     public static bool CanAsk(Tool tool) => tool.Inputs.All(i => i.Kind != InputKind.Password);
@@ -30,7 +30,7 @@ public static partial class ToolAdvice
     }
 
     /// <param name="masker">null: je koos er zelf voor om alles mee te sturen.</param>
-    /// <param name="followUp">In een lopende chat kent Claude de lijst al.</param>
+    /// <param name="followUp">In een lopende chat kent de AI de lijst al.</param>
     public static string BuildText(Tool tool, IReadOnlyDictionary<string, string> inputs, IReadOnlyList<ToolRow> rows, string status, Masker? masker, bool followUp)
     {
         var data = new StringBuilder();
@@ -69,7 +69,7 @@ public static partial class ToolAdvice
 
     private static string Quote(string value) => value.Any(c => c is ' ' or '"') ? $"\"{value.Replace("\"", "")}\"" : value;
 
-    // ---- De regel van Claude ----
+    // ---- De regel van de AI ----
 
     [GeneratedRegex("""\G\s+(?<key>[a-z]+)=(?:"(?<value>[^"]*)"|(?<value>[^\s"]*))""")] private static partial Regex Part();
 

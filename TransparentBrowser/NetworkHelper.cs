@@ -96,7 +96,7 @@ public static class NetworkHelper
         catch (Exception ex)
         {
             if (args[0] == ApplyArgument)
-                MessageBox.Show(ex.Message, "Network settings not changed", MessageBoxButton.OK, MessageBoxImage.Error);
+                System.Windows.MessageBox.Show(ex.Message, "Network settings not changed", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
     }

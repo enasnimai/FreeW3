@@ -1,0 +1,28 @@
+<UserControl x:Class="TransparentBrowser.AiChatPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="AiChatPage" AutomationProperties.Name="AI chat"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button x:Name="AgainButton" DockPanel.Dock="Right" Content="New chat" Margin="8,0,0,0" VerticalAlignment="Top" Click="Again_Click"/>
+            <StackPanel>
+                <TextBlock x:Name="WhoText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="MeterText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock x:Name="AiState" TextWrapping="Wrap" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite"/>
+            <DockPanel>
+                <Button x:Name="SendButton" DockPanel.Dock="Right" Content="Send" MinWidth="84" Margin="8,0,0,0" VerticalAlignment="Bottom" Style="{DynamicResource AccentButtonStyle}" Click="Send_Click"/>
+                <TextBox x:Name="AskBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220" MinHeight="36" VerticalScrollBarVisibility="Auto" PreviewKeyDown="Ask_KeyDown" TextChanged="Ask_Changed"
+                         ToolTip="Enter sends, Shift+Enter starts a new line" AutomationProperties.Name="Your question"/>
+            </DockPanel>
+        </StackPanel>
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" PreviewMouseWheel="Scroller_Wheel">
+            <StackPanel x:Name="Talk" Margin="0,0,12,0">
+                <TextBlock x:Name="EmptyText" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Text="Nothing is sent until you press Send. FreeW3 does not keep this chat: it is gone when you close it. An AI can be wrong; check what matters."/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

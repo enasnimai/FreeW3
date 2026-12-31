@@ -18,7 +18,7 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Een hulpmiddel of de geschiedenis in plaats van een website; dat overleeft een herstart van de motor.</summary>
     public System.Windows.FrameworkElement? Inner { get; init; }
     public ToolPage? Page => Inner as ToolPage;
-    public string Glyph => Page?.Tool.Icon ?? (Inner switch { HistoryPage => "\uE81C", CookiePage => "\uE8EC", FavoritesPage => "\uE728", FirewallPage => "\uEA18", ComponentsPage => "\uE74C", FilesPage => "\uE8B7", PlayerPage => "\uE768", TorrentPage => "\uE896", IrcPage => "\uE8BD", PasswordPage => "\uE8D7", SshPage => "\uE756", ConfigPage => "\uE9E9", FiltersPage => "\uE71C", RightsPage => "\uE8D7", ScanPage => "\uE9D9", ConnectionsPage => "\uE753", _ => "" });
+    public string Glyph => Page?.Tool.Icon ?? (Inner switch { HistoryPage => "\uE81C", CookiePage => "\uE8EC", FavoritesPage => "\uE728", FirewallPage => "\uEA18", ComponentsPage => "\uE74C", FilesPage => "\uE8B7", PlayerPage => "\uE768", TorrentPage => "\uE896", IrcPage => "\uE8BD", PasswordPage => "\uE8D7", SshPage => "\uE756", ConfigPage => "\uE9E9", FiltersPage => "\uE71C", RightsPage => "\uE8D7", ScanPage => "\uE9D9", ConnectionsPage => "\uE753", AiPage or AiChatPage => "\uE99A", _ => "" });
 
     /// <summary>Het eigen venster, als dit tabblad losgemaakt is.</summary>
     public TabWindow? Float { get; set; }
@@ -89,8 +89,8 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
         Waiting.Clear();
     }
 
-    /// <summary>Door "Vraag Claude" geopend.</summary>
-    public bool ForClaude { get; init; }
+    /// <summary>Geopend voor een vraag aan deze AI.</summary>
+    public AiMaker? Ai { get; set; }
 
     /// <summary>De laatste vraag voor dit tabblad; een nieuwere vervangt een die nog wacht.</summary>
     public int Question { get; set; }

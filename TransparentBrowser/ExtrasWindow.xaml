@@ -1,0 +1,19 @@
+<Window x:Class="TransparentBrowser.ExtrasWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Extra programs" Width="360" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" WindowStartupLocation="Manual">
+    <Border BorderThickness="1" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Padding="14,10,14,12">
+        <StackPanel>
+            <DockPanel>
+                <Button x:Name="HideButton" DockPanel.Dock="Right" Content="Hide" Margin="8,0,0,0" Click="Hide_Click" ToolTip="Goes on in the background. You find everything in the Toolbox, Components."/>
+                <TextBlock x:Name="ExtrasTitle" Text="Adding your extra programs" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+            <StackPanel x:Name="Rows" Margin="0,8,0,0"/>
+            <TextBlock x:Name="ExtrasState" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" Text="You can start browsing already."/>
+            <WrapPanel Margin="0,8,0,0">
+                <Button x:Name="StopButton" Content="Stop" Margin="0,0,8,0" Click="Stop_Click"/>
+                <Button x:Name="MoreButton" Content="Open Components" Visibility="Collapsed" Click="More_Click"/>
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</Window>

@@ -18,6 +18,9 @@ public partial class MainWindow
     private WireGuardTunnel? _tunnel;
     private VpnRoute? _route;
     private bool _engineRestartNeeded;
+    private readonly SemaphoreSlim _exclusiveGate = new(1, 1); // Eén ingreep op de motor tegelijk.
+    private readonly CancellationTokenSource _leaveStop = new(); // Breekt bij het sluiten lopende downloads af.
+    private static readonly TimeSpan EngineLimit = TimeSpan.FromMinutes(2); // Antwoordt de motor niet, dan mag dat het sluiten niet blijven tegenhouden.
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
@@ -42,8 +45,14 @@ public partial class MainWindow
             await UpdateFilterListsAsync(force: false);
             await StartBrowserAsync();
         });
-        await AddChosenAsync(choice);
-        if (check) await OpenScanAsync();
+        if (_leaving) return;
+        AddChosen(choice);
+        if (check)
+        {
+            var first = _tab;
+            await OpenScanAsync();
+            if (first is { IsClosed: false }) await ShowTabAsync(first); // Je begint op de startpagina; de controle staat klaar.
+        }
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();
         if (_browser is not null && _settings.AutoUpdateEngine && DateTime.UtcNow - _settings.LastEngineCheckUtc > TimeSpan.FromHours(24))
@@ -58,6 +67,13 @@ public partial class MainWindow
     private async Task StartBrowserAsync()
     {
         ReadTabs();
+        if (_tabs.Count == 0 && _waiting is [StartPage.Help])
+        {
+            // Vanuit het installatieprogramma: eerst gewoon de startpagina, met de uitleg klaar in het tabblad ernaast.
+            _waiting.Clear();
+            _tabs.Add(new BrowserTab(_settings.HomePage) { Title = StartPage.Is(_settings.HomePage) ? StartPage.TitleOf(_settings.HomePage) : new Uri(_settings.HomePage).Host });
+            _tabs.Add(new BrowserTab(StartPage.Help) { Title = StartPage.TitleOf(StartPage.Help) });
+        }
         if (_tabs.Count == 0 && _waiting.Count > 0)
         {
             ChoseSite(_waiting[0]);
@@ -113,7 +129,7 @@ public partial class MainWindow
         if (_settings.Edge.Language.Length > 0) options.Language = _settings.Edge.Language;
         try
         {
-            return await CoreWebView2Environment.CreateAsync(null, folder, options);
+            return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -122,8 +138,8 @@ public partial class MainWindow
             StatusText.Text = "Installing WebView2 Runtime…";
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromMinutes(5);
-            await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"));
-            return await CoreWebView2Environment.CreateAsync(null, folder, options);
+            await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"), _leaveStop.Token);
+            return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
         }
     }
 
@@ -152,13 +168,15 @@ public partial class MainWindow
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
         bool isolated = Checking;
-        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated) return;
+        bool busy = _exclusiveGate.CurrentCount == 0;
+        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated && !busy) return;
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
         foreach (var tab in AllTabs) tab.Shut();
         _consent?.Close();
         IsEnabled = false;
+        await FinishExclusiveAsync();
         StatusText.Text = "Erasing traces…";
         if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.
         await Task.WhenAny(ClearOnExitAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
@@ -364,7 +382,7 @@ public partial class MainWindow
         StatusText.Text = "Updating filter lists…";
         foreach (var url in _settings.FilterLists) AddTraffic($"BROWSER  GET     {url}");
         using var http = VpnRoute.CreateHttpClient(_route);
-        var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force);
+        var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force, _leaveStop.Token);
         _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
         foreach (var error in errors) AddTraffic($"LIST-ERROR {error}");
         StatusText.Text = $"Ad blocker: {_filters.NetworkCount:N0} blocking and {_filters.CosmeticCount:N0} hiding rules"
@@ -439,6 +457,7 @@ public partial class MainWindow
                 _route = _tunnel.Route;
             }
             Log.Info(Log.VpnOn, $"VPN connected ({(_settings.VpnMode == VpnMode.Proxy ? "proxy" : "WireGuard")}).");
+            LookOnceConnected();
             return true;
         }
         catch (Exception ex)
@@ -527,7 +546,7 @@ public partial class MainWindow
     /// <summary>Privacy gaat uit: alles wat daarin openstond, sluit. Wat er daarvoor open was, komt terug. De motor moet gestopt zijn.</summary>
     private void ClosePrivateTabs()
     {
-        static bool Leaves(BrowserTab tab) => tab.Inner is null or ToolPage or PlayerPage or IrcPage or SshPage; // Bestanden, Cookies, Torrents en zo tonen niets uit de sessie.
+        static bool Leaves(BrowserTab tab) => tab.Inner is null or AiChatPage or ToolPage or PlayerPage or IrcPage or SshPage; // Bestanden, Cookies, Torrents en zo tonen niets uit de sessie.
         foreach (var window in _floats.Where(f => Leaves(f.Tab)).ToList()) window.Close();
         foreach (var tab in _tabs.Where(Leaves).ToList())
         {
@@ -539,6 +558,7 @@ public partial class MainWindow
             if (DocPage.Of(tab.StartUrl) is { } document) DocPage.Remove(document);
         }
         _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
+        ClosePanelChat();
         HideDownloadBar(); // Daar kan nog een naam uit de privésessie staan.
         _history.Remove(_history.Entries.Where(e => e.Private).ToList());
         _closed.RemoveAll(t => t.Private);
@@ -573,7 +593,7 @@ public partial class MainWindow
                 "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await RunExclusiveAsync(async () =>
         {
-            await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
+            await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync().WaitAsync(EngineLimit); return true; });
             _history.Remove(_history.Entries.ToList());
             _settings.HomeSites = [];
             _ownSites.Clear();
@@ -680,10 +700,25 @@ public partial class MainWindow
     /// <summary>Voert één ingreep tegelijk uit en zet de knoppen zolang uit.</summary>
     private async Task RunExclusiveAsync(Func<Task> action)
     {
-        if (!MayLose(AllTabs)) return;
+        await _exclusiveGate.WaitAsync();
+        // Wat al gevraagd was voor het sluiten, loopt nog af; de vraag over niet-bewaarde wijzigingen is dan al gesteld.
+        try { if (_leaving || MayLose(AllTabs)) await RunAloneAsync(action); }
+        finally { _exclusiveGate.Release(); }
+    }
+
+    /// <summary>Voor het opruimen: wacht tot elke gevraagde ingreep klaar is en laat er daarna geen meer toe. Anders schrijft of start die er nog doorheen.</summary>
+    private async Task FinishExclusiveAsync()
+    {
+        _leaveStop.Cancel();
+        await _exclusiveGate.WaitAsync(); // Komt niet meer vrij.
+    }
+
+    private async Task RunAloneAsync(Func<Task> action)
+    {
         Button[] buttons = [AdBlockButton, VpnButton, VpnSettingsButton, PrivacyButton, EngineButton];
         foreach (var button in buttons) button.IsEnabled = false;
         try { await action(); }
+        catch (OperationCanceledException) when (_leaving) { }
         catch (Exception ex)
         {
             StatusText.Text = $"Failed: {ex.Message}";
@@ -717,17 +752,19 @@ public partial class MainWindow
 
     private static void SetToggle(Button button, string name, bool on, string extra = "")
     {
-        SetCaption(button, $"{name}: {(on ? "ON" : "OFF")}{extra}");
-        // Aan krijgt de accentkleur die in Windows gekozen is.
-        button.SetResourceReference(StyleProperty, on ? "AccentButtonStyle" : "DefaultButtonStyle");
+        SetCaption(button, $"{name}: {(on ? "ON" : "OFF")}{extra}", on);
+        // Aan is te zien aan het pictogram en de rand. Een volle kleur is voor knoppen die nu iets van je vragen.
+        button.SetResourceReference(StyleProperty, "DefaultButtonStyle");
+        if (on) button.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush"); else button.ClearValue(BorderBrushProperty);
     }
 
-    private static void SetCaption(Button button, string text)
+    private static void SetCaption(Button button, string text, bool on = false)
     {
         if (System.Windows.Automation.AutomationProperties.GetName(button) == text) return;
         System.Windows.Automation.AutomationProperties.SetName(button, text);
         var icon = new TextBlock { Text = (string)button.Tag, FontSize = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+        if (on) icon.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } } };
     }
 }

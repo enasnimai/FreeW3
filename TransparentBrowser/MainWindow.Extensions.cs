@@ -230,6 +230,7 @@ public partial class MainWindow
             case "config": await OpenConfigAsync(); return;
             case "log": await ShowLogAsync(); return;
             case "koppel": await ShowConnectionsAsync(); return;
+            case "ai": await ShowAiAsync(); return;
             case "scan": await OpenScanAsync(); return;
         }
         if (window.Components) { await OpenComponentsAsync(); return; }

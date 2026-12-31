@@ -186,17 +186,21 @@ public partial class MainWindow
     private async Task OpenComponentsAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage { Waiting: null }) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, .. Isolated.Version is null ? (Component[])[] : [Isolated]], ComponentHttp, ShowDocBar), "Components");
+        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, .. Isolated.Version is null ? (Component[])[] : [Isolated]], ComponentHttp, ComponentsChanged), "Components");
     }
 
-    /// <summary>Haalt op wat in het installatieprogramma aangevinkt is. Sluit je FreeW3 intussen, dan gaat het de volgende keer verder.</summary>
-    private async Task AddChosenAsync(SetupChoice choice)
+    private ExtrasWindow? _extras;
+
+    /// <summary>Haalt op wat in het installatieprogramma aangevinkt is, in een klein venster naast de startpagina. Sluit je FreeW3 intussen, dan gaat het de volgende keer verder.</summary>
+    private void AddChosen(SetupChoice choice)
     {
         var wanted = choice.Wanted(_settings.ExtrasDone);
         Component[] missing = [.. new Component[] { Zeta, Vlc, Office, Tor }.Where(c => wanted.Contains(c.Name) && c.Program is null)];
         if (missing.Length == 0) { Done(); return; }
-        await OpenComponentsAsync();
-        if (_tab?.Inner is ComponentsPage page) _ = AddAsync(page);
+        _extras = new ExtrasWindow(missing, ComponentHttp, ComponentsChanged, () => _ = OpenComponentsAsync()) { Owner = this };
+        _extras.Closed += (_, _) => _extras = null;
+        _extras.Show();
+        _ = AddAsync(_extras);
 
         void Done()
         {
@@ -204,7 +208,7 @@ public partial class MainWindow
             _settings.ExtrasDone = choice.Picked;
             _settings.Save();
         }
-        async Task AddAsync(ComponentsPage page) { if (await page.AddAsync([.. missing.Select(c => c.Name)])) Done(); }
+        async Task AddAsync(ExtrasWindow window) { if (await window.AddAsync()) Done(); }
     }
 
     // ---- Bewaren ----
@@ -244,6 +248,14 @@ public partial class MainWindow
     {
         name = FileKinds.CleanName(name);
         if (!own && document.Kind == FileKind.Pdf && name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) name = Path.GetFileNameWithoutExtension(name) + "-part.pdf";
+        if (document.Paint && own && (document.Stored is not null || _settings.Container && document.Target is null))
+        {
+            // De eerste keer een nieuw bestand, daarna steeds datzelfde. Het origineel blijft bestaan.
+            if (document.Copy is { } copy && Path.GetExtension(copy.File.Name) == Path.GetExtension(name)) await Files.ReplaceAsync(copy.File, new MemoryStream(data));
+            else document.Copy = (Files, await Files.AddAsync(new MemoryStream(data), name, document.Name));
+            StatusText.Text = $"Saved in FreeW3: {document.LoadedName}. You find it in Files.";
+            return true;
+        }
         // Wat uit de container komt, blijft erin. Met de container aan geldt dat ook voor wat van het web komt.
         if (document.Stored is { } stored && own)
         {
@@ -291,15 +303,35 @@ public partial class MainWindow
                 case "gewijzigd": tab.Unsaved = root.TryGetProperty("waarde", out var value) && value.ValueKind == JsonValueKind.True; break;
                 case "zip": int entry = Number("nummer"); Dispatcher.InvokeAsync(() => OpenFromZipAsync(document, entry)); break;
                 case "beeld": int step = Number("stap"); Dispatcher.InvokeAsync(() => OtherPicture(tab, document, step)); break;
-                case "claude":
+                case "lagen": Dispatcher.InvokeAsync(() => OpenLayersAsync(document)); break;
+                case "ai":
                     var text = Text("tekst");
-                    Dispatcher.InvokeAsync(() => FillClaude($"Explain in plain language what this file ({document.Name}) does. Say so clearly if there is anything dangerous or suspicious in it.\n\n```\n{text}\n```", null));
+                    Dispatcher.InvokeAsync(() => AskAi("file", AiQuestion.BuildFileText(document.Name, text)));
                     break;
                 case "vlc": Dispatcher.InvokeAsync(() => PlayAsync(document)); break;
                 case "media": Dispatcher.InvokeAsync(() => BrowserCannotPlayAsync(tab, document)); break;
             }
         }
         catch (JsonException) { }
+    }
+
+    /// <summary>Dezelfde foto in miniPaint, in een eigen tabblad.</summary>
+    private async Task OpenLayersAsync(OpenDocument document)
+    {
+        if (document.Kind != FileKind.Image || document.Paint) return;
+        try
+        {
+            OpenDocument copy;
+            if (document.Stored is { } stored) copy = new OpenDocument(Files, stored) { Paint = true };
+            else
+            {
+                using var data = new MemoryStream();
+                using (var from = document.Open()) await from.CopyToAsync(data);
+                copy = new OpenDocument(document.Name, data.ToArray()) { Paint = true, Target = document.Target, Folder = document.Folder };
+            }
+            if (await OpenTabAsync(null) is { } tab) Show(tab, copy);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { StatusText.Text = $"Could not open: {ex.Message}"; }
     }
 
     /// <summary>Heb je VLC, dan neemt die het vanzelf over. Anders staat er een knop.</summary>

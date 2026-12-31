@@ -86,7 +86,7 @@ Say '== fouten in het logboek'
 Go 'http://bestaat-niet.test/geheim?token=abc'; sleep 6; Say "status: $(Status)"
 $k = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ? { $_.CommandLine -like '*--type=renderer*' }; $k | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; sleep 4
 Say '== instellingen'
-Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1
 $b = Id $w 'LogViewButton'; $b.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern) 2>$null
 Shot 'instellingen'
 

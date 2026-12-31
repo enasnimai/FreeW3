@@ -1,0 +1,3 @@
+{
+  "ignorePatterns": "TransparentBrowser/editor/paint/dist/**\nTransparentBrowser/editor/paint/src/**\nTransparentBrowser/editor/paint/images/**\nTransparentBrowser/editor/monaco/**\nTransparentBrowser/pdfjs/**"
+}

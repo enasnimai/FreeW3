@@ -8,16 +8,19 @@
             <TextBlock TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="The browser engine comes from Microsoft and is closed. FreeW3 therefore passes its connections through its own gatekeeper: here you see every server it connects to and you can block it. The content stays encrypted, so FreeW3 cannot read what is said. Video calls (WebRTC) and Microsoft's installer do not pass here."/>
             <TextBlock x:Name="StateText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
             <WrapPanel Margin="0,8,0,0">
-                <CheckBox x:Name="TelemetryBox" Content="Block Microsoft usage data (telemetry)" Margin="0,0,20,0" Click="Telemetry_Click"/>
-                <CheckBox x:Name="EngineOnlyBox" Content="Only what no page asked for" IsChecked="True" Click="Filter_Click"/>
+                <TextBlock Text="Strictness" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="LevelBox" Width="200" Margin="0,0,20,0" SelectionChanged="Level_Changed" AutomationProperties.Name="Strictness"/>
+                <CheckBox x:Name="TelemetryBox" Content="Block Microsoft usage data (telemetry)" VerticalAlignment="Center" Margin="0,0,20,0" Click="Telemetry_Click"/>
+                <CheckBox x:Name="EngineOnlyBox" Content="Only what no page asked for" IsChecked="True" VerticalAlignment="Center" Click="Filter_Click"/>
             </WrapPanel>
+            <TextBlock x:Name="LevelText" TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" Margin="0,8,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
         <ListView x:Name="ContactList" Grid.Row="1" SelectionMode="Single" SelectionChanged="List_Changed" AutomationProperties.Name="Servers">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="Server" Width="290" DisplayMemberBinding="{Binding Host}"/>
                     <GridViewColumn Header="What" Width="330" DisplayMemberBinding="{Binding What}"/>
-                    <GridViewColumn Header="State" Width="110" DisplayMemberBinding="{Binding State}"/>
+                    <GridViewColumn Header="State" Width="140" DisplayMemberBinding="{Binding State}"/>
                     <GridViewColumn Header="Times" Width="60" DisplayMemberBinding="{Binding Times}"/>
                     <GridViewColumn Header="Received" Width="90" DisplayMemberBinding="{Binding Down}"/>
                     <GridViewColumn Header="Sent" Width="80" DisplayMemberBinding="{Binding Up}"/>
@@ -29,7 +32,7 @@
             <Button x:Name="BlockButton" Content="Block" MinWidth="110" Margin="0,0,8,0" IsEnabled="False" Click="Block_Click"/>
             <Button x:Name="RefreshButton" Content="Refresh" Margin="0,0,8,0" Click="Refresh_Click"/>
             <Button x:Name="ResetButton" Content="Undo my choices" Margin="0,0,8,0" Click="Reset_Click"/>
-            <Button x:Name="AskButton" Content="Ask Claude" Click="Ask_Click" ToolTip="Prepares a question on claude.ai: what is each server for, and what can be blocked? You send it yourself, and nothing is blocked for you."/>
+            <Button x:Name="AskButton" Content="Ask AI" Click="Ask_Click" ToolTip="Prepares a question for the AI you chose: what is each server for, and what can be blocked? You send it yourself, and nothing is blocked for you."/>
         </WrapPanel>
     </Grid>
 </UserControl>

@@ -53,6 +53,7 @@ public partial class ToolPage : UserControl
     }
 
     public Tool Tool => _tool;
+    public bool AsksAi { set => AskButton.Visibility = MaskBox.Visibility = value && ToolAdvice.CanAsk(_tool) ? Visibility.Visible : Visibility.Collapsed; }
     public Action? HelpAsked { get; init; }
 
     /// <summary>Wat je met één resultaat kunt doen, in het rechtermuismenu.</summary>
@@ -71,7 +72,7 @@ public partial class ToolPage : UserControl
     /// <summary>De privémodus stond aan toen dit begon.</summary>
     public bool StartedPrivate { get; set; }
 
-    /// <summary>Sommige hulpmiddelen tonen meteen iets, maar nooit met een voorstel van Claude erin.</summary>
+    /// <summary>Sommige hulpmiddelen tonen meteen iets, maar nooit met een voorstel van een AI erin.</summary>
     public void StartIfReady(bool hasProposal) { if (_tool.RunsAtOnce && !hasProposal) Start_Click(this, new RoutedEventArgs()); }
 
     public void Stop() => _stop?.Cancel();

@@ -87,7 +87,7 @@ public sealed class FilterListStore(string folder)
         urls.Any(u => !File.Exists(CachePath(u)) || DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(u)) > AgeOf(u));
 
     /// <returns>Foutmeldingen; de oude lijst blijft staan als een download mislukt.</returns>
-    public async Task<List<string>> UpdateAsync(IEnumerable<string> urls, HttpClient http, bool force = false)
+    public async Task<List<string>> UpdateAsync(IEnumerable<string> urls, HttpClient http, bool force = false, CancellationToken stop = default)
     {
         Directory.CreateDirectory(folder);
         var errors = new List<string>();
@@ -98,14 +98,14 @@ public sealed class FilterListStore(string folder)
             {
                 if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("only https is allowed");
-                var text = await http.GetStringAsync(url);
+                var text = await http.GetStringAsync(url, stop);
                 var start = text.TrimStart('\uFEFF', ' ', '\r', '\n');
                 if (!start.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase) && !(Trusted(url) && start.StartsWith('!') && text.Length > 1000))
                     throw new InvalidDataException("not a filter list");
                 await File.WriteAllTextAsync(CachePath(url) + ".tmp", text);
                 File.Move(CachePath(url) + ".tmp", CachePath(url), overwrite: true);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TaskCanceledException)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
             {
                 errors.Add($"{url}: {ex.Message}");
             }

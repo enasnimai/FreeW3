@@ -15,7 +15,6 @@ public partial class ComponentsPage : UserControl
     private readonly Func<HttpClient?> _http;
     private readonly Action _changed;
     private readonly WaitingFile? _waiting;
-    private readonly Dictionary<string, Func<Task<bool>>> _add = [];
     public WaitingFile? Waiting => _waiting;
 
     /// <param name="http">Een verbinding langs dezelfde weg als de browser, of null als de VPN aan staat maar niet verbonden is.</param>
@@ -33,15 +32,6 @@ public partial class ComponentsPage : UserControl
         if (waiting?.Export is not { } export) return;
         ExportButton.Visibility = Visibility.Visible;
         ExportButton.Click += async (_, _) => await export();
-    }
-
-    /// <summary>Voegt ze een voor een toe. False als er iets mislukt is: dan is een nieuwe poging nodig. Zelf stoppen of Windows geen toestemming geven telt als een keuze.</summary>
-    public async Task<bool> AddAsync(IReadOnlyList<string> names)
-    {
-        ExplainText.Text = $"FreeW3 now adds what you chose during installation: {string.Join(", ", names)}. You can keep browsing in another tab. {ExplainText.Text}";
-        bool all = true;
-        foreach (var name in names) all &= await _add[name]();
-        return all;
     }
 
     private Border Card(Component component)
@@ -72,20 +62,19 @@ public partial class ComponentsPage : UserControl
         }
 
         add.Click += async (_, _) => await AddAsync();
-        _add[component.Name] = AddAsync;
-        async Task<bool> AddAsync()
+        async Task AddAsync()
         {
-            if (busy is not null) return false; // Loopt al: de volgende start kijkt of het gelukt is.
+            if (busy is not null) return;
+            if (component.Busy) { Show($"{component.Name} is already being added in the small window."); return; }
             using var http = _http();
-            if (http is null) { Show("The VPN is on but not connected. Nothing is downloaded."); return false; }
+            if (http is null) { Show("The VPN is on but not connected. Nothing is downloaded."); return; }
             http.Timeout = Timeout.InfiniteTimeSpan;
             using var source = busy = new CancellationTokenSource();
             string? result = null;
-            bool failed = false;
             Show("Working…");
             try
             {
-                if (component.Version is { } now && now == await component.NewestAsync(http, source.Token)) { result = $"Version {now} is the latest."; return true; }
+                if (component.Version is { } now && now == await component.NewestAsync(http, source.Token)) { result = $"Version {now} is the latest."; return; }
                 await component.InstallAsync(http, new Progress<(string Text, double Part)>(p =>
                 {
                     if (busy is null) return;
@@ -97,12 +86,10 @@ public partial class ComponentsPage : UserControl
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or TimeoutException or Win32Exception)
             {
                 result = $"Could not add it: {ex.Message}";
-                failed = ex is not Win32Exception { NativeErrorCode: 1223 }; // 1223: toestemming geweigerd.
                 Log.Warn(Log.Problem, $"Component {component.Name}: {ex.Message}");
             }
             finally { busy = null; Show(result); _changed(); }
             if (_waiting is { } file && component.Program is not null && result is null) await file.Open();
-            return !failed;
         }
         stop.Click += (_, _) => busy?.Cancel();
         remove.Click += (_, _) =>

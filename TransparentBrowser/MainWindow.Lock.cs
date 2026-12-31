@@ -36,6 +36,9 @@ public partial class MainWindow
 
     private void Lock_Click(object sender, RoutedEventArgs e) => LockNow();
 
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+
     /// <summary>Alles uit beeld en stil. De pagina's blijven geladen; pas bij het sluiten gaat ook het profiel versleuteld naar schijf.</summary>
     private void LockNow()
     {
@@ -46,6 +49,10 @@ public partial class MainWindow
         var windows = Application.Current.Windows.Cast<Window>().Where(w => w.IsVisible).ToList();
         var quiet = Cores.Where(c => !c.IsMuted).ToList();
         foreach (var core in quiet) core.IsMuted = true;
+        // Een open vraag of dialoogvenster zou door Hide() stoppen met wachten op een antwoord. Buiten WPF om verborgen, gaat het na het openen gewoon verder.
+        var dialogs = windows.Where(w => w is not (MainWindow or TabWindow) && w != _trafficWindow).Select(w => new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h => h != IntPtr.Zero).ToList();
+        windows.RemoveAll(w => dialogs.Contains(new System.Windows.Interop.WindowInteropHelper(w).Handle));
+        foreach (var dialog in dialogs) ShowWindow(dialog, 0);
         foreach (var window in windows) window.Hide();
         bool closing = false;
         try
@@ -69,10 +76,11 @@ public partial class MainWindow
             else
             {
                 foreach (var window in windows) window.Show();
+                foreach (var dialog in dialogs) ShowWindow(dialog, 5);
                 foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
                 _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
                 _locked = false;
-                Activate();
+                if (dialogs.Count > 0) SetForegroundWindow(dialogs[^1]); else Activate();
             }
         }
         if (closing) return;
@@ -94,7 +102,7 @@ public partial class MainWindow
     private void ApplyVault(Vault vault)
     {
         Secrets.Vault = vault;
-        _cloud = null;
+        (_cloud, _ai) = (null, null);
         try
         {
             _history.Save();
@@ -109,12 +117,17 @@ public partial class MainWindow
     private void RemoveLock()
     {
         if (MessageBox.Show(this, "Remove the lock? History, settings and sign-ins will then be on this PC without your password again."
-            + (Passwords is { Logins.Count: > 0 } book ? $"\n\nThat also goes for the {book.Logins.Count} saved passwords: any program running under your Windows account can then read them." : "") + (Cloud.Links.Count > 0 ? "\n\nYour connections are disconnected. Your backups stay where they are." : ""), "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            + (Passwords is { Logins.Count: > 0 } book ? $"\n\nThat also goes for the {book.Logins.Count} saved passwords: any program running under your Windows account can then read them." : "") + (Cloud.Links.Count > 0 ? "\n\nYour connections are disconnected. Your backups stay where they are." : "") + (Ai.Links.Count > 0 ? "\n\nYour AI connections and their keys are erased." : ""), "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             Cloud.Links.Clear();
             Cloud.Save(); // Koppelingen bestaan alleen achter een slot.
             _cloud = null;
+            foreach (var link in Ai.Links.ToList()) { AiChoice.Forget(_settings, link.Id); Ai.Links.Remove(link); }
+            Ai.Save();
+            _ai = null;
+            _settings.Save();
+            AiChanged();
             Secrets.Convert(DataFolder, open: true);
             var device = Secrets.Vault!.Slot.DeviceData;
             Vault.Delete(VaultFile); // Mislukt dit, dan blijft het slot met zijn sleutel gewoon werken.

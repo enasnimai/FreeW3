@@ -62,7 +62,7 @@ function Main { Win 'FreeW3 Browser*' }
 function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 function Kies($naam) { $r = Lijst | ? { $_.Current.Name -eq $naam }; if (-not $r) { Say "FOUT $naam niet in de lijst"; return }; $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1 }
 function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 3 }
@@ -120,7 +120,7 @@ Say "cookie leesbaar terwijl FreeW3 draait (door Windows versleuteld): $(Lek $ko
 Go 'http://localhost:8504/geschiedenis-test'; sleep 3; Sluit; Say "mappen: $((Get-ChildItem $data).Name -join ', ')"; Say "geschiedenis leesbaar: $(Lek 'geschiedenis-test'); inhoud: $(Lek $geheim)"
 Say '== start met een link terwijl het slot erop zit'
 Start-Process $exe; $w = Slot; Open1 $w 'SecretBox' 'paard batterij nietje lamp'; sleep 15; Click (Id (Main) 'LockButton'); sleep 2; $w = Slot; [void]$w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); sleep 2
-$c1 = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'FreeW3 is locked')), (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))); $d = $A::RootElement.FindFirst($T::Descendants, $c1); if ($d) { MuisOp (Id $d '6') } else { Say 'FOUT geen vraag bij het slot' }
+$c1 = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'FreeW3 is locked')), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window))); $d = $A::RootElement.FindFirst($T::Descendants, $c1); if ($d) { MuisOp (Id $d '6') } else { Say 'FOUT geen vraag bij het slot' }
 $gezien = $false; for ($i = 0; $i -lt 60; $i++) { if (Win 'FreeW3 Browser*') { $gezien = $true }; if (-not (Get-Process FreeW3 -ErrorAction SilentlyContinue)) { break }; sleep -m 500 }; Say "vanuit het slot gesloten na $($i / 2) s; venster nog in beeld geweest: $gezien"
 Remove-Item C:\cont-log.txt; Start-Process $exe -ArgumentList '--open http://localhost:8504/link'; $w = Slot; Say "slot bij start: $([bool]$w)"; sleep 2; Say "niets geladen: $(-not (Test-Path C:\cont-log.txt))"; Open1 $w 'SecretBox' 'paard batterij nietje lamp'; sleep 15; Say "adres: $(Address); server zag: $((Get-Content C:\cont-log.txt) -join ' ; ')"
 Click (Id (Main) 'FilesButton'); sleep 3; Say "bestanden: $((Lijst | % { $_.Current.Name }) -join ' | ')"; Sluit

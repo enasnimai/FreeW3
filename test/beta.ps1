@@ -57,11 +57,11 @@ function Main { Win 'FreeW3 Browser*' }
 function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 
 
-function Kader($titel, $n = 40) { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $titel)), (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))); for ($i=0; $i -lt $n; $i++) { $d = $A::RootElement.FindFirst($T::Descendants, $c); if ($d) { return $d }; sleep -m 500 } }
+function Kader($titel, $n = 40) { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $titel)), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window))); for ($i=0; $i -lt $n; $i++) { $alle = @($A::RootElement.FindAll($T::Descendants, $c)); $d = $alle | ? { $kind = $_.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, '65535'))); $kind -and -not $_.FindFirst($T::Descendants, $c) } | select -First 1; if ($d) { return $d }; sleep -m 500 }; $alle | select -First 1 }
 function Vraag($titel, $knop) { $d = Kader $titel; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; MuisOp (El $d $A::AutomationIdProperty $knop); sleep 1 }
 function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 2 }
 function Wacht($w, $id, $patroon, $n = 120) { for ($i=0; $i -lt $n; $i++) { if (-not $w) { sleep 1; $w = Main; continue }; $x = Id $w $id; if ($x -and $x.Current.Name -match $patroon) { break }; sleep 1 }; "$($x.Current.Name)" }
@@ -69,7 +69,7 @@ function Bestanden { Click (Id (Main) 'FilesButton'); sleep 3 }
 New-Item -ItemType Directory -Force C:\stick | Out-Null; [IO.File]::WriteAllText('C:\stick\nota.txt', 'KROKODIL-4242')
 Say '== back-up maken'; Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[],"ShowFavoritesBar":true,"Favorites":[{"Title":"Voorbeeld","Url":"https://example.com/","Folder":"Werk"}]}'
 $p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6; Bestanden; Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' 'C:\stick\nota.txt'; sleep 2; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"
-Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'back-maken'
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; (Id $w 'CatAll').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'back-maken'
 Val $b 'PasswordBox' 'short'; Val $b 'AgainBox' 'short'; Click (Id $b 'GoButton'); sleep 1; Say "kort: $((Id $b 'MessageText').Current.Name)"
 Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Val $b 'AgainBox' 'Paard-batterij-Nietje8'; Click (Id $b 'GoButton'); sleep 1; Say "ongelijk: $((Id $b 'MessageText').Current.Name)"
 Val $b 'AgainBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Dialoog 'Where should the backup go?' 'C:\stick\proef.fw3back'; Say "status: $(Wacht (Main) 'StatusText' 'Backup made')"
@@ -89,7 +89,7 @@ if (Test-Path .\update-proef\server\l) {
   Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"IctBasics":false,"FilterLists":[],"ShowFavoritesBar":true,"Favorites":[{"Title":"Blijft","Url":"https://example.com/","Folder":""}]}'
   # Eerst een geknoeide beschrijving: die mag niets doen.
   $j = '.\update-proef\server\l\FreeW3-update.json'; $goed = [IO.File]::ReadAllBytes((Resolve-Path $j)); [IO.File]::WriteAllText((Resolve-Path $j), [Text.Encoding]::UTF8.GetString($goed).Replace('0.98.0','0.99.0')); $p = Start-Process $exe -PassThru; $g = Wacht (Main) 'StatusText' 'new FreeW3|is here' 150; Say "geknoeid na: $g $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Sluit
-  [IO.File]::WriteAllBytes((Resolve-Path $j), $goed); $k = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; $k.LastAppCheckUtc = '2020-01-01T00:00:00Z'; [IO.File]::WriteAllText("$data\settings.json", ($k | ConvertTo-Json -Depth 9), $enc)
+  [IO.File]::WriteAllBytes((Resolve-Path $j), $goed); $k = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; $k.LastAppCheckUtc = [DateTime]::UtcNow.AddMinutes(-2).ToString('o'); [IO.File]::WriteAllText("$data\settings.json", ($k | ConvertTo-Json -Depth 9), $enc)
   $p = Start-Process $exe -PassThru; sleep 20; for ($i=0; $i -lt 150 -and (Id (Main) 'EngineButton').Current.Name -notlike '*0.98*'; $i++) { sleep 1 }; Say "gevonden na $i s: $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Shot 'upd-knop'
   $d = DWin 'New version of FreeW3' 40; Say "popup vanzelf: $([bool]$d); $((Id $d 'UpdateTitle').Current.Name)"; Shot 'upd-vraag'; Click (Id $d 'UpdateLater'); sleep 3; Say "later: popup weg $(-not (DWin 'New version of FreeW3' 2)), knop: $((Id (Main) 'EngineButton').Current.Name)"; Sluit
   $p = Start-Process $exe -PassThru; $d = DWin 'New version of FreeW3' 160; Say "volgende keer opnieuw: $([bool]$d)"; Click (Id $d 'UpdateSkip'); sleep 2; Say "overslaan: $(Status)"; Sluit

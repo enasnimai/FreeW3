@@ -82,5 +82,12 @@
     "source": "https://github.com/gorhill/uBlock",
     "file": "adblock/scriptlets.json",
     "sha256": "7eeda948cdad1bbeba977a550ace9878d0f245713f736bd6f8d67897dbe81a11"
+  },
+  {
+    "name": "miniPaint",
+    "version": "5.0.1 (commit fd51ccd), rebuilt by tools/minipaint/bouw.sh without online parts",
+    "source": "https://github.com/viliusle/miniPaint",
+    "file": "editor/paint/dist/bundle.js",
+    "sha256": "1b8f41cb22f966edf64461b7f6a12aee67c7761a18ce7ae65188cf0cc8df0d80"
   }
 ]

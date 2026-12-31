@@ -74,9 +74,8 @@ public partial class MainWindow
         if (!_settings.Container) return;
         if (tab.MenuOnItem)
         {
-            // "Save image as", "Save link as": geen venster van Windows. De motor meldt het daarna als een gewone download, en die houden we al binnen.
-            args.SuppressDefaultDialog = true;
-            args.SaveAsFilePath = Path.Combine(WorkFolder, Path.GetFileName(args.SaveAsFilePath) is { Length: > 0 } own ? FileKinds.CleanName(own) : "file");
+            args.Cancel = true; // Daarvoor heeft ons menu een eigen keuze, zie OfferSaving. Nooit stil iets anders bewaren.
+            StatusText.Text = "FreeW3 cannot save this one.";
             return;
         }
         args.Cancel = true;

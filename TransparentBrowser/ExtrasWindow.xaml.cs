@@ -58,9 +58,9 @@ public partial class ExtrasWindow : Window
         if (Owner is not { WindowState: not WindowState.Minimized } owner || owner.Content is not FrameworkElement { IsLoaded: true } inside || PresentationSource.FromVisual(inside)?.CompositionTarget is not { } target) return;
         var corner = target.TransformFromDevice.Transform(inside.PointToScreen(new(inside.ActualWidth, inside.ActualHeight)));
         var area = SystemParameters.WorkArea;
-        // Op een tweede scherm kent WorkArea de grenzen niet; dan volgt het gewoon de browser.
-        if (corner.X > area.Left && corner.X - Width < area.Right) corner.X = Math.Min(corner.X, area.Right);
-        if (corner.Y > area.Top && corner.Y - ActualHeight < area.Bottom) corner.Y = Math.Min(corner.Y, area.Bottom);
+        // Steekt de browser uit het hoofdscherm, dan blijft dit wel in beeld. Op een tweede scherm volgt het gewoon de browser.
+        var start = target.TransformFromDevice.Transform(inside.PointToScreen(new(0, 0)));
+        if (area.Contains(new Point(Math.Max(start.X, area.Left), Math.Max(start.Y, area.Top))) && corner.X > area.Left) (corner.X, corner.Y) = (Math.Min(corner.X, area.Right), Math.Min(corner.Y, area.Bottom));
         (Left, Top) = (corner.X - ActualWidth - 18, corner.Y - ActualHeight - 18);
     }
 

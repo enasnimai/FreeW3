@@ -47,7 +47,12 @@ public partial class MainWindow
         });
         if (_leaving) return;
         AddChosen(choice);
-        if (check) await OpenScanAsync();
+        if (check)
+        {
+            var first = _tab;
+            await OpenScanAsync();
+            if (first is { IsClosed: false }) await ShowTabAsync(first); // Je begint op de startpagina; de controle staat klaar.
+        }
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();
         if (_browser is not null && _settings.AutoUpdateEngine && DateTime.UtcNow - _settings.LastEngineCheckUtc > TimeSpan.FromHours(24))
@@ -62,6 +67,13 @@ public partial class MainWindow
     private async Task StartBrowserAsync()
     {
         ReadTabs();
+        if (_tabs.Count == 0 && _waiting is [StartPage.Help])
+        {
+            // Vanuit het installatieprogramma: eerst gewoon de startpagina, met de uitleg klaar in het tabblad ernaast.
+            _waiting.Clear();
+            _tabs.Add(new BrowserTab(_settings.HomePage) { Title = StartPage.Is(_settings.HomePage) ? StartPage.TitleOf(_settings.HomePage) : new Uri(_settings.HomePage).Host });
+            _tabs.Add(new BrowserTab(StartPage.Help) { Title = StartPage.TitleOf(StartPage.Help) });
+        }
         if (_tabs.Count == 0 && _waiting.Count > 0)
         {
             ChoseSite(_waiting[0]);

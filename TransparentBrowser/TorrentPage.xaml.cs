@@ -52,6 +52,10 @@ public partial class TorrentPage : UserControl
         _loading = false;
         ShowRows();
         ShowOptions();
+        Attach(List, FillTorrentMenu);
+        Attach(FileList, FillFileMenu);
+        Attach(TrackerList, FillTrackerMenu);
+        Attach(PeerList, FillPeerMenu);
         Loaded += async (_, _) => await RefreshAsync();
     }
 
@@ -217,20 +221,133 @@ public partial class TorrentPage : UserControl
     private void More_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = MoreButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        void Add(string text, Func<Task> action, bool enabled = true) { var item = new MenuItem { Header = text, IsEnabled = enabled }; item.Click += async (_, _) => await action(); menu.Items.Add(item); }
-        bool one = Selected.Count == 1;
-        var saved = _torrents.Saved.FirstOrDefault(t => t.Id == Current);
-        Add("Choose files…", () => { ChooseFiles(Current); return Task.CompletedTask; }, one && _torrents.FilesOf(Current).Count > 0);
-        Add("Skip the queue", () => EachAsync(_torrents.ForceAsync));
-        Add("To the top", () => EachAsync(id => _torrents.MoveAsync(id, int.MinValue)));
-        Add("To the bottom", () => EachAsync(id => _torrents.MoveAsync(id, int.MaxValue)));
-        menu.Items.Add(new Separator());
-        Add("Look for new peers now", () => EachAsync(_torrents.AnnounceAsync));
-        Add("Check again", () => EachAsync(_torrents.RecheckAsync));
-        menu.Items.Add(new Separator());
-        Add("Copy magnet link", () => { Clipboard.SetText(string.Join("\r\n", Selected.Select(r => _torrents.MagnetOf(r.Id)))); Say("The magnet link is on the clipboard."); return Task.CompletedTask; });
-        Add("Save torrent file…", () => { TorrentWindows.Save(Window.GetWindow(this)!, saved!.Name, saved.File); return Task.CompletedTask; }, one && saved?.File.Length > 0);
+        FillTorrentMenu(menu);
         menu.IsOpen = true;
+    }
+
+    // ---- Rechtsklik: alleen wat op dit moment kan ----
+
+    /// <summary>Vult het menu pas als het opengaat. Zonder keuze komt er geen.</summary>
+    private static void Attach(ListView list, Action<ContextMenu> fill)
+    {
+        list.ContextMenu = new ContextMenu();
+        list.ContextMenuOpening += (_, e) =>
+        {
+            // Naast de regels of op een kolomtitel hoort er geen menu bij. Met het toetsenbord zijn de coördinaten -1.
+            bool onRow = e.CursorLeft < 0 || e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(list, source) is not null;
+            list.ContextMenu.Items.Clear();
+            if (onRow && list.SelectedItems.Count > 0) fill(list.ContextMenu);
+            e.Handled = list.ContextMenu.Items.Count == 0;
+        };
+    }
+
+    private void Put(ItemsControl menu, string id, string text, Func<Task> action, bool shown = true, bool? on = null)
+    {
+        if (!shown) return;
+        var item = new MenuItem { Header = new TextBlock { Text = text }, IsChecked = on == true };
+        System.Windows.Automation.AutomationProperties.SetName(item, text);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(item, "Torrent" + id);
+        item.Click += async (_, _) => { await action(); await RefreshAsync(); };
+        menu.Items.Add(item);
+    }
+
+    private static MenuItem Sub(ItemsControl menu, string id, string text)
+    {
+        var item = new MenuItem { Header = text };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(item, "Torrent" + id);
+        menu.Items.Add(item);
+        return item;
+    }
+
+    /// <summary>Een streep, maar nooit bovenaan of twee na elkaar.</summary>
+    private static void Rule(ItemsControl menu) { if (menu.Items.Count > 0 && menu.Items[^1] is not Separator) menu.Items.Add(new Separator()); }
+
+    private static Task Now(Action action) { action(); return Task.CompletedTask; }
+
+    private void FillTorrentMenu(ContextMenu menu)
+    {
+        var rows = Selected;
+        var chosen = rows.Select(r => _torrents.Saved.FirstOrDefault(t => t.Id == r.Id)).OfType<SavedTorrent>().ToList();
+        if (chosen.Count == 0) return;
+        var one = chosen.Count == 1 ? chosen[0] : null;
+        var files = one is null ? [] : _torrents.FilesOf(one.Id);
+        var media = files.Where(f => FileKinds.Of(f.Name) == FileKind.Media && !f.Name.Contains("sample", StringComparison.OrdinalIgnoreCase)).ToList();
+        bool running = _torrents.Running, busy = chosen.Any(t => !t.Paused && t.Done == default);
+
+        Put(menu, "MenuPlay", "Play while downloading", () => _actions.Play(one!.Id, media[0]), running && media.Count == 1 && one is { Paused: false });
+        Put(menu, "MenuChoose", "Choose files…", () => Now(() => ChooseFiles(one!.Id)), files.Count > 0 && one!.File.Length > 0);
+        Rule(menu);
+        Put(menu, "MenuResume", "Resume", () => EachAsync(id => _torrents.PauseAsync(id, false)), chosen.Any(t => t.Paused));
+        Put(menu, "MenuPause", "Pause", () => EachAsync(id => _torrents.PauseAsync(id, true)), chosen.Any(t => !t.Paused));
+        Put(menu, "MenuForce", "Skip the queue", () => EachAsync(_torrents.ForceAsync), chosen.Any(t => !t.Forced));
+        var priority = Sub(menu, "MenuPriority", "Priority");
+        foreach (var (value, text) in new[] { (1, "High"), (0, "Normal"), (-1, "Low") })
+            Put(priority, "Priority" + text, text, () => EachAsync(id => _torrents.ChangeAsync(id, s => s.Priority = value)), true, chosen.All(t => t.Priority == value));
+        if (_torrents.Saved.Count > chosen.Count)
+        {
+            var place = Sub(menu, "MenuQueue", "Place in the queue");
+            Put(place, "Top", "To the top", async () => { foreach (var t in Enumerable.Reverse(chosen)) await _torrents.MoveAsync(t.Id, int.MinValue); });
+            Put(place, "Up", "Up", () => EachAsync(id => _torrents.MoveAsync(id, -1)));
+            Put(place, "Down", "Down", async () => { foreach (var t in Enumerable.Reverse(chosen)) await _torrents.MoveAsync(t.Id, 1); });
+            Put(place, "Bottom", "To the bottom", () => EachAsync(id => _torrents.MoveAsync(id, int.MaxValue)));
+        }
+        bool order = chosen.All(t => t.Sequential);
+        Put(menu, "MenuOrder", "Download from start to end", () => EachAsync(id => _torrents.ChangeAsync(id, s => s.Sequential = !order)), busy, order);
+        var seed = Sub(menu, "MenuSeed", "After downloading");
+        foreach (var (value, text) in new (int?, string)[] { (null, "Same as Settings"), (0, "Stop"), (1, "Seed until the goal"), (2, "Keep seeding") })
+            Put(seed, $"Seed{value}", text, () => EachAsync(id => _torrents.ChangeAsync(id, s => s.SeedAfter = value)), true, chosen.All(t => t.SeedAfter == value));
+        Put(menu, "MenuLimits", "Speed limits and label…", () => Now(() => Details.SelectedIndex = 5), one is not null);
+        Rule(menu);
+        Put(menu, "MenuTrackers", "Trackers…", async () =>
+        {
+            if (TorrentWindows.EditTrackers(Window.GetWindow(this)!, one!.Name, _torrents.OwnTrackers(one.Id)) is { } wanted) await _torrents.SetTrackersAsync(one.Id, wanted);
+        }, one is not null && !_torrents.IsPrivate(one.Id));
+        Put(menu, "MenuAsk", "Look for new peers now", () => EachAsync(_torrents.AnnounceAsync), running && chosen.Any(t => !t.Paused));
+        Put(menu, "MenuCheck", "Check the data again", () => EachAsync(_torrents.RecheckAsync), running && chosen.Any(t => t.File.Length > 0));
+        Rule(menu);
+        Put(menu, "MenuMagnet", chosen.Count == 1 ? "Copy magnet link" : "Copy magnet links", () => Now(() => Copy(string.Join("\r\n", chosen.Select(t => _torrents.MagnetOf(t.Id))), "The magnet link is on the clipboard.")));
+        Put(menu, "MenuName", chosen.Count == 1 ? "Copy name" : "Copy names", () => Now(() => Copy(string.Join("\r\n", chosen.Select(t => t.Name)), "The name is on the clipboard.")));
+        Put(menu, "MenuSave", "Save torrent file…", () => Now(() => TorrentWindows.Save(Window.GetWindow(this)!, one!.Name, one.File)), one?.File.Length > 0);
+        Rule(menu);
+        Put(menu, "MenuRemove", "Remove…", () => Now(() => Remove_Click(this, new RoutedEventArgs())));
+    }
+
+    private void Copy(string text, string said)
+    {
+        try { Clipboard.SetText(text); Say(said); }
+        catch (System.Runtime.InteropServices.ExternalException) { Say("Another program is using the clipboard. Try again."); }
+    }
+
+    private void FillFileMenu(ContextMenu menu)
+    {
+        var chosen = FileList.SelectedItems.OfType<TorrentFileRow>().ToList();
+        Put(menu, "FilePlay", "Play while downloading", () => _actions.Play(Current, chosen[0]), _torrents.Running && chosen.Count == 1 && FileKinds.Of(chosen[0].Name) == FileKind.Media);
+        Rule(menu);
+        foreach (var (value, text) in new[] { (8, "Priority: high"), (4, "Priority: normal"), (2, "Priority: low"), (0, "Do not download") })
+            Put(menu, $"File{value}", text, () => SetLevelAsync(value), true, chosen.All(f => f.Priority == Torrents.Levels.First(l => l.Value == value).Text));
+        Rule(menu);
+        Put(menu, "FileName", "Copy name", () => Now(() => Copy(string.Join("\r\n", chosen.Select(f => f.Name)), "The name is on the clipboard.")));
+    }
+
+    private void FillTrackerMenu(ContextMenu menu)
+    {
+        var chosen = TrackerList.SelectedItems.OfType<TorrentTrackerRow>().Where(t => t.Address.Contains("://")).Select(t => t.Address).ToList();
+        bool open = !_torrents.IsPrivate(Current);
+        Put(menu, "TrackerAsk", "Ask all trackers now", () => _torrents.AnnounceAsync(Current), _torrents.Running);
+        Put(menu, "TrackerEdit", "Edit the list…", async () =>
+        {
+            var id = Current;
+            if (_torrents.Saved.FirstOrDefault(t => t.Id == id) is { } saved && TorrentWindows.EditTrackers(Window.GetWindow(this)!, saved.Name, _torrents.OwnTrackers(id)) is { } wanted) await _torrents.SetTrackersAsync(id, wanted);
+        }, open);
+        Put(menu, "TrackerCopy", "Copy address", () => Now(() => Copy(string.Join("\r\n", chosen), "The address is on the clipboard.")), chosen.Count > 0);
+        Rule(menu);
+        Put(menu, "TrackerDrop", "Remove from this torrent", () => _torrents.ChangeTrackersAsync(Current, [], chosen), open && chosen.Count > 0);
+    }
+
+    private void FillPeerMenu(ContextMenu menu)
+    {
+        var chosen = PeerList.SelectedItems.OfType<TorrentPeerRow>().ToList();
+        Put(menu, "PeerCopy", "Copy address", () => Now(() => Copy(string.Join("\r\n", chosen.Select(p => p.Address)), "The address is on the clipboard.")));
     }
 
     public async void ChooseFiles(string id)
@@ -246,14 +363,14 @@ public partial class TorrentPage : UserControl
         await RefreshAsync();
     }
 
-    private async void Level_Click(object sender, RoutedEventArgs e)
+    private async void Level_Click(object sender, RoutedEventArgs e) { await SetLevelAsync(int.Parse((string)((Button)sender).Tag)); await RefreshAsync(); }
+
+    private async Task SetLevelAsync(int level)
     {
-        int level = int.Parse((string)((Button)sender).Tag);
         var chosen = FileList.SelectedItems.OfType<TorrentFileRow>().ToList();
         if (chosen.Count == 0) { Say("Choose one or more files first."); return; }
         if (level == 0 && _torrents.FilesOf(Current).All(f => f.Priority == "no" || chosen.Any(c => c.Index == f.Index))) { Say("At least one file must remain. Otherwise remove the torrent."); return; }
         await _torrents.PrioritiseAsync(Current, chosen.ToDictionary(f => f.Index, _ => level));
-        await RefreshAsync();
     }
 
     private async void Play_Click(object sender, RoutedEventArgs e)

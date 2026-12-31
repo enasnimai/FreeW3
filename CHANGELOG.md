@@ -7,6 +7,12 @@
 - **Messages and questions** now look like FreeW3 instead of old Windows. If the lock closes while a question or window is open, it disappears too, and comes back after unlocking.
 - Operations on the engine now wait for one another, and closing no longer hangs when the engine does not answer. Thanks to djrien-ai.
 
+## 0.26.1
+- **Torrents and the VPN, important:** requests to http and https trackers went around the VPN and showed the tracker your real IP address. They now go through the VPN, like everything else. If you used torrents with the VPN on, update now.
+- **Torrents find people through the VPN.** DHT and udp trackers now work through a WireGuard VPN, so a magnet link alone is enough. The free servers of Proton VPN block torrents; FreeW3 now tells you.
+- **Right-click a torrent** for everything you can do with it at that moment. Files and trackers have such a menu too.
+- **Trackers per torrent:** change the whole list at once, also for a magnet link that has not found anyone yet, and while torrents are stopped.
+
 ## 0.26.0
 - **Files open in the right place at once.** Open a film, song, document, photo or archive from Files, Downloads or Torrents and FreeW3 picks the component. Is it missing, then one button adds it and your file opens by itself. If nothing helps, FreeW3 offers to export the file, at your own risk.
 - **Player:** ten seconds back and forward, volume up to 200%, and a button **Advanced**: record a part, save a picture, repeat a part, one frame further, speed from 0.25 to 4 times, sound and subtitles earlier or later, your own subtitle file, shape and crop, brightness, contrast and colour, and an equalizer. Recordings and pictures go encrypted to Files. The space around the image is now always black.

@@ -97,12 +97,14 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"The torrents cannot be read: {ex.Message}"; }
     }
 
+    private bool _freeServer; // Een gratis server van Proton laat geen torrents door.
     private bool TorrentsAllowed => _settings.VpnEnabled ? _route is not null && _route.Scheme is "socks5" or "http" : !_settings.TorrentOnlyVpn;
 
     /// <summary>Start of stopt volgens de VPN. Ook aanroepen als de VPN verandert.</summary>
     private async Task RestartTorrentsAsync()
     {
         if (_torrents is not { } torrents) return;
+        torrents.FreeVpn = _freeServer;
         if (TorrentsAllowed && (torrents.Any || TorrentPageOpen is not null || _settings.Torrent.Feeds.Any(f => f.Auto))) await torrents.StartAsync(_route); else await torrents.StopAsync();
     }
 
@@ -111,7 +113,7 @@ public partial class MainWindow
         if (_torrents is not { } t) return "";
         if (!t.Running) return _settings.VpnEnabled ? "Stopped: the VPN is not connected." : _settings.TorrentOnlyVpn ? "Stopped: turn on the VPN, or clear the check mark above." : "Stopped.";
         var (down, up) = t.Speed;
-        var parts = new List<string> { t.ViaVpn ? "Through the VPN" : "Without VPN: your real IP address is visible to others in the same torrent", $"down {FileKinds.SizeText(down)}/s", $"up {FileKinds.SizeText(up)}/s" };
+        var parts = new List<string> { t.ViaVpn ? t.FreeVpn ? "Through a free server of Proton VPN, which blocks torrents" : "Through the VPN" : "Without VPN: your real IP address is visible to others in the same torrent", $"down {FileKinds.SizeText(down)}/s", $"up {FileKinds.SizeText(up)}/s" };
         if (_settings.Torrent.Limits(DateTime.Now).Stop) parts.Add("paused by the schedule"); else if (_settings.Torrent.Slow) parts.Add("slow mode"); else if (_settings.Torrent.InPlan(DateTime.Now)) parts.Add("slow by the schedule");
         if (t.Blocked > 0) parts.Add($"{t.Blocked} blocked ranges");
         return (t.Any ? "" : "No torrents. Click a magnet link on a site, or paste one above. ") + string.Join("  ·  ", parts);

@@ -562,6 +562,7 @@ public sealed class Torrents : IDisposable
     {
         if (_saved.FirstOrDefault(t => t.Id == id) is not { } s) return [];
         IEnumerable<string> own = s.File.Length > 0 ? Torrent.TryLoad(s.File, out var t) ? t.AnnounceUrls.SelectMany(u => u) : [] : MagnetLink.TryParse(s.Magnet, out var m) ? m.AnnounceUrls ?? [] : [];
+        if (!IsPrivate(id)) own = own.Concat(TorrentOptions.Trackers(_options.ExtraTrackers)); // Uit Instellingen, voor elke open torrent.
         return own.Concat(s.MoreTrackers).Distinct().Where(u => !s.LessTrackers.Contains(u)).ToList();
     }
 

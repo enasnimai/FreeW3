@@ -60,11 +60,11 @@ Say '== eigen WireGuard-server'
 Invoke-WebRequest 'https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi' -OutFile C:\wg.msi -UseBasicParsing
 Say "installatie ondertekend: $((Get-AuthenticodeSignature C:\wg.msi).Status)"
 Start-Process msiexec -ArgumentList '/i C:\wg.msi /qn DO_NOT_LAUNCH=1' -Wait
-$wg = 'C:\Program Files\WireGuard\wg.exe'; $sk = & $wg genkey; $ck = & $wg genkey; $sp = $sk | & $wg pubkey; $cp = $ck | & $wg pubkey
+$wg = 'C:\Program Files\WireGuard\wg.exe'; $sk = & $wg genkey; $ck = & $wg genkey; function Pub($k) { [IO.File]::WriteAllText('C:\k.txt', "$k`n"); $r = cmd /c "`"$wg`" pubkey < C:\k.txt"; Remove-Item C:\k.txt; $r }; $sp = Pub $sk; $cp = Pub $ck; Say "sleutels: $($sp.Length) $($cp.Length)"
 [IO.File]::WriteAllText('C:\fw3srv.conf', "[Interface]`r`nPrivateKey = $sk`r`nListenPort = 51999`r`nAddress = 10.77.0.1/24`r`n`r`n[Peer]`r`nPublicKey = $cp`r`nAllowedIPs = 10.77.0.2/32`r`n")
 [IO.File]::WriteAllText('C:\proef.conf', "[Interface]`r`nPrivateKey = $ck`r`nAddress = 10.77.0.2/32`r`nDNS = 1.1.1.1`r`n`r`n[Peer]`r`nPublicKey = $sp`r`nAllowedIPs = 0.0.0.0/0`r`nEndpoint = 127.0.0.1:51999`r`n")
 & 'C:\Program Files\WireGuard\wireguard.exe' /installtunnelservice C:\fw3srv.conf; sleep 8
-Set-NetFirewallProfile -All -Enabled False; Get-NetIPInterface -AddressFamily IPv4 | Set-NetIPInterface -Forwarding Enabled -ErrorAction SilentlyContinue
+Get-NetIPInterface -AddressFamily IPv4 | Set-NetIPInterface -Forwarding Enabled -ErrorAction SilentlyContinue
 try { New-NetNat -Name fw3 -InternalIPInterfaceAddressPrefix 10.77.0.0/24 -ErrorAction Stop | Out-Null; Say 'nat: ja' } catch { Say "nat: $($_.Exception.Message)" }
 
 # De infohash van een echte, vrije torrent: Debian.

@@ -85,6 +85,7 @@ public partial class MainWindow
 
     private async Task ShowPasswordsAsync()
     {
+        if (OnlyMain("Passwords")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is PasswordPage) is { } open) { await ShowTabAsync(open); return; }
         if (Passwords is { } book) await OpenInnerAsync(new PasswordPage(book, EnsureLock), "Passwords");
     }

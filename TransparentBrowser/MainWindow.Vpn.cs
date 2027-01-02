@@ -39,6 +39,7 @@ public partial class MainWindow
     /// <param name="remove">Haalt de gedownloade kopie weg, want daar staat je sleutel in.</param>
     private async Task OfferVpnFileAsync(string name, Func<Stream> open, Action remove)
     {
+        if (InVpnWindow) return;
         string? text;
         try { using var data = open(); text = WireGuardFile.Recognise(name, data); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { return; }

@@ -11,7 +11,7 @@ namespace TransparentBrowser;
 public partial class MainWindow
 {
     private VlcSuite? _vlcSuite;
-    private VlcSuite Vlc => _vlcSuite ??= new VlcSuite(DataFolder);
+    private VlcSuite Vlc => _vlcSuite ??= new VlcSuite(HomeFolder);
 
     private void StopInner(BrowserTab tab)
     {
@@ -146,6 +146,7 @@ public partial class MainWindow
     private SshBook? _sshBook;
     private async Task ShowSshAsync(string host = "")
     {
+        if (OnlyMain("SSH")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is SshPage { Connected: false }) is { } open) { await ShowTabAsync(open); if (host.Length > 0) ((SshPage)open.Inner!).Prepare(host); return; }
         SshPage? page = null;
         page = new SshPage(_sshBook ??= SshBook.Load(Path.Combine(DataFolder, "ssh.dat")), () => (!_settings.VpnEnabled || _route is not null, _route), () => _environment, title => { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) tab.Title = title; });

@@ -1,0 +1,35 @@
+<Window x:Class="TransparentBrowser.VpnListWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="VPN windows" Width="620" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="18">
+        <TextBlock Text="VPN windows" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock TextWrapping="Wrap" Margin="0,4,0,14" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="A window with another VPN next to your normal one. Each has its own cookies and erases everything when you close it. Downloads are kept in your main window."/>
+        <ListBox x:Name="List" Height="170" SelectionChanged="List_Changed" MouseDoubleClick="List_DoubleClick" AutomationProperties.Name="Your VPNs">
+            <ListBox.ItemTemplate><DataTemplate>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Margin="12,0,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DockPanel>
+            </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="OpenButton" Content="Open window" Margin="0,0,8,8" Style="{DynamicResource AccentButtonStyle}" Click="Open_Click"/>
+            <Button x:Name="RemoveButton" Content="Remove" Margin="0,0,8,8" Click="Remove_Click"/>
+            <TextBox x:Name="NameBox" Width="190" Margin="0,0,8,8" AutomationProperties.Name="Name" ToolTip="Name"/>
+            <Button x:Name="RenameButton" Content="Rename" Margin="0,0,8,8" Click="Rename_Click"/>
+        </WrapPanel>
+        <TextBlock Text="Add a VPN" FontWeight="SemiBold" Margin="0,6,0,6"/>
+        <Button x:Name="FileButton" Content="WireGuard file (.conf)…" HorizontalAlignment="Left" Click="File_Click"/>
+        <DockPanel Margin="0,8,0,0">
+            <Button x:Name="ProxyButton" DockPanel.Dock="Right" Content="Add proxy" Margin="8,0,0,0" Click="Proxy_Click"/>
+            <TextBox x:Name="ProxyBox" VerticalContentAlignment="Center" AutomationProperties.Name="Proxy address" ToolTip="For example socks5://proxy.example.com:1080. A proxy does not encrypt by itself; WireGuard does."/>
+        </DockPanel>
+        <DockPanel Margin="0,14,0,0">
+            <TextBlock Text="Open at most this many VPN windows at once" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <ComboBox x:Name="MostBox" Width="80" HorizontalAlignment="Left" SelectionChanged="Most_Changed" AutomationProperties.Name="VPN windows at once" ToolTip="Each window has its own engine and takes a few hundred MB of memory."/>
+        </DockPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="Every window counts as one more device at your VPN provider. Free plans often allow only one at a time."/>
+        <TextBlock x:Name="StateText" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Polite"/>
+        <Button Content="Close" Width="110" HorizontalAlignment="Right" Margin="0,8,0,0" IsCancel="True"/>
+    </StackPanel>
+</Window>

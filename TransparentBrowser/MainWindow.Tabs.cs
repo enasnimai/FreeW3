@@ -16,7 +16,7 @@ public partial class MainWindow
     private BrowserTab? _tab;                     // Het zichtbare tabblad.
     private WebView2? _browser => _tab?.View;
 
-    private IEnumerable<CoreWebView2> Cores => AllTabs.Concat(_lingering).Select(t => t.Core).OfType<CoreWebView2>();
+    private IEnumerable<CoreWebView2> Cores => AllTabs.Concat(_lingering).OrderBy(t => t.Sleeping).Select(t => t.Core).OfType<CoreWebView2>();
 
     /// <summary>De motor via een pagina; bij voorkeur de zichtbare. Alle pagina's delen één profiel.</summary>
     private CoreWebView2? AnyCore => _tab?.Core ?? Cores.FirstOrDefault();
@@ -63,6 +63,8 @@ public partial class MainWindow
             return;
         }
         if (_fullTab is { } big && big != tab) LeaveFull(big);
+        if (_tab is { } before && before != tab) before.LastUsed = DateTime.UtcNow;
+        Wake(tab);
         _tab = tab;
         TabList.SelectedItem = tab;
         TabList.ScrollIntoView(tab);
@@ -89,6 +91,7 @@ public partial class MainWindow
     {
         ShowAddress(_tab?.Inner is ConfigPage ? ConfigBook.Address : _tab?.Core?.Source is { } source && source != "about:blank" ? source : _tab?.StartUrl ?? "");
         ShowButtons();
+        ShowSummaryButton();
         ShowNavigation();
         ShowBasics();
         ShowDocBar();

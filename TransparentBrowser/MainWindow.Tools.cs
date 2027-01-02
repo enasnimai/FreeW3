@@ -44,7 +44,7 @@ public partial class MainWindow
     ];
 
     /// <summary>Tor Browser staat er pas bij als je hem toegevoegd hebt.</summary>
-    private bool Has(BoxItem item) => item.Id != "tor" || Tor.Program is not null;
+    private bool Has(BoxItem item) => (item.Id != "tor" || Tor.Program is not null) && !(InVpnWindow && item.Id is "passwords" or "adapter" or "ssh" or "torrents" or "tor" or "ai" or "components");
 
     /// <summary>Er is een onderdeel bij of weg.</summary>
     private void ComponentsChanged() { ShowDocBar(); ShowShortcuts(); }
@@ -332,7 +332,7 @@ public partial class MainWindow
 
     // ---- Land en provider ----
 
-    private static string PlacesFolder => Path.Combine(DataFolder, "ip-gegevens");
+    private static string PlacesFolder => Path.Combine(HomeFolder, "ip-gegevens");
     private Task<IpPlaces>? _places;
     private IpPlaces? _loadedPlaces;
     private readonly Dictionary<string, string> _placeOfHost = new();

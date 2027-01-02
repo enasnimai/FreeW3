@@ -143,6 +143,9 @@ public static class AiChoice
 
     public static string Of(BrowserSettings settings, string task) => settings.AiTasks.TryGetValue(task, out var own) && own.Length > 0 ? own : settings.AiDefault;
 
+    /// <summary>Een AI die je via haar website gebruikt, zonder sleutel.</summary>
+    public static bool IsService(string id) => AiMaker.Of(id) is { Web.Length: > 0 };
+
     /// <returns>null: geen AI voor deze taak.</returns>
     public static AiTarget? Resolve(BrowserSettings settings, AiBook book, string task)
     {

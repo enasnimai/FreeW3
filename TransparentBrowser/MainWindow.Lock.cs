@@ -42,18 +42,10 @@ public partial class MainWindow
     /// <summary>Alles uit beeld en stil. De pagina's blijven geladen; pas bij het sluiten gaat ook het profiel versleuteld naar schijf.</summary>
     private void LockNow()
     {
+        if (InVpnWindow) { _ = TellAsync(new("lock")); return; } // Het slot is van het hoofdvenster, en dat verbergt ook dit venster.
         if (_locked || Secrets.Vault is null) return;
-        _locked = true;
-        LeaveAllFull();
-        SaveHistory();
-        var windows = Application.Current.Windows.Cast<Window>().Where(w => w.IsVisible).ToList();
-        var quiet = Cores.Where(c => !c.IsMuted).ToList();
-        foreach (var core in quiet) core.IsMuted = true;
-        // Een open vraag of dialoogvenster zou door Hide() stoppen met wachten op een antwoord. Buiten WPF om verborgen, gaat het na het openen gewoon verder.
-        var dialogs = windows.Where(w => w is not (MainWindow or TabWindow) && w != _trafficWindow).Select(w => new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h => h != IntPtr.Zero).ToList();
-        windows.RemoveAll(w => dialogs.Contains(new System.Windows.Interop.WindowInteropHelper(w).Handle));
-        foreach (var dialog in dialogs) ShowWindow(dialog, 0);
-        foreach (var window in windows) window.Hide();
+        TellVpnWindows("lock");
+        var show = HideAll();
         bool closing = false;
         try
         {
@@ -75,17 +67,51 @@ public partial class MainWindow
             if (closing) Dispatcher.InvokeAsync(Close);
             else
             {
-                foreach (var window in windows) window.Show();
-                foreach (var dialog in dialogs) ShowWindow(dialog, 5);
-                foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
                 _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
-                _locked = false;
-                if (dialogs.Count > 0) SetForegroundWindow(dialogs[^1]); else Activate();
+                show();
+                TellVpnWindows("unlock");
             }
         }
         if (closing) return;
         _ = SignedInAsync();
         foreach (var url in _waiting.ToList()) { _waiting.Remove(url); _ = OpenTabAsync(url); }
+    }
+
+    private List<IntPtr> _hiddenDialogs = [];
+
+    /// <summary>Een melding die pas opengaat als alles al verborgen is, komt ook niet in beeld.</summary>
+    public void HideLate(Window window)
+    {
+        if (!InVpnWindow || !_locked || window == this) return;
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        _hiddenDialogs.Add(handle);
+        ShowWindow(handle, 0);
+    }
+
+    /// <summary>Alles uit beeld en stil.</summary>
+    /// <returns>Haalt alles terug.</returns>
+    private Action HideAll()
+    {
+        _locked = true;
+        LeaveAllFull();
+        SaveHistory();
+        var windows = Application.Current.Windows.Cast<Window>().Where(w => w.IsVisible).ToList();
+        var quiet = Cores.Where(c => !c.IsMuted).ToList();
+        foreach (var core in quiet) core.IsMuted = true;
+        // Een open vraag of dialoogvenster zou door Hide() stoppen met wachten op een antwoord. Buiten WPF om verborgen, gaat het na het openen gewoon verder.
+        var dialogs = _hiddenDialogs = windows.Where(w => w is not (MainWindow or TabWindow) && w != _trafficWindow).Select(w => new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h => h != IntPtr.Zero).ToList();
+        windows.RemoveAll(w => dialogs.Contains(new System.Windows.Interop.WindowInteropHelper(w).Handle));
+        foreach (var dialog in dialogs) ShowWindow(dialog, 0);
+        foreach (var window in windows) window.Hide();
+        return () =>
+        {
+            foreach (var window in windows) window.Show();
+            foreach (var dialog in dialogs) ShowWindow(dialog, 5);
+            foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+            _locked = false;
+            _hiddenDialogs = [];
+            if (dialogs.Count > 0) SetForegroundWindow(dialogs[^1]); else if (!InVpnWindow) Activate();
+        };
     }
 
     /// <summary>Een slot zetten of vervangen.</summary>

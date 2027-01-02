@@ -42,6 +42,8 @@ public sealed class FileStore
     private string PathOf(string id) => Path.Combine(_folder, id + ".bin");
     public IReadOnlyList<StoredFile> Files => _files;
     public event Action? Changed;
+    /// <summary>Nieuw, of met een nieuwe inhoud.</summary>
+    public event Action<StoredFile>? Written;
 
 
     public async Task<StoredFile> AddAsync(Stream data, string name, string from, CancellationToken stop = default, DateTime? added = null)
@@ -52,6 +54,7 @@ public sealed class FileStore
         catch { TryDelete(PathOf(file.Id)); throw; }
         _files.Add(file);
         Save();
+        Written?.Invoke(file);
         return file;
     }
 
@@ -75,6 +78,7 @@ public sealed class FileStore
         (file.Id, file.Key, file.Size) = (fresh, key, size);
         Save();
         TryDelete(PathOf(old));
+        Written?.Invoke(file);
     }
 
     /// <summary>Alles opnieuw versleutelen, na het openen met een herstelcode.</summary>

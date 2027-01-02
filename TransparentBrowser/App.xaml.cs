@@ -14,8 +14,11 @@ public partial class App : Application
             Environment.Exit(exitCode);
             return;
         }
-        var url = OpenRequest.Parse(e.Args);
-        if (SingleInstance.Claim(url) is not { } instance)
+        bool asVpnWindow = e.Args is [VpnChild.Argument];
+        if (asVpnWindow && !VpnChild.Begin(Console.OpenStandardInput(), Console.OpenStandardOutput())) { Environment.Exit(1); return; }
+        var url = asVpnWindow ? null : OpenRequest.Parse(e.Args);
+        // Een VPN-venster hoort bij een FreeW3 dat al open is; links van andere programma's gaan naar het hoofdvenster.
+        if ((asVpnWindow ? SingleInstance.None : SingleInstance.Claim(url)) is not { } instance)
         {
             Environment.Exit(0);
             return;
@@ -34,14 +37,24 @@ public partial class App : Application
         // Geen enkel venster hoger of breder dan het scherm.
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
         {
-            if (sender is Window any) Theme.Paint(any);
+            if (sender is Window any) { Theme.Paint(any); (Current.MainWindow as MainWindow)?.HideLate(any); }
             if (sender is not Window { WindowState: WindowState.Normal } window || window is MainWindow) return;
             var area = SystemParameters.WorkArea;
             if (window.ActualHeight > area.Height) { window.SizeToContent = SizeToContent.Manual; window.Height = area.Height; window.Top = area.Top; }
         }));
+        if (asVpnWindow) { StartVpnWindow(); return; }
         Secrets.WindowsProtect = data => ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser);
         Secrets.WindowsUnprotect = data => ProtectedData.Unprotect(data, null, DataProtectionScope.CurrentUser);
         Start(instance, url);
+    }
+
+    private void StartVpnWindow()
+    {
+        MainWindow main = new();
+        MainWindow = main;
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        main.Show();
+        main.Activate();
     }
 
     private async void Start(SingleInstance instance, string? url)

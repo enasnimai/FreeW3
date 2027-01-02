@@ -11,8 +11,8 @@ namespace TransparentBrowser;
 // De WebView2-motor, adblocker, VPN, privacy en motor-updates.
 public partial class MainWindow
 {
-    private readonly BrowserSettings _settings = BrowserSettings.Load(Path.Combine(DataFolder, "settings.json"));
-    private readonly FilterListStore _lists = new(Path.Combine(DataFolder, "filters"));
+    private readonly BrowserSettings _settings = VpnChild.Start is { } window ? BrowserSettings.ForVpnWindow(window) : BrowserSettings.Load(Path.Combine(DataFolder, "settings.json"));
+    private readonly FilterListStore _lists = new(Path.Combine(HomeFolder, "filters")) { Given = VpnChild.Start?.Filters };
     private FilterEngine _filters = new();
     private CoreWebView2Environment? _environment;
     private WireGuardTunnel? _tunnel;
@@ -28,8 +28,22 @@ public partial class MainWindow
         ShowFavoritesBar();
         ResumeMode();
         ShowEngine();
-        _ = SweepIsolationAsync();
+        if (!InVpnWindow) _ = SweepIsolationAsync(); // Daar kan nog iets van het hoofdvenster lopen.
         bool check = false;
+        if (VpnChild.Start is { } window)
+        {
+            await RunExclusiveAsync(async () =>
+            {
+                if (window.Vpn.Config.Length > 0) WireGuardFile.Save(DataFolder, window.Vpn.Config); // Enkel leesbaar met de sleutel in het geheugen van dit venster.
+                _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
+                UseDns();
+                if (await TryOpenRouteAsync(true)) await StartBrowserAsync();
+            });
+            if (_leaving) return;
+            if (_strictMode) FollowPlaces();
+            FollowNetwork();
+            return;
+        }
         var choice = SetupChoice.Read();
         if (_settings.IsNew)
         {
@@ -169,17 +183,19 @@ public partial class MainWindow
     /// <summary>Wist eerst wat niet mag blijven en sluit dan pas echt.</summary>
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
+        if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads() || !MayLoseFiles() || !MayCloseVpnWindows())) { e.Cancel = true; return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
         bool isolated = Checking;
         bool busy = _exclusiveGate.CurrentCount == 0;
-        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated && !busy) return;
+        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated && !busy && _vpnWindows.Count == 0 && _passing.Count == 0) return;
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
         foreach (var tab in AllTabs) tab.Shut();
         _consent?.Close();
         IsEnabled = false;
+        await CloseVpnWindowsAsync(); // Eerst: ze kunnen nog een download afgeven.
+        if (_passing.Count > 0) { StatusText.Text = "Passing your files on to your main window…"; await PassedOnAsync(TimeSpan.FromMinutes(5)); }
         await FinishExclusiveAsync();
         StatusText.Text = "Erasing traces…";
         if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.
@@ -251,7 +267,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); OfferSaving(tab, core, args); OfferPrinting(tab, core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferVpnWindows(core, args); OfferTranslation(tab, core, args); OfferSaving(tab, core, args); OfferPrinting(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
@@ -416,16 +432,18 @@ public partial class MainWindow
     }
 
     private async void UpdateLists_Click(object sender, RoutedEventArgs e) =>
-        await RunExclusiveAsync(() => UpdateFilterListsAsync(force: true));
+        await (OnlyMain("Filter lists") ? Task.CompletedTask : RunExclusiveAsync(() => UpdateFilterListsAsync(force: true)));
 
     private async Task OpenScanAsync()
     {
+        if (OnlyMain("Check this PC")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is ScanPage) is { } open) { await ShowTabAsync(open); return; }
         await OpenInnerAsync(new ScanPage(DataFolder, () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route)), "Check this PC");
     }
 
     private async void OwnFilters_Click(object sender, RoutedEventArgs e)
     {
+        if (OnlyMain("Own filters")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is FiltersPage) is { } open) { await ShowTabAsync(open); return; }
         FiltersPage page;
         try { page = new FiltersPage(_lists, async () => _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists))); }
@@ -491,12 +509,21 @@ public partial class MainWindow
         VpnToggleButton.Content = _settings.VpnEnabled ? "Turn off" : "Turn on";
         VpnToggleButton.SetResourceReference(StyleProperty, _settings.VpnEnabled ? "DefaultButtonStyle" : "AccentButtonStyle");
         FreeVpnButton.Visibility = target.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        VpnWindowsTitle.Visibility = VpnWindowsButton.Visibility = VpnSettingsButton.Visibility = InVpnWindow ? Visibility.Collapsed : Visibility.Visible;
+        if (VpnChild.Start is { } own)
+        {
+            VpnText.Text = (_route is null ? "Not connected. Nothing is loaded." : "Only this window uses this VPN.") + $"\n{own.Vpn.Kind}: {own.Vpn.Name}";
+            FreeVpnButton.Visibility = Visibility.Collapsed;
+            VpnToggleButton.Content = "Connect again";
+        }
+        FillVpnWindows();
         VpnPopup.IsOpen = true;
     }
 
     private async void VpnToggle_Click(object sender, RoutedEventArgs e)
     {
         VpnPopup.IsOpen = false;
+        if (InVpnWindow) { await SwitchVpnAsync(true); return; } // Uitzetten kan hier niet: dan zou dit venster je eigen adres tonen.
         bool enable = !_settings.VpnEnabled;
         bool configured = _settings.VpnMode == VpnMode.Proxy ? _settings.ProxyAddress.Length > 0 : _settings.WireGuardConfig.Length > 0;
         if (enable && !configured && !AskVpn()) return;
@@ -672,6 +699,7 @@ public partial class MainWindow
 
     private async void EngineButton_Click(object sender, RoutedEventArgs e)
     {
+        if (OnlyMain("Update") && !_engineRestartNeeded && _environment is not null) return;
         if (_offer is not null && !_engineRestartNeeded) { await InstallAppAsync(); return; }
         if (_engineRestartNeeded || _environment is null || _tab?.Inner is null && _browser is null)
             await RunExclusiveAsync(async () =>

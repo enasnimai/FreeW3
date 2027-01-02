@@ -157,7 +157,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private void Extensions_Click(object sender, RoutedEventArgs e) => new ExtensionsWindow(this).ShowDialog();
+    private void Extensions_Click(object sender, RoutedEventArgs e) { if (!OnlyMain("Extensions")) new ExtensionsWindow(this).ShowDialog(); }
 
     private async void InstallThis_Click(object sender, RoutedEventArgs e)
     {
@@ -234,6 +234,7 @@ public partial class MainWindow
 
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
+        if (OnlyMain("Settings")) return;
         var before = _settings.Edge;
         bool cookies = _settings.BlockThirdPartyCookies;
         var window = new SettingsWindow(_settings, _browser?.CoreWebView2?.Source is { } url && IsWebUri(url) ? url : "") { Owner = this };

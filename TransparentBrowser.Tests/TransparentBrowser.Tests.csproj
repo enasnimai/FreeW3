@@ -38,6 +38,9 @@
     <Compile Include="..\TransparentBrowser\PageArchive.cs" />
     <Compile Include="..\TransparentBrowser\SiteRights.cs" />
     <Compile Include="..\TransparentBrowser\TorSuite.cs" />
+    <Compile Include="..\TransparentBrowser\VpnBook.cs" />
+    <Compile Include="..\TransparentBrowser\TabSleep.cs" />
+    <Compile Include="..\TransparentBrowser\SiteSummary.cs" />
     <Compile Include="..\TransparentBrowser\WireGuardFile.cs" />
     <Compile Include="..\TransparentBrowser\Backup.cs" />
     <Compile Include="..\TransparentBrowser\Updater.cs" />

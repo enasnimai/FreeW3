@@ -12,6 +12,12 @@ public partial class MainWindow
     private void Favorite_Click(object sender, RoutedEventArgs e)
     {
         if (_browser?.CoreWebView2 is not { } core || !IsWebUri(core.Source) || StartPage.Is(core.Source)) return;
+        if (InVpnWindow)
+        {
+            _ = TellAsync(new("favorite") { Name = core.DocumentTitle, Url = core.Source });
+            StatusText.Text = "Added to the favorites in your main window. It opens with this VPN from now on.";
+            return;
+        }
         bool removed = _settings.Favorites.RemoveAll(f => f.Url == core.Source) > 0;
         if (!removed) _settings.Favorites.Add(new Favorite(core.DocumentTitle is { Length: > 0 } title ? title : core.Source, core.Source));
         FavoritesChanged();
@@ -42,11 +48,13 @@ public partial class MainWindow
 
     private MenuItem FavoriteItem(Favorite favorite)
     {
-        var item = new MenuItem { Header = PlainText(favorite.Title, 420), ToolTip = Redactor.Url(favorite.Url) };
+        var item = new MenuItem { Header = PlainText(favorite.Title, 420), ToolTip = Redactor.Url(favorite.Url) + WithVpn(favorite) };
         System.Windows.Automation.AutomationProperties.SetName(item, favorite.Title);
         item.Click += (_, _) => OpenFavorite(favorite, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
         return item;
     }
+
+    private string WithVpn(Favorite favorite) => VpnBook.For(favorite, _settings.FolderVpns) is not { Length: > 0 } id ? "" : $"\nOpens in the window with {Vpns?.Find(id)?.Name ?? "a VPN that is no longer here"}";
 
     private static TextBlock Glyph(string text)
     {
@@ -57,7 +65,8 @@ public partial class MainWindow
 
     private async void OpenFavorite(Favorite favorite, bool newTab)
     {
-        if (newTab) await OpenTabAsync(favorite.Url);
+        if (VpnBook.For(favorite, _settings.FolderVpns) is { Length: > 0 } vpn) await OpenInVpnAsync(vpn, favorite.Url);
+        else if (newTab) await OpenTabAsync(favorite.Url);
         else Navigate(favorite.Url);
     }
 
@@ -78,8 +87,9 @@ public partial class MainWindow
 
     private async void ManageFavorites(Favorite? edit = null)
     {
+        if (OnlyMain("Manage favorites")) return;
         var open = AllTabs.FirstOrDefault(t => t.Inner is FavoritesPage);
-        var page = open?.Inner as FavoritesPage ?? new FavoritesPage(_settings, async url => await OpenTabAsync(url), FavoritesChanged, FavoriteHelp());
+        var page = open?.Inner as FavoritesPage ?? new FavoritesPage(_settings, favorite => OpenFavorite(favorite, newTab: true), FavoritesChanged, FavoriteHelp(), () => Vpns?.Items ?? []);
         if (open is not null) await ShowTabAsync(open);
         else await OpenInnerAsync(page, "Favorites");
         if (edit is not null) page.Edit(edit);
@@ -116,7 +126,7 @@ public partial class MainWindow
         }
         foreach (var favorite in _settings.Favorites.Where(f => f.Folder.Length == 0))
         {
-            var button = BarButton(favorite.Title, null, Redactor.Url(favorite.Url));
+            var button = BarButton(favorite.Title, null, Redactor.Url(favorite.Url) + WithVpn(favorite));
             button.Click += (_, _) => OpenFavorite(favorite, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
             button.PreviewMouseUp += (_, a) => { if (a.ChangedButton == MouseButton.Middle) { a.Handled = true; OpenFavorite(favorite, newTab: true); } };
             var menu = new ContextMenu();

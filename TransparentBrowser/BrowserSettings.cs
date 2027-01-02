@@ -5,7 +5,8 @@ namespace TransparentBrowser;
 
 public enum VpnMode { WireGuard, Proxy }
 
-public sealed record Favorite(string Title, string Url, string Folder = "");
+/// <param name="Vpn">Het kenmerk van de VPN waarin deze favoriet opent; leeg is gewoon.</param>
+public sealed record Favorite(string Title, string Url, string Folder = "", string Vpn = "");
 
 public sealed record InstalledExtension(string Id, string Name, string Folder, string? Page, bool Enabled);
 
@@ -102,6 +103,11 @@ public sealed class BrowserSettings
     /// <summary>Wat er met cookies gebeurt als je de VPN aanzet: ask, clean of keep.</summary>
     public static readonly string[] VpnCookieChoices = ["ask", "clean", "keep"];
     public string VpnCookies { get; set; } = "ask";
+    /// <summary>Favorieten in deze mappen openen in een venster met een eigen VPN.</summary>
+    public Dictionary<string, string> FolderVpns { get; set; } = new();
+    public int VpnWindowsMost { get; set; } = 3; // Elk venster heeft een eigen engine, en dat kost geheugen.
+    public int SleepAfterMinutes { get; set; } = 60; // Zo lang niet bekeken: het tabblad slaapt. 0: nooit.
+    public List<string> AwakeSites { get; set; } = new(); // Deze sites slapen nooit.
     public bool VpnEnglish { get; set; } // Met de VPN aan alleen Engels als taal doorgeven.
     public string SecureDns { get; set; } = ""; // Leeg: Windows zoekt namen op.
     public string SecureDnsHome { get; set; } = ""; // Namen die alleen je eigen netwerk kent.
@@ -220,8 +226,24 @@ public sealed class BrowserSettings
         return settings;
     }
 
+    /// <summary>De instellingen voor een venster met een eigen VPN: die van het hoofdvenster, altijd privé. Ze komen nooit op schijf.</summary>
+    public static BrowserSettings ForVpnWindow(VpnWindowStart start)
+    {
+        var settings = JsonSerializer.Deserialize<BrowserSettings>(start.Settings) ?? new BrowserSettings();
+        (settings.PrivacyEnabled, settings.ExtensionsInPrivate, settings.RestoreTabs, settings.Logging) = (true, false, false, false);
+        (settings.VpnEnabled, settings.VpnMode, settings.ProxyAddress) = (true, start.Vpn.Proxy.Length > 0 ? VpnMode.Proxy : VpnMode.WireGuard, start.Vpn.Proxy);
+        (settings.WireGuardConfig, settings.WireGuardName) = (start.Vpn.Config.Length > 0 ? WireGuardFile.Inside : "", start.Vpn.Name);
+        // Bijwerken, back-ups, koppelingen en torrents horen bij het hoofdvenster.
+        (settings.AutoUpdateApp, settings.AutoUpdateEngine, settings.BackupPlace, settings.Torrent) = (false, false, "", new TorrentOptions());
+        // Sleutels van een AI blijven in het hoofdvenster. Geen AI dus, en zeker niet ongevraagd een andere.
+        if (!AiChoice.IsService(settings.AiDefault)) settings.AiDefault = AiChoice.None;
+        foreach (var task in settings.AiTasks.Where(t => t.Value.Length > 0 && !AiChoice.IsService(t.Value)).ToList()) settings.AiTasks[task.Key] = AiChoice.None;
+        return settings;
+    }
+
     public void Save()
     {
+        if (_path.Length == 0) return; // In een VPN-venster blijft niets bewaard.
         Secrets.Write(_path, Secrets.Cover(JsonSerializer.SerializeToUtf8Bytes(this, new JsonSerializerOptions { WriteIndented = true })));
     }
 

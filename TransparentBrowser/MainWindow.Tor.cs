@@ -9,7 +9,7 @@ namespace TransparentBrowser;
 public partial class MainWindow
 {
     private TorSuite? _torSuite;
-    private TorSuite Tor => _torSuite ??= new TorSuite(DataFolder);
+    private TorSuite Tor => _torSuite ??= new TorSuite(HomeFolder);
 
     private void OfferTor(CoreWebView2 core, CoreWebView2ContextMenuRequestedEventArgs args)
     {
@@ -33,6 +33,7 @@ public partial class MainWindow
     /// <param name="url">null: gewoon starten.</param>
     private async Task OpenInTorAsync(string? url)
     {
+        if (OnlyMain("Tor Browser")) return;
         if (Tor.Program is null)
         {
             StatusText.Text = "Tor Browser has not been added yet. Click Add.";

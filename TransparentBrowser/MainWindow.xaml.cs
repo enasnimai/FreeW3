@@ -11,7 +11,10 @@ public partial class MainWindow : Window
 {
     private const int MaxBodyBytes = 1024 * 1024;
     private readonly ObservableCollection<TrafficEntry> _traffic = new();
-    internal static readonly string DataFolder = FindDataFolder();
+    /// <summary>De map van FreeW3 zelf. Onderdelen en filterlijsten staan altijd daar, ook voor een VPN-venster.</summary>
+    internal static readonly string HomeFolder = FindDataFolder();
+    /// <summary>Hier komt wat dit venster bewaart. Voor een VPN-venster is dat een tijdelijke map.</summary>
+    internal static readonly string DataFolder = VpnChild.Start is { } window ? Path.Combine(HomeFolder, VpnChild.Folders, window.Folder) : HomeFolder;
 
     /// <summary>Wie van Transparent Browser komt, houdt zijn map: extensies en aanmeldingen hangen aan die plaats vast.</summary>
     private static string FindDataFolder()
@@ -49,7 +52,9 @@ public partial class MainWindow : Window
         _downloadBarTimer.Tick += (_, _) => HideDownloadBar();
         _activeTimer.Tick += (_, _) => WatchActive();
         ActiveList.ItemsSource = _active;
-        StartPage.OwnImage = Path.Combine(DataFolder, "startpagina", "achtergrond.jpg");
+        StartPage.OwnImage = Path.Combine(HomeFolder, "startpagina", "achtergrond.jpg");
+        if (InVpnWindow) StartAsVpnWindow(); else SweepVpnWindows();
+        StartSleeping();
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         Closed += (_, _) =>

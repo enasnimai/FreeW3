@@ -60,7 +60,7 @@
             <TabItem x:Name="RulesTab" Header="Your rules" AutomationProperties.AutomationId="RulesTab">
                 <DockPanel Margin="4,12,4,4"><StackPanel DockPanel.Dock="Top">
             <WrapPanel>
-                <TextBox x:Name="TargetBox" Width="190" Margin="0,0,8,8" TextChanged="Input_Changed" AutomationProperties.Name="Target" ToolTip="Which address: facebook.com, 192.168.1.10 or localhost. A * means everything." local:Hint.Text="facebook.com"/>
+                <TextBox x:Name="TargetBox" Width="190" Margin="0,0,8,8" TextChanged="Input_Changed" AutomationProperties.Name="Target" ToolTip="Which address: facebook.com, 192.168.1.10 or localhost. A * means everything." local:Hint.Text="e.g. facebook.com"/>
                 <TextBlock Text="on site" VerticalAlignment="Center" Margin="0,0,8,8"/>
                 <TextBox x:Name="SiteBox" Width="170" Margin="0,0,8,8" AutomationProperties.Name="On site" ToolTip="Empty: on all sites" local:Hint.Text="all sites"/>
                 <ComboBox x:Name="KindBox" Width="170" Margin="0,0,8,8" AutomationProperties.Name="Type"/>

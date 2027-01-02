@@ -1005,6 +1005,7 @@ Check("Merk: wel Windows 10 of 11, niet welke", Disguise.Coarse("Sec-CH-UA-Platf
     Check("DNS: storing is geen 'bestaat niet' en gaat nergens anders heen", (await Name("a.be")).Contains("did not look the name up elsewhere"));
     fake.Broken = false;
     Check("DNS: daarna werkt het weer", await Name("a.be") == "93.184.216.34 2606:2800:21f:cb07::1");
+    fake.Hiccups = 2; dns.Forget(); Check("DNS: een hapering is geen storing", await Name("a.be") == "93.184.216.34 2606:2800:21f:cb07::1"); fake.Hiccups = 0;
     fake.Lost = "AAAA"; dns.Forget();
     Check("DNS: halve storing geeft toch een adres", await Name("a.be") == "93.184.216.34");
     Check("DNS: eigen adres", SecureDns.Check("") is null && SecureDns.Check("quad9") is null && SecureDns.Check("https://dns.voorbeeld.be/dns-query") is null && SecureDns.Check("http://dns.voorbeeld.be/") is not null && SecureDns.Check("dns.voorbeeld.be") is not null && SecureDns.Check("https://a:b@c.be/") is not null);

@@ -9,6 +9,7 @@ sealed class FakeDns : HttpMessageHandler, IEnumerable
     public int Asked;
     public string Last = "", Lost = "";
     public bool Broken;
+    public int Hiccups; // Zoveel keer eerst een storing.
     public (string?, string?) this[string name] { set => _names[name] = value; }
     public IEnumerator GetEnumerator() => _names.GetEnumerator();
 
@@ -16,7 +17,7 @@ sealed class FakeDns : HttpMessageHandler, IEnumerable
     {
         Interlocked.Increment(ref Asked);
         Last = request.RequestUri!.ToString();
-        if (Broken) return new(HttpStatusCode.ServiceUnavailable);
+        if (Broken || Interlocked.Decrement(ref Hiccups) >= 0) return new(HttpStatusCode.ServiceUnavailable);
         var ask = await request.Content!.ReadAsByteArrayAsync(stop);
         int at = 12;
         var labels = new List<string>();

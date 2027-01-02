@@ -229,7 +229,7 @@ public partial class MainWindow
             await dns.ResolveAsync("example.com", default);
             StatusText.Text = _gate is null ? $"{dns.Name} works, but only for FreeW3 itself. Pages still use Windows, because: {_gateState}" : $"Encrypted DNS works: {dns.Name} now looks up names.";
         }
-        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or ObjectDisposedException) { StatusText.Text = ex is IOException ? ex.Message : $"{dns.Name} does not work. Choose another service in Settings, Websites."; }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or ObjectDisposedException) { StatusText.Text = ex is IOException ? ex.Message : $"{dns.Name} does not work. Choose another service in Settings, Security."; }
     }
 
     private async void Settings_Click(object sender, RoutedEventArgs e)

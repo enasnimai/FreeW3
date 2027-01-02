@@ -68,7 +68,7 @@ public sealed class SecureDns : IDisposable
                 try { await socket.ConnectAsync(found, context.DnsEndPoint.Port, stop).ConfigureAwait(false); return new NetworkStream(socket, ownsSocket: true); }
                 catch { socket.Dispose(); throw; }
             }
-        }) { Timeout = TimeSpan.FromSeconds(8) };
+        }) { Timeout = TimeSpan.FromSeconds(6) };
     }
 
     public void Dispose() => _http.Dispose();
@@ -98,7 +98,7 @@ public sealed class SecureDns : IDisposable
         if (records.Count == 0)
         {
             // Een echt "bestaat niet" telt; een storing niet, anders lijkt een werkende site verdwenen.
-            if (asked.FirstOrDefault(a => a.Problem is not null).Problem is { } problem) throw new IOException($"{Name} (encrypted DNS) {problem} FreeW3 did not look the name up elsewhere. You can choose another service in Settings, Websites.");
+            if (asked.FirstOrDefault(a => a.Problem is not null).Problem is { } problem) throw new IOException($"{Name} (encrypted DNS) {problem} FreeW3 did not look the name up elsewhere. You can choose another service in Settings, Security.");
             throw new SocketException((int)SocketError.HostNotFound);
         }
         var found = records.Select(r => IPAddress.Parse(r.Data)).Distinct().ToArray();
@@ -109,7 +109,16 @@ public sealed class SecureDns : IDisposable
         return found;
     }
 
+    /// <summary>Een dienst hapert wel eens een keer; een tweede poging lost dat bijna altijd op.</summary>
     private async Task<(DnsAnswer? Answer, string? Problem)> TryAsync(string host, string type, CancellationToken stop)
+    {
+        var first = await OnceAsync(host, type, stop).ConfigureAwait(false);
+        if (first.Problem is null || stop.IsCancellationRequested) return first;
+        try { await Task.Delay(200, stop).ConfigureAwait(false); } catch (OperationCanceledException) { return first; }
+        return await OnceAsync(host, type, stop).ConfigureAwait(false);
+    }
+
+    private async Task<(DnsAnswer? Answer, string? Problem)> OnceAsync(string host, string type, CancellationToken stop)
     {
         try
         {

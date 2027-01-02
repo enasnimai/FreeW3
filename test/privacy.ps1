@@ -88,9 +88,9 @@ Say "windows kent example.com: $([bool](Get-DnsClientCache -ErrorAction Silently
 Go 'http://localhost:8403/'; sleep 6; Say "thuis met quad9: $(Status)"
 Go 'https://bestaat-echt-niet-fw3.com/'; sleep 8; Say "onbekend: $(Status)"
 Click (Nm (Main) 'Settings'); sleep 3; $w = DWin 'Settings'; Say "user-agent weg: $(-not (Id $w 'AgentBox')) downloadmap weg: $(-not (Id $w 'DownloadBox'))"; Shot 'pv-instel'
-$c = Id $w 'Categories'; $li = $c.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))) | ? { $_.Current.Name -like '*ebsites*' } | select -First 1; if ($li) { $li.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; sleep 1; Shot 'pv-dnskeuze'
+$c = Id $w 'Categories'; $li = $c.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))) | ? { $_.Current.Name -like 'Security' } | select -First 1; if ($li) { $li.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; sleep 1; Shot 'pv-dnskeuze'
 $d = Id $w 'DnsBox'; if ($d) { $d.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); sleep 1; Shot 'pv-dnslijst'; $x = $d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))); Say "diensten: $($x.Count)"; $x[5].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Val $w 'DnsAddressBox' 'https://127.0.0.1:9/dns-query'; Shot 'pv-dnseigen' } else { Say 'FOUT geen keuze voor DNS' }
-Click (Id $w 'SaveButton'); sleep 12; Say "kapotte dienst: $(Status)"
+Click (Nm $w 'Save'); sleep 14; Say "kapotte dienst: $(Status)"
 Go 'https://www.python.org/'; sleep 10; Say "site bij kapotte dienst: $(Status)"; Shot 'pv-kapot'
 
 Say '== vpn met schone cookies en engels'

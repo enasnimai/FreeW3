@@ -18,12 +18,12 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="18">
-        <TextBlock Text="NETWORK SETTINGS" FontSize="17" FontWeight="Bold"/>
+        <TextBlock Text="Network settings" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock Text="These settings apply to all of Windows, not just the browser. Windows asks for permission and the connection drops briefly."
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,4,0,10" TextWrapping="Wrap"/>
         <ComboBox x:Name="AdapterBox" VerticalContentAlignment="Center" SelectionChanged="AdapterBox_SelectionChanged"/>
 
-        <TextBlock Text="IP ADDRESS (IPv4)" Style="{StaticResource Head}"/>
+        <TextBlock Text="IP address (IPv4)" Style="{StaticResource Head}"/>
         <CheckBox x:Name="DhcpBox" Click="Mode_Click" Content="Automatic (DHCP)"/>
         <Grid x:Name="AddressGrid" Margin="20,2,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -47,7 +47,7 @@
             <TextBox x:Name="Dns2Box" Grid.Row="1" Grid.Column="1"/>
         </Grid>
 
-        <TextBlock Text="MAC ADDRESS" Style="{StaticResource Head}"/>
+        <TextBlock Text="MAC address" Style="{StaticResource Head}"/>
         <DockPanel>
             <ComboBox x:Name="MacModeBox" Width="230" VerticalContentAlignment="Center" SelectionChanged="MacModeBox_SelectionChanged">
                 <ComboBoxItem Content="Do not change"/>

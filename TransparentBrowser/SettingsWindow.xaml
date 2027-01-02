@@ -88,13 +88,13 @@
                             <TextBox x:Name="ZoomBox" Grid.Row="1" Grid.Column="1" Margin="0,3"/>
                             <TextBlock Text="Language (e.g. en-GB)" Grid.Row="2" VerticalAlignment="Center"/>
                             <TextBox x:Name="LanguageBox" Grid.Row="2" Grid.Column="1" Margin="0,3" ToolTip="Empty: the Windows language"/>
-                            <TextBlock Text="Download folder" Grid.Row="3" VerticalAlignment="Center"/>
-                            <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,3">
+                            <TextBlock x:Name="DownloadLabel" Text="Download folder" Grid.Row="3" VerticalAlignment="Center"/>
+                            <DockPanel x:Name="DownloadRow" Grid.Row="3" Grid.Column="1" Margin="0,3">
                                 <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="Folder_Click"/>
                                 <TextBox x:Name="DownloadBox" ToolTip="Empty: the normal Downloads folder"/>
                             </DockPanel>
-                            <TextBlock Text="User-Agent" Grid.Row="4" VerticalAlignment="Center"/>
-                            <TextBox x:Name="AgentBox" Grid.Row="4" Grid.Column="1" Margin="0,3" ToolTip="Empty: Edge's own"/>
+                            <TextBlock x:Name="AgentLabel" Text="User-Agent" Grid.Row="4" VerticalAlignment="Center"/>
+                            <TextBox x:Name="AgentBox" Grid.Row="4" Grid.Column="1" Margin="0,3" ToolTip="You filled in your own. That makes you easier to recognize, and FreeW3 cannot present itself as ordinary Edge. Empty it to go back to normal."/>
                         </Grid>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,22" Tag="Websites">
@@ -103,6 +103,12 @@
                         <CheckBox x:Name="ThirdPartyBox" Content="Block third-party cookies" ToolTip="You make exceptions per site with the Cookies button."/>
                         <CheckBox x:Name="ShieldBox" Content="Fingerprint protection" ToolTip="Every page sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. Background scripts (workers) still see the real values. If a site does not work, turn it off there: right-click the Privacy button."/>
                         <CheckBox x:Name="SignalsBox" Content="Ask sites not to track you" ToolTip="Sends 'Do Not Track' and 'Global Privacy Control'. Few browsers do, so it also makes you easier to recognize."/>
+                        <DockPanel Margin="0,8,0,0">
+                            <TextBlock Text="Encrypted DNS" Width="190" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="DnsBox" AutomationProperties.Name="Encrypted DNS" SelectionChanged="Dns_Changed"/>
+                        </DockPanel>
+                        <TextBox x:Name="DnsAddressBox" Margin="190,6,0,0" AutomationProperties.Name="Address of your own encrypted DNS" ToolTip="For example https://dns.example.com/dns-query"/>
+                        <TextBlock x:Name="DnsNote" Margin="190,6,0,0" Style="{StaticResource Note}"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,22" Tag="Security">
                         <TextBlock Text="Lock and encryption" Style="{StaticResource Head}"/>
@@ -119,7 +125,7 @@
                     <StackPanel Margin="0,0,0,22" Tag="Security">
                         <TextBlock Text="Container" Style="{StaticResource Head}"/>
                         <TextBlock Style="{StaticResource Note}" Text="Downloads stay encrypted inside FreeW3 and open in FreeW3 itself. They only reach your PC when you export them. While downloading, the file is briefly unencrypted in FreeW3's folder."/>
-                        <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3"/>
+                        <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3" Checked="Container_Changed" Unchecked="Container_Changed"/>
                         <CheckBox x:Name="WindowsAppsBox" Content="Windows apps may open files from FreeW3 (not recommended)" Click="WindowsApps_Click"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,22" Tag="Security">

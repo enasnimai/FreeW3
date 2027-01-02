@@ -72,7 +72,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException) { return false; }
     }
 
-    private void FollowNetwork() => System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => _gate?.NetworkChanged();
+    private void FollowNetwork() => System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => { _gate?.NetworkChanged(); SecureDns.Active?.Forget(); };
 
     private async Task ShowEngineTrafficAsync()
     {

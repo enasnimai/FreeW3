@@ -22,6 +22,8 @@ public partial class VpnWindow : Window
         ProxyBox.Text = settings.ProxyAddress;
         WireGuardOption.IsChecked = settings.VpnMode == VpnMode.WireGuard;
         ProxyOption.IsChecked = settings.VpnMode == VpnMode.Proxy;
+        CookiesChoice.SelectedIndex = Math.Max(0, Array.IndexOf(BrowserSettings.VpnCookieChoices, settings.VpnCookies));
+        EnglishBox.IsChecked = settings.VpnEnglish;
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
@@ -66,6 +68,7 @@ public partial class VpnWindow : Window
         }
         _settings.VpnMode = wireGuard ? VpnMode.WireGuard : VpnMode.Proxy;
         _settings.ProxyAddress = ProxyBox.Text.Trim();
+        (_settings.VpnCookies, _settings.VpnEnglish) = (BrowserSettings.VpnCookieChoices[CookiesChoice.SelectedIndex], EnglishBox.IsChecked == true);
         _settings.Save();
         DialogResult = true;
     }

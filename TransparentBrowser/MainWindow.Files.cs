@@ -79,7 +79,7 @@ public partial class MainWindow
 
     private bool _savingPage;
 
-    private async Task SavePageAsync(BrowserTab tab, CoreWebView2 core, bool page)
+    private async Task SavePageAsync(BrowserTab tab, CoreWebView2 core, bool page, PageFormat? wanted = null)
     {
         if (tab.IsClosed || _savingPage) return;
         if (DocPage.Is(core.Source)) { StatusText.Text = "Use the save button of this document itself, above it."; return; }
@@ -87,13 +87,13 @@ public partial class MainWindow
         var host = Uri.TryCreate(address, UriKind.Absolute, out var uri) && !StartPage.Is(address) ? uri.Host : "FreeW3";
         var title = core.DocumentTitle.Trim();
         var name = FileKinds.CleanName(!page ? Uri.UnescapeDataString(uri?.Segments[^1] ?? "file") : title.Length == 0 ? host : title.Length > 120 ? title[..120].Trim() : title);
-        var window = new SavePageWindow(name, page, Enum.TryParse<PageFormat>(_settings.SavePageAs, out var last) ? last : PageFormat.Pdf, Save) { Owner = tab.Float is { } apart ? apart : this };
+        var window = new SavePageWindow(name, page, wanted ?? (Enum.TryParse<PageFormat>(_settings.SavePageAs, out var last) ? last : PageFormat.Pdf), Save) { Owner = tab.Float is { } apart ? apart : this };
         _savingPage = true;
         try { window.ShowDialog(); }
         finally { _savingPage = false; }
         if (window.Saved is not { } saved) return;
         StatusText.Text = $"Saved in FreeW3: {saved.Name}";
-        if (page && _settings.SavePageAs != window.Format.ToString()) { _settings.SavePageAs = window.Format.ToString(); _settings.Save(); }
+        if (page && wanted is null && _settings.SavePageAs != window.Format.ToString()) { _settings.SavePageAs = window.Format.ToString(); _settings.Save(); }
         if (!page) _ = ScanDownloadAsync(saved);
         if (window.Open) await OpenStoredAsync(saved);
         else if (window.ToFiles) await ShowFilesAsync();

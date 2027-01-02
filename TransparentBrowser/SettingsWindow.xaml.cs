@@ -53,6 +53,12 @@ public partial class SettingsWindow : Window
         BackupText.Text = "Everything in one encrypted file, also for moving to another PC. " + (settings.LastBackup == default ? "You have not made a backup yet. If this PC breaks, you lose your files in FreeW3." : $"Last backup: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
         LogBox.IsChecked = settings.Logging;
         ContainerBox.IsChecked = settings.Container;
+        Container_Changed(this, new RoutedEventArgs());
+        AgentLabel.Visibility = AgentBox.Visibility = settings.Edge.UserAgent.Length > 0 ? Visibility.Visible : Visibility.Collapsed; // Verder alleen in about:config.
+        foreach (var text in (string[])["Off: Windows looks up names", .. SecureDns.Known.Select(k => k.Name), "My own address"]) DnsBox.Items.Add(text);
+        int known = Array.FindIndex(SecureDns.Known, k => k.Id == settings.SecureDns);
+        DnsBox.SelectedIndex = settings.SecureDns.Length == 0 ? 0 : known >= 0 ? known + 1 : DnsBox.Items.Count - 1;
+        if (known < 0) DnsAddressBox.Text = settings.SecureDns;
         WindowsAppsBox.IsChecked = settings.WindowsApps;
         UsbLockBox.IsChecked = settings.LockOnUsbRemoval;
         IdleBox.Text = settings.LockAfterMinutes.ToString();
@@ -228,6 +234,23 @@ public partial class SettingsWindow : Window
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { MessageText.Text = $"Could not open: {ex.Message}"; }
     }
 
+    private void Container_Changed(object sender, RoutedEventArgs e)
+    {
+        if (DownloadRow is null) return; // Nog aan het opbouwen.
+        DownloadLabel.Visibility = DownloadRow.Visibility = ContainerBox.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private string DnsChoice => DnsBox.SelectedIndex <= 0 ? "" : DnsBox.SelectedIndex == DnsBox.Items.Count - 1 ? DnsAddressBox.Text.Trim() : SecureDns.Known[DnsBox.SelectedIndex - 1].Id;
+
+    private void Dns_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        bool own = DnsBox.SelectedIndex == DnsBox.Items.Count - 1 && DnsBox.SelectedIndex > 0;
+        DnsAddressBox.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
+        DnsNote.Text = DnsBox.SelectedIndex <= 0 ? "Your internet provider can see every name you look up. With the VPN on, the VPN does this."
+            : "Your provider no longer sees the names you look up, but the service you choose does, and your provider still sees which servers you connect to. "
+              + "If the service does not answer, sites do not open; FreeW3 never falls back by itself. Names on your home network stay with Windows. Torrents partly keep using Windows.";
+    }
+
     private void Folder_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog();
@@ -255,7 +278,9 @@ public partial class SettingsWindow : Window
             : options.UserAgent.Any(c => c is < ' ' or > '~') ? "The User-Agent contains characters that are not allowed." : null;
         int idle = 0;
         problem ??= !int.TryParse(IdleBox.Text.Trim(), out idle) || idle is < 0 or > 1440 ? "The number of minutes until locking must be between 0 and 1440." : null;
+        problem ??= DnsBox.SelectedIndex > 0 && DnsChoice.Length == 0 ? "Fill in the address of your own encrypted DNS, or choose another one." : SecureDns.Check(DnsChoice);
         if (problem is not null) { MessageText.Text = problem; return false; }
+        _settings.SecureDns = DnsChoice;
         options.Zoom = zoom;
         _settings.HomePage = home!;
         _settings.Edge = options;

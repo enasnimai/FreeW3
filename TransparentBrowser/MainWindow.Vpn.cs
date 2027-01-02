@@ -57,7 +57,7 @@ public partial class MainWindow
         (_settings.VpnMode, _settings.WireGuardConfig, _settings.WireGuardName) = (VpnMode.WireGuard, WireGuardFile.Inside, name);
         _settings.Save();
         _freeVpn?.Close();
-        if (MessageBox.Show(this, "The VPN is ready. Turn it on now? Open pages load again.", "VPN", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes) await SwitchVpnAsync(true);
+        if (MessageBox.Show(this, "The VPN is ready. Turn it on now? Open pages load again.", "VPN", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes && AsksClean() is { } clean) await SwitchVpnAsync(true, clean);
         else StatusText.Text = "The VPN is ready. Turn it on with the VPN button.";
     }
 }

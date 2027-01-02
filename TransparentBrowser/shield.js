@@ -50,8 +50,17 @@
         return known.get(all);
       });
       const clean = v => { for (const k of ['brands', 'fullVersionList']) if (Array.isArray(v[k])) v[k] = v[k].filter(own); return v; };
+      // Net als in de kopregels: wel welke Edge, en Windows 10 of 11, niet de exacte versie.
+      const short = t => typeof t === 'string' ? t.replace(/^(\d+)(\.\d+)+$/, '$1.0.0.0') : t;
+      const coarse = v => {
+        if (Array.isArray(v.fullVersionList)) v.fullVersionList = v.fullVersionList.map(b => ({ brand: b.brand, version: short(b.version) }));
+        if (v.uaFullVersion) v.uaFullVersion = short(v.uaFullVersion);
+        const main = parseInt(v.platformVersion, 10);
+        if (main >= 13) v.platformVersion = '15.0.0'; else if (main >= 10) v.platformVersion = '10.0.0';
+        return v;
+      };
       method(proto, 'toJSON', (old, self, args) => clean(apply(old, self, args)));
-      method(proto, 'getHighEntropyValues', (old, self, args) => apply(old, self, args).then(clean));
+      method(proto, 'getHighEntropyValues', (old, self, args) => apply(old, self, args).then(clean).then(coarse));
     }
     // Onze eigen scripts hebben de verbinding al vast; de site heeft ze niet nodig.
     if (window.chrome) try { delete window.chrome.webview; } catch { }

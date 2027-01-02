@@ -107,7 +107,7 @@ public partial class MainWindow
             AllowAutoRedirect = false, UseProxy = false,
             ConnectCallback = async (context, stop) =>
             {
-                var found = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, stop);
+                var found = await SecureDns.LookUpAsync(context.DnsEndPoint.Host, stop);
                 if (!(mine && context.DnsEndPoint.Host.Equals(home, StringComparison.OrdinalIgnoreCase)) && found.Any(a => Firewall.IsLocal(a.ToString()))) throw new IOException($"Denied: {context.DnsEndPoint.Host} is on your home network.");
                 var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
                 try { await socket.ConnectAsync(found, context.DnsEndPoint.Port, stop); return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true); }

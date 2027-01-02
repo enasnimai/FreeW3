@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 
 namespace TransparentBrowser;
 
@@ -53,7 +54,9 @@ public sealed record VpnRoute(string Scheme, string Host, int Port)
         {
             AllowAutoRedirect = redirect,
             UseProxy = route is not null,
-            Proxy = route is null ? null : new WebProxy(route.Address)
+            Proxy = route is null ? null : new WebProxy(route.Address),
+            // Zonder VPN: dezelfde weg om namen op te zoeken als de pagina's zelf.
+            ConnectCallback = route is not null ? null : async (context, stop) => new NetworkStream(await Socks.ConnectAsync(null, context.DnsEndPoint.Host, context.DnsEndPoint.Port, stop).ConfigureAwait(false), ownsSocket: true)
         }) { Timeout = TimeSpan.FromSeconds(30) };
 
     /// <summary>Controleert een WireGuard-bestand voordat het gebruikt wordt. Geeft een foutmelding of null.</summary>

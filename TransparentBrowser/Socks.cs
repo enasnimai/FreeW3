@@ -13,7 +13,7 @@ public static class Socks
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {
-            if (route is null) { await socket.ConnectAsync(host, port, stop); return socket; }
+            if (route is null) { await socket.ConnectAsync(await SecureDns.LookUpAsync(host.Trim('[', ']'), stop), port, stop); return socket; }
             await socket.ConnectAsync(route.Host, route.Port, stop);
             if (route.Scheme == "socks5") await SocksAsync(socket, host, port, stop);
             else if (route.Scheme == "http") await HttpAsync(socket, host, port, stop);

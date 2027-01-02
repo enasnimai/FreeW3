@@ -96,6 +96,16 @@ public partial class MainWindow
 
     private bool ClearsOnExit => _settings.ClearCookiesOnExit && !_settings.PrivacyEnabled && _environment is not null;
 
+    /// <summary>Alles van alle sites, behalve de sites die je beschermde.</summary>
+    /// <param name="pages">Adressen die je bezocht: een site kan ook zonder cookie iets bewaard hebben.</param>
+    private async Task RemoveUnprotectedAsync(IReadOnlyCollection<string> pages)
+    {
+        var cookies = (await LoadCookiesAsync()).Where(c => !_settings.ProtectedCookieSites.Contains(c.Site)).ToList();
+        var sites = cookies.Select(c => c.Site).Concat(pages.Select(p => Domains.Registrable(new Uri(p).IdnHost.ToLowerInvariant())))
+            .Where(s => !_settings.ProtectedCookieSites.Contains(s)).Distinct().ToList();
+        await RemoveCookiesAsync(cookies, sites, pages);
+    }
+
     private async Task ClearOnExitAsync()
     {
         if (!ClearsOnExit) return;
@@ -105,10 +115,7 @@ public partial class MainWindow
             var pages = Cores.Select(c => c.Source).Concat(_history.Entries.Where(h => h.Kind == HistoryKind.Page).Select(h => h.Detail)).Where(IsWebUri).Distinct().Take(3000).ToList();
             foreach (var core in Cores) core.Navigate("about:blank");
             await Task.Delay(500);
-            var cookies = (await LoadCookiesAsync()).Where(c => !_settings.ProtectedCookieSites.Contains(c.Site)).ToList();
-            var sites = cookies.Select(c => c.Site).Concat(pages.Select(p => Domains.Registrable(new Uri(p).IdnHost.ToLowerInvariant())))
-                .Where(s => !_settings.ProtectedCookieSites.Contains(s)).Distinct().ToList();
-            await RemoveCookiesAsync(cookies, sites, pages);
+            await RemoveUnprotectedAsync(pages);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or System.Runtime.InteropServices.COMException) { } // De motor is al weg.
     }

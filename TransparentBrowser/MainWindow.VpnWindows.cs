@@ -185,6 +185,7 @@ public partial class MainWindow
     private bool MayCloseVpnWindows()
     {
         if (_vpnWindows.Count == 0) return true;
+        _agreedToLose = _vpnWindows.SelectMany(w => w.Stuck.Keys).ToList();
         var stuck = _vpnWindows.SelectMany(w => w.Stuck.Values).ToList();
         var what = _vpnWindows.Count == 1 ? $"The window with {_vpnWindows[0].Vpn.Name} closes" : $"{_vpnWindows.Count} VPN windows close";
         return MessageBox.Show(this, stuck.Count > 0
@@ -193,6 +194,7 @@ public partial class MainWindow
             "Close FreeW3", MessageBoxButton.YesNo, stuck.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question, stuck.Count > 0 ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
     }
 
+    private List<string> _agreedToLose = []; // Over precies deze bestanden is de vraag gegaan.
     private bool _closingVpnWindows, _vpnWindowsClosed;
 
     /// <summary>Eerst de VPN-vensters, en pas als die weg zijn dit venster. Zo kan je nog terug als er daar iets achterblijft.</summary>
@@ -215,7 +217,7 @@ public partial class MainWindow
         if (all.Count == 0) return true;
         StatusText.Text = "Closing the VPN windows…";
         foreach (var window in all) window.Stays = false;
-        TellVpnWindows("close");
+        foreach (var window in all) _ = SendAsync(window, new("close") { Key = string.Join(',', _agreedToLose) });
         for (var end = DateTime.UtcNow.AddSeconds(45); all.Any(w => !w.Ended.IsCompleted); await Task.Delay(100))
         {
             if (all.Any(w => w.Stays)) return false;
@@ -290,7 +292,7 @@ public partial class MainWindow
                     case "unlock" when show is not null: show(); show = null; await OpenWaitingAsync(); break;
                     case "kept": Passed(message.Key, ""); break;
                     case "failed": Passed(message.Key, $"{message.Name} could not be kept in your main window: {message.From} Export it from Files before you close this window."); break;
-                    case "close": CloseWhenPassedAsync(); break; // Verder luisteren: de antwoorden op de laatste bestanden komen nog.
+                    case "close": CloseWhenPassedAsync(message.Key.Split(',')); break; // Verder luisteren: de antwoorden op de laatste bestanden komen nog.
                 }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ObjectDisposedException) { }
@@ -299,14 +301,14 @@ public partial class MainWindow
 
     private bool _asksToClose;
 
-    private async void CloseWhenPassedAsync()
+    /// <param name="known">Van deze bestanden zei je al dat ze weg mogen. Mislukt er intussen nog een ander, dan vragen we het hier.</param>
+    private async void CloseWhenPassedAsync(IReadOnlyCollection<string> known)
     {
         if (_asksToClose) return;
         _asksToClose = true;
         try
         {
             await PassedOnAsync();
-            var known = _notPassed.Keys.ToHashSet(); // Hiervoor waarschuwde het hoofdvenster al.
             foreach (var file in _notPassed.Values.OfType<StoredFile>().Where(Files.Files.Contains).ToList()) await PassOnAsync(file); // Misschien is er intussen wel plaats.
             await PassedOnAsync();
             // Op slot komt er niets in beeld; bij het sluiten vanaf het slotscherm is al gezegd wat je kwijtraakt.
@@ -367,6 +369,17 @@ public partial class MainWindow
 
     /// <summary>Is het hoofdvenster weg, dan sluit dit venster vanzelf; eindeloos wachten kan dus niet.</summary>
     private async Task PassedOnAsync() { while (_passing.Count > 0) await Task.Delay(100); }
+
+    /// <summary>Eerst afwachten of de laatste bestanden aankomen; pas dan is duidelijk of er iets te vragen valt.</summary>
+    private async void CloseOncePassedAsync()
+    {
+        if (_asksToClose) return;
+        _asksToClose = true;
+        StatusText.Text = "Passing your files on to your main window…";
+        await PassedOnAsync();
+        _asksToClose = false;
+        if (!_left) Close();
+    }
 
     private bool MayLoseFiles() => _notPassed.Count == 0 || MessageBox.Show(this, $"{(_notPassed.Count == 1 ? "1 file" : $"{_notPassed.Count} files")} could not be kept in your main window. Closing this window erases them.\n\nClose anyway?",
         "VPN window", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;

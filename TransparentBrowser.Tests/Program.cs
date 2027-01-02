@@ -1499,6 +1499,10 @@ Check("Tekst herkennen", FileKinds.LooksLikeText(System.Text.Encoding.UTF8.GetBy
     var vstore2 = new FileStore(map); var told = new List<string>(); vstore2.Written += f => told.Add(f.Name);
     var stored = await vstore2.AddAsync(new MemoryStream([1]), "a.txt", "b"); await vstore2.ReplaceAsync(stored, new MemoryStream([1, 2])); Check("Bestanden: seintje bij nieuw en gewijzigd", told.Count == 2 && stored.Size == 2);
 
+    var vprotect = Secrets.WindowsProtect; Secrets.WindowsProtect = _ => throw new UnauthorizedAccessException(); bool vrefused = false; int vbins = Directory.GetFiles(Path.Combine(map, "bestanden"), "*.bin").Length;
+    try { await vstore2.AddAsync(new MemoryStream([1]), "half.txt", "b"); } catch (UnauthorizedAccessException) { vrefused = true; } Secrets.WindowsProtect = vprotect;
+    Check("Bestanden: lukt de lijst niet, dan blijft er niets half staan", vrefused && vstore2.Files.Count == 1 && Directory.GetFiles(Path.Combine(map, "bestanden"), "*.bin").Length == vbins && told.Count == 2);
+
     // Zelf een VPN-venster zijn. Als laatste: dit zet de bescherming van dit programma om.
     var (oldIn, oldOut) = (Secrets.WindowsProtect, Secrets.WindowsUnprotect); var hello = new MemoryStream();
     Check("VPN-venster: niet door FreeW3 gestart", !VpnChild.Begin(new MemoryStream(), Stream.Null) && VpnChild.Start is null);

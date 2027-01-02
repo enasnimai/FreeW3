@@ -53,7 +53,8 @@ public sealed class FileStore
         try { file.Size = await Task.Run(() => SealedFile.WriteAsync(data, PathOf(file.Id), file.Key, stop), stop); }
         catch { TryDelete(PathOf(file.Id)); throw; }
         _files.Add(file);
-        Save();
+        try { Save(); }
+        catch { _files.Remove(file); TryDelete(PathOf(file.Id)); throw; } // Niet half bewaard: dan stond het er tot de volgende start nog wel.
         Written?.Invoke(file);
         return file;
     }

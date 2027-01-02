@@ -53,6 +53,8 @@ public sealed record CookieItem(string Name, string Value, string Domain, string
             if (cookie.SameSite.Length > 0) back["sameSite"] = cookie.SameSite;
             if (cookie.Expires is not null) back["expires"] = raw[index]!["expires"]!.DeepClone();
             if (cookie.Partition.Length > 0) back["partitionKey"] = JsonNode.Parse(cookie.Partition);
+            // De motor stuurt een cookie alleen naar de poort en het soort verbinding waar ze vandaan komt.
+            foreach (var bound in (string[])["sourceScheme", "sourcePort", "priority"]) if (raw[index]![bound] is { } value) back[bound] = value.DeepClone();
             list.Add(back);
         }
         return list.Count == 0 ? null : new JsonObject { ["cookies"] = list }.ToJsonString();

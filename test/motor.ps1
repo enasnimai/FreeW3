@@ -56,6 +56,8 @@ function Kijk($sec) { $eind = (Get-Date).AddSeconds($sec); while ((Get-Date) -lt
   Get-NetTCPConnection -ErrorAction SilentlyContinue | ? { $kind -contains $_.OwningProcess -and $_.RemotePort -ne 0 } | % { if ($_.RemoteAddress -in '127.0.0.1', '::1') { $global:Binnen++ } else { $global:Buiten["$($_.RemoteAddress):$($_.RemotePort)"] = $_.State } }; sleep -m 400 } }
 Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $data | Out-Null
 [IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"ProMode":true,"IctBasics":false,"AutoUpdateEngine":false}', (New-Object Text.UTF8Encoding $false))
+# Een vorige test installeerde stil, en dat kiest 'geen AI'. Hier is de knop om te vragen net nodig.
+Say "ai van de installatie: [$((Get-ItemProperty 'HKLM:\Software\FreeW3\Setup' -ErrorAction SilentlyContinue).Ai)]"; Remove-ItemProperty 'HKLM:\Software\FreeW3\Setup' -Name Ai -ErrorAction SilentlyContinue
 $p = Start-Process $exe -PassThru; Kijk 60
 Say "opties: $((Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ? { $_.CommandLine -like '*FreeW3*' -and $_.CommandLine -notlike '*--type=*' } | select -First 1).CommandLine -replace '^.*?(--proxy-server\S+).*$', '$1')"
 foreach ($u in 'https://www.wikipedia.org/','https://www.youtube.com/','https://www.vrt.be/','https://www.bing.com/') { Go $u; Kijk 14; Say "open: $(Status)"; }

@@ -537,10 +537,24 @@ public partial class MainWindow
         await InBrowserAsync("about:blank", async core =>
         {
             // Alles weg, zonder uitzondering: een site kan ook zonder cookie iets bewaard hebben, en de engine zegt niet welke. Daarna alleen de cookies van beschermde sites terug.
-            var keep = _settings.ProtectedCookieSites.Count == 0 ? null : CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), _settings.ProtectedCookieSites);
+            var sites = _settings.ProtectedCookieSites;
+            async Task<IReadOnlyList<string>> Protected() => sites.Count == 0 ? [] : CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), sites);
+            var keep = _keptCookies ?? await Protected();
             await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache).WaitAsync(EngineLimit);
             _cleanFirst = false; // Pas nu: lukte het wissen niet, dan begint een volgende start daar opnieuw mee.
-            if (keep is not null) await core.CallDevToolsProtocolMethodAsync("Network.setCookies", keep).WaitAsync(EngineLimit);
+            // De engine zegt soms al "klaar" terwijl ze nog wist. Daarom nakijken tot het twee keer na elkaar klopt.
+            for (int round = 0, calm = 0; keep.Count > 0 && round < 10 && calm < 2; round++)
+            {
+                if ((await Protected()).Count >= keep.Count) calm++;
+                else
+                {
+                    calm = 0;
+                    foreach (var cookie in keep)
+                        try { await core.CallDevToolsProtocolMethodAsync("Network.setCookie", cookie).WaitAsync(EngineLimit); }
+                        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException) { } // Net verlopen of ongeldig: de andere moeten er wel komen.
+                }
+                await Task.Delay(250);
+            }
             return true;
         }, default);
         _shieldSecret = Disguise.NewSecret();

@@ -35,13 +35,12 @@ public sealed record CookieItem(string Name, string Value, string Domain, string
         return arguments.ToJsonString();
     }
 
-    /// <summary>De vraag aan de motor om na het wissen alleen de cookies van deze sites terug te zetten, precies zoals ze waren.</summary>
+    /// <summary>Per cookie van deze sites de vraag aan de motor om ze na het wissen terug te zetten, precies zoals ze was.</summary>
     /// <param name="json">Het antwoord van de motor met alle cookies.</param>
-    /// <returns>Null: er is niets terug te zetten.</returns>
-    public static string? Keep(string json, IReadOnlyCollection<string> sites)
+    public static IReadOnlyList<string> Keep(string json, IReadOnlyCollection<string> sites)
     {
         var raw = JsonNode.Parse(json)!["cookies"]!.AsArray();
-        var list = new JsonArray();
+        var list = new List<string>();
         foreach (var (cookie, index) in Parse(json).Select((c, i) => (c, i)))
         {
             // Een cookie die een beschermde site binnen een andere site bewaarde, zou je daar toch herkenbaar maken.
@@ -55,9 +54,9 @@ public sealed record CookieItem(string Name, string Value, string Domain, string
             if (cookie.Partition.Length > 0) back["partitionKey"] = JsonNode.Parse(cookie.Partition);
             // De motor stuurt een cookie alleen naar de poort en het soort verbinding waar ze vandaan komt.
             foreach (var bound in (string[])["sourceScheme", "sourcePort", "priority"]) if (raw[index]![bound] is { } value) back[bound] = value.DeepClone();
-            list.Add(back);
+            list.Add(back.ToJsonString());
         }
-        return list.Count == 0 ? null : new JsonObject { ["cookies"] = list }.ToJsonString();
+        return list;
     }
 
     public string Until(DateTime now) => Expires is not { } date ? "on exit"

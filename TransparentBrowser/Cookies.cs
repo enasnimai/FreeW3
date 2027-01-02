@@ -35,6 +35,29 @@ public sealed record CookieItem(string Name, string Value, string Domain, string
         return arguments.ToJsonString();
     }
 
+    /// <summary>De vraag aan de motor om na het wissen alleen de cookies van deze sites terug te zetten, precies zoals ze waren.</summary>
+    /// <param name="json">Het antwoord van de motor met alle cookies.</param>
+    /// <returns>Null: er is niets terug te zetten.</returns>
+    public static string? Keep(string json, IReadOnlyCollection<string> sites)
+    {
+        var raw = JsonNode.Parse(json)!["cookies"]!.AsArray();
+        var list = new JsonArray();
+        foreach (var (cookie, index) in Parse(json).Select((c, i) => (c, i)))
+        {
+            // Een cookie die een beschermde site binnen een andere site bewaarde, zou je daar toch herkenbaar maken.
+            if (!sites.Contains(cookie.Site) || cookie.Within.Length > 0 && !sites.Contains(Domains.Registrable(cookie.Within))) continue;
+            var back = new JsonObject { ["name"] = cookie.Name, ["value"] = cookie.Value, ["path"] = cookie.Path, ["secure"] = cookie.Secure, ["httpOnly"] = cookie.HttpOnly };
+            // Zonder punt geldt ze alleen voor precies die naam; met "domain" erbij zou ze ook voor onderliggende namen gelden.
+            if (cookie.Domain.StartsWith('.')) back["domain"] = cookie.Domain;
+            else back["url"] = $"{(cookie.Secure ? "https" : "http")}://{cookie.Domain}{cookie.Path}";
+            if (cookie.SameSite.Length > 0) back["sameSite"] = cookie.SameSite;
+            if (cookie.Expires is not null) back["expires"] = raw[index]!["expires"]!.DeepClone();
+            if (cookie.Partition.Length > 0) back["partitionKey"] = JsonNode.Parse(cookie.Partition);
+            list.Add(back);
+        }
+        return list.Count == 0 ? null : new JsonObject { ["cookies"] = list }.ToJsonString();
+    }
+
     public string Until(DateTime now) => Expires is not { } date ? "on exit"
         : (date - now).TotalHours < 24 ? "within a day" : $"{date:dd/MM/yyyy}";
 

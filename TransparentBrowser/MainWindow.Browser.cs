@@ -526,7 +526,7 @@ public partial class MainWindow
     {
         if (_settings.VpnCookies != "ask") return _settings.VpnCookies == "clean";
         return MessageBox.Show(this, "Start the VPN with clean cookies?\n\nA site where you were before can recognize you by its cookies, also with another address. With clean cookies you are a new visitor, but you have to sign in again."
-            + (_settings.ProtectedCookieSites.Count > 0 ? " Sites that you protected in Cookies keep theirs." : "") + "\n\nYou can choose a fixed answer in VPN settings.",
+            + (_settings.ProtectedCookieSites.Count > 0 ? " Sites that you protected in Cookies keep their cookies." : "") + "\n\nYou can choose a fixed answer in VPN settings.",
             "VPN and cookies", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No) switch { MessageBoxResult.Yes => true, MessageBoxResult.No => false, _ => null };
     }
 
@@ -534,16 +534,16 @@ public partial class MainWindow
     private async Task StartCleanAsync()
     {
         StatusText.Text = "Erasing cookies…";
-        var visited = _history.Entries.Where(h => h.Kind == HistoryKind.Page).Select(h => h.Detail).Concat(_tabs.Select(t => t.StartUrl).OfType<string>()).Where(IsWebUri).Distinct().Take(3000).ToList();
         await InBrowserAsync("about:blank", async core =>
         {
-            if (_settings.ProtectedCookieSites.Count == 0) await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache).WaitAsync(EngineLimit);
-            else await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage | CoreWebView2BrowsingDataKinds.ServiceWorkers).WaitAsync(EngineLimit);
+            // Alles weg, zonder uitzondering: een site kan ook zonder cookie iets bewaard hebben, en de engine zegt niet welke. Daarna alleen de cookies van beschermde sites terug.
+            var keep = _settings.ProtectedCookieSites.Count == 0 ? null : CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), _settings.ProtectedCookieSites);
+            await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache).WaitAsync(EngineLimit);
+            _cleanFirst = false; // Pas nu: lukte het wissen niet, dan begint een volgende start daar opnieuw mee.
+            if (keep is not null) await core.CallDevToolsProtocolMethodAsync("Network.setCookies", keep).WaitAsync(EngineLimit);
             return true;
         }, default);
-        if (_settings.ProtectedCookieSites.Count > 0) await RemoveUnprotectedAsync(visited);
         _shieldSecret = Disguise.NewSecret();
-        _cleanFirst = false; // Pas nu: lukte het niet, dan begint een volgende start opnieuw met wissen.
     }
 
     private Task SwitchVpnAsync(bool enable, bool clean = false) => RunExclusiveAsync(async () =>

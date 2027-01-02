@@ -49,6 +49,7 @@ public sealed class SecureDns : IDisposable
     private readonly Uri _url;
     private readonly HashSet<string> _home;
     public string Name { get; }
+    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(6);
 
     /// <param name="handler">Alleen in de tests.</param>
     public SecureDns(string choice, IEnumerable<string> home, HttpMessageHandler? handler = null)
@@ -68,7 +69,7 @@ public sealed class SecureDns : IDisposable
                 try { await socket.ConnectAsync(found, context.DnsEndPoint.Port, stop).ConfigureAwait(false); return new NetworkStream(socket, ownsSocket: true); }
                 catch { socket.Dispose(); throw; }
             }
-        }) { Timeout = TimeSpan.FromSeconds(6) };
+        }) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
     public void Dispose() => _http.Dispose();
@@ -104,8 +105,9 @@ public sealed class SecureDns : IDisposable
         var found = records.Select(r => IPAddress.Parse(r.Data)).Distinct().ToArray();
         if (_kept.Count > 3000) _kept.Clear();
         // Ontbreekt de helft door een storing, dan niet lang onthouden.
-        var life = asked.Any(a => a.Problem is not null) ? 10 : Math.Clamp(records.Min(r => r.Ttl), 30, 3600);
-        _kept[host] = new(found, DateTime.UtcNow.AddSeconds(life));
+        var life = asked.Any(a => a.Problem is not null) ? 10u : 3600u;
+        life = Math.Min(life, records.Min(r => r.Ttl)); // Nooit langer dan de site zelf vraagt.
+        if (life > 0) _kept[host] = new(found, DateTime.UtcNow.AddSeconds(life));
         return found;
     }
 
@@ -120,6 +122,10 @@ public sealed class SecureDns : IDisposable
 
     private async Task<(DnsAnswer? Answer, string? Problem)> OnceAsync(string host, string type, CancellationToken stop)
     {
+        // Ook voor de inhoud van het antwoord, niet alleen voor het begin ervan.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(Patience);
+        stop = limit.Token;
         try
         {
             using var ask = new HttpRequestMessage(HttpMethod.Post, _url) { Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionOrLower, Content = new ByteArrayContent(DnsQuery.Build(0, host, type == "A" ? (ushort)1 : (ushort)28)) };

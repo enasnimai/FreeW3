@@ -24,6 +24,7 @@ public partial class MainWindow
             return "Not changed.";
         if (item.Write(_settings, value) is { } problem) return problem;
         _settings.Save();
+        if (item.Path is "SecureDns" or "SecureDnsHome") UseDns();
         Theme.Apply(_settings.Theme);
         foreach (var core in Cores) ApplyEdgeOptions(core);
         if (item.Path == "Edge.Zoom") foreach (var tab in AllTabs) if (tab.View is { } view) view.ZoomFactor = _settings.Edge.Zoom / 100.0;

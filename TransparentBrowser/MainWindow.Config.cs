@@ -7,6 +7,7 @@ public partial class MainWindow
 {
     private async Task OpenConfigAsync()
     {
+        if (OnlyMain("Advanced settings")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is ConfigPage) is { } open) await ShowTabAsync(open);
         else await OpenInnerAsync(new ConfigPage(_settings, WriteConfig, RestartEngineAsync), ConfigBook.Address);
     }

@@ -89,6 +89,12 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
         Waiting.Clear();
     }
 
+    /// <summary>De pagina staat stil tot je ze weer bekijkt.</summary>
+    public bool Sleeping { get => _sleeping; set { _sleeping = value; Changed(); Changed(nameof(Tip)); } }
+    private bool _sleeping;
+    public DateTime LastUsed { get; set; } = DateTime.UtcNow;
+    public string Tip => Sleeping ? $"{Title}\nAsleep to save memory. Click to go on." : Title;
+
     /// <summary>Geopend voor een vraag aan deze AI.</summary>
     public AiMaker? Ai { get; set; }
 
@@ -98,7 +104,7 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Onzichtbare pagina van een hulpmiddel.</summary>
     public bool ForTool { get; init; }
 
-    public string Title { get => _title; set { _title = value; Changed(); } }
+    public string Title { get => _title; set { _title = value; Changed(); Changed(nameof(Tip)); } }
     public ImageSource? Icon { get => _icon; set { _icon = value; Changed(); } }
 
     /// <summary>Het adres om het tabblad na een herstart van de motor te heropenen.</summary>

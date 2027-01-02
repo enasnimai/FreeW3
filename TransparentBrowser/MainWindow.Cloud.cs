@@ -28,6 +28,7 @@ public partial class MainWindow
 
     private async Task ShowConnectionsAsync(string? state = null)
     {
+        if (OnlyMain("Connections")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is ConnectionsPage) is { } open) { ((ConnectionsPage)open.Inner!).ShowCards(state); await ShowTabAsync(open); return; }
         var page = new ConnectionsPage(new(() => Cloud, _cloudApps, (link, unknown) => CloudHttp(link, unknown), MayConnect, SignInAsync, link => MakeBackup(link), RestoreFrom, WorkFolder));
         await OpenInnerAsync(page, "Connections");

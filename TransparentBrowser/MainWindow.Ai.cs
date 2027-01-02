@@ -43,6 +43,7 @@ public partial class MainWindow
 
     private async Task ShowAiAsync()
     {
+        if (OnlyMain("AI services")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is AiPage) is { } open) { await ShowTabAsync(open); return; }
         try { await OpenInnerAsync(new AiPage(AiHelp), "AI services"); }
         catch (Exception ex) when (ConnectionsPage.Known(ex)) { StatusText.Text = $"The AI connections could not be read: {ex.Message}"; }

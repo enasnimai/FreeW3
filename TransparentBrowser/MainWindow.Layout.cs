@@ -18,6 +18,7 @@ public partial class MainWindow
 
     private void SetHome_Click(object sender, RoutedEventArgs e)
     {
+        if (OnlyMain("Home page")) return;
         _settings.HomePage = CurrentUrl();
         _settings.Save();
         StatusText.Text = $"Home page: {_settings.HomePage}";
@@ -27,6 +28,7 @@ public partial class MainWindow
     {
         var core = _browser?.CoreWebView2;
         ShowInstallButton();
+        ShowSummaryButton();
         BackButton.IsEnabled = core?.CanGoBack == true;
         ForwardButton.IsEnabled = core?.CanGoForward == true;
         SiteResetButton.IsEnabled = !_resetting && VisiblePage is not null;

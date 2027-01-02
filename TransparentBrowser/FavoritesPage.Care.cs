@@ -52,7 +52,7 @@ public partial class FavoritesPage
 
     private void Doubles_Click(object sender, RoutedEventArgs e)
     {
-        var gone = FavoriteCare.Doubles(_settings.Favorites);
+        var gone = FavoriteCare.Doubles(_settings.Favorites, _settings.FolderVpns);
         if (gone.Count == 0) { EndCare("No duplicates found."); return; }
         var names = string.Join(", ", gone.Select(f => f.Title).Take(8)) + (gone.Count > 8 ? "…" : "");
         Ask($"{gone.Count} favorites open a page that you also have in another place: {names}. FreeW3 keeps one of each, preferably with https and in a folder.",
@@ -71,7 +71,10 @@ public partial class FavoritesPage
         using var http = _tools.Plain();
         if (http is null) { EndCare("The VPN is on but not connected. Nothing was checked."); return; }
         using var stop = _busy = new CancellationTokenSource();
-        var urls = _settings.Favorites.Select(f => f.Url).Distinct().ToList();
+        // Wat met een andere VPN opent, vragen we niet op: deze weg hoort de site dan net niet te zien.
+        var apart = _settings.Favorites.Where(f => VpnBook.For(f, _settings.FolderVpns).Length > 0).Select(f => f.Url).ToHashSet();
+        var urls = _settings.Favorites.Select(f => f.Url).Where(u => !apart.Contains(u)).Distinct().ToList();
+        if (urls.Count == 0) { _busy = null; EndCare("All your favorites open in a VPN window. FreeW3 does not check those from here."); return; }
         CareProgress.Value = 0;
         Ask($"Checking {urls.Count} pages, without your cookies…", ("CareStop", "Stop", StopCare));
         try
@@ -79,6 +82,7 @@ public partial class FavoritesPage
             _checked = await FavoriteCare.CheckAsync(http, urls, new Progress<int>(n => { if (_busy is not null) (CareProgress.Value, CareText.Text) = ((double)n / urls.Count, $"Checked {n} of {urls.Count} pages, without your cookies…"); }), stop.Token);
         }
         catch (Exception ex) when (Known(ex)) { _busy = null; EndCare(stop.IsCancellationRequested ? "Stopped." : $"Could not check: {ex.Message}"); return; }
+        foreach (var url in apart) _checked[url] = new(LinkState.Unsure, "Not checked: opens in a VPN window");
         _busy = null;
         ShowList();
         ShowChecked();
@@ -99,7 +103,7 @@ public partial class FavoritesPage
         }));
         if (gone.Count > 0) choices.Add(("GoneYes", $"Move {gone.Count} to Inactive", () =>
         {
-            Change($"{gone.Count} favorites moved to the folder {FavoriteCare.Inactive}. Nothing was removed.", () => Replace(gone.Contains, f => f with { Folder = FavoriteCare.InactiveOf(f.Folder) }));
+            Change($"{gone.Count} favorites moved to the folder {FavoriteCare.Inactive}. Nothing was removed.", () => Replace(gone.Contains, f => VpnBook.Placed(f, FavoriteCare.InactiveOf(f.Folder), _settings.FolderVpns)));
             ShowChecked();
         }));
         choices.Add(("CareDone", "Done", () => { _checked = null; ShowList(); EndCare(""); }));
@@ -147,7 +151,7 @@ public partial class FavoritesPage
             }
             int all = Math.Max(1, plan.AddThere.Count + plan.ChangeThere.Count + plan.RemoveThere.Count);
             await server.ApplyAsync(plan, new Progress<int>(n => CareProgress.Value = (double)n / all), stop);
-            var now = SyncBook.Apply(_settings.Favorites, SyncBook.Spare(plan, here, SyncBook.Of(_settings.Favorites)));
+            var now = SyncBook.Apply(_settings.Favorites, SyncBook.Spare(plan, here, SyncBook.Of(_settings.Favorites)), _settings.FolderVpns);
             Change("Synced with Nextcloud.", () => { _settings.Favorites.Clear(); _settings.Favorites.AddRange(now); return []; });
             Remember(link, plan);
             after = () => EndCare($"Synced with Nextcloud. {plan.Text.Split('\n')[0]}");

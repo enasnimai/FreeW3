@@ -13,6 +13,7 @@ public partial class MainWindow
 
     private async Task CheckProgramAsync(StoredFile file)
     {
+        if (OnlyMain("Try a program")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is CheckPage p && p.File == file) is { } open) { await ShowTabAsync(open); return; }
         // Eén afzondering, dus ook één programma tegelijk.
         if (AllTabs.FirstOrDefault(t => t.Inner is CheckPage { Running: true }) is { } busy) { await ShowTabAsync(busy); StatusText.Text = "Finish this check first."; return; }

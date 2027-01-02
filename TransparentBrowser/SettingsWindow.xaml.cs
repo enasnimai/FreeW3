@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
         (ShieldBox.IsChecked, SignalsBox.IsChecked) = (settings.FingerprintShield, settings.PrivacySignals);
         BasicsBox.IsChecked = settings.IctBasics;
         RestoreBox.IsChecked = settings.RestoreTabs;
+        SleepBox.Text = settings.SleepAfterMinutes.ToString();
         BackupText.Text = "Everything in one encrypted file, also for moving to another PC. " + (settings.LastBackup == default ? "You have not made a backup yet. If this PC breaks, you lose your files in FreeW3." : $"Last backup: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
         LogBox.IsChecked = settings.Logging;
         ContainerBox.IsChecked = settings.Container;
@@ -278,6 +279,8 @@ public partial class SettingsWindow : Window
             : options.UserAgent.Any(c => c is < ' ' or > '~') ? "The User-Agent contains characters that are not allowed." : null;
         int idle = 0;
         problem ??= !int.TryParse(IdleBox.Text.Trim(), out idle) || idle is < 0 or > 1440 ? "The number of minutes until locking must be between 0 and 1440." : null;
+        int sleep = 0;
+        problem ??= !int.TryParse(SleepBox.Text.Trim(), out sleep) || sleep is < 0 or > 1440 ? "The number of minutes until a tab sleeps must be between 0 and 1440." : null;
         problem ??= DnsBox.SelectedIndex > 0 && DnsChoice.Length == 0 ? "Fill in the address of your own encrypted DNS, or choose another one." : SecureDns.Check(DnsChoice);
         if (problem is not null) { MessageText.Text = problem; return false; }
         _settings.SecureDns = DnsChoice;
@@ -288,6 +291,7 @@ public partial class SettingsWindow : Window
         (_settings.FingerprintShield, _settings.PrivacySignals) = (ShieldBox.IsChecked == true, SignalsBox.IsChecked == true);
         _settings.IctBasics = BasicsBox.IsChecked == true;
         _settings.RestoreTabs = RestoreBox.IsChecked == true;
+        _settings.SleepAfterMinutes = sleep;
         _settings.Logging = LogBox.IsChecked == true;
         (_settings.Container, _settings.WindowsApps, _settings.LockOnUsbRemoval, _settings.LockAfterMinutes) = (ContainerBox.IsChecked == true, WindowsAppsBox.IsChecked == true, UsbLockBox.IsChecked == true, idle);
         _settings.Theme = BrowserSettings.Themes[ThemeBox.SelectedIndex];

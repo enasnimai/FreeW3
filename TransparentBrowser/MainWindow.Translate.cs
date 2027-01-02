@@ -36,7 +36,7 @@ public partial class MainWindow
     private TranslateEngine? _translator;
     private CancellationTokenSource? _addingLanguage;
     private bool _fillingTranslate;
-    private LanguageKit Languages => _languages ??= new LanguageKit(DataFolder);
+    private LanguageKit Languages => _languages ??= new LanguageKit(HomeFolder);
     private TranslateEngine Translator => _translator ??= new TranslateEngine(BrowserHost, Languages);
 
     private sealed record LanguageItem(string Code) { public override string ToString() => LanguageCatalog.NameOf(Code); }

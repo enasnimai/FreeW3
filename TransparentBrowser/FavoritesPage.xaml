@@ -40,6 +40,7 @@
                 <GridView>
                     <GridViewColumn Header="Name" Width="300" DisplayMemberBinding="{Binding Title}"/>
                     <GridViewColumn Header="Folder" Width="170" DisplayMemberBinding="{Binding Folder}"/>
+                    <GridViewColumn Header="VPN" Width="110" DisplayMemberBinding="{Binding Vpn}"/>
                     <GridViewColumn x:Name="CheckColumn" Header="Check" Width="0" DisplayMemberBinding="{Binding State}"/>
                     <GridViewColumn Header="Address" Width="460" DisplayMemberBinding="{Binding Url}"/>
                 </GridView>
@@ -52,6 +53,8 @@
                     <TextBox x:Name="TitleBox" Width="230" Margin="0,0,8,8" AutomationProperties.Name="Name" ToolTip="Name"/>
                     <TextBox x:Name="UrlBox" Width="330" Margin="0,0,8,8" AutomationProperties.Name="Address" ToolTip="Address"/>
                     <ComboBox x:Name="FolderBox" Width="190" Margin="0,0,8,8" IsEditable="True" AutomationProperties.Name="Folder" ToolTip="Folder. Type a new name to create one; Work/Linux is a folder in a folder. Empty: no folder."/>
+                    <ComboBox x:Name="VpnBox" Width="190" Margin="0,0,8,8" AutomationProperties.Name="Open with VPN" ToolTip="Opens this favorite in its own window with this VPN. Add VPNs with the VPN button, VPN windows."/>
+                    <CheckBox x:Name="WholeFolderBox" Content="This VPN for the whole folder" Margin="0,0,8,8" ToolTip="Also for favorites you add to this folder later"/>
                     <Button x:Name="SaveButton" Content="Save" Margin="0,0,8,8" Style="{DynamicResource AccentButtonStyle}" Click="Save_Click"/>
                     <Button x:Name="NewButton" Content="New favorite" Margin="0,0,8,8" Click="New_Click"/>
                 </WrapPanel>

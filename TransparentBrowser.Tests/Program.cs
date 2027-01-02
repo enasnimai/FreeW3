@@ -827,7 +827,7 @@ Check("Download: begin is anders, dus niet aan elkaar plakken", await Hand(dlDat
 
 // Favorieten opruimen en nakijken.
 Check("Favorieten: zelfde pagina", FavoriteCare.Key("http://www.a.be/x/?utm_source=b&id=3#deel") == FavoriteCare.Key("https://a.be/x?id=3") && FavoriteCare.Key("https://a.be/x?id=3") != FavoriteCare.Key("https://a.be/x?id=4") && FavoriteCare.Key("https://a.be/#/een") != FavoriteCare.Key("https://a.be/#/twee"));
-Check("Favorieten: de beste blijft", FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]) is [var d1, var d2] && d1.Title == "a" && d2.Title == "c" || FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]).Select(f => f.Title).Order().SequenceEqual(["a", "c"]));
+Check("Favorieten: de beste blijft", FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")], new Dictionary<string, string>()) is [var d1, var d2] && d1.Title == "a" && d2.Title == "c" || FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")], new Dictionary<string, string>()).Select(f => f.Title).Order().SequenceEqual(["a", "c"]));
 var webNet = new SmallWeb(); using (var webHttp = new HttpClient(webNet))
 {
     var web = await FavoriteCare.CheckAsync(webHttp, ["https://goed.test/", "https://weg.test/x", "https://nee.test/", "http://oud.test/a", "https://even.test/a", "https://voor.test/diep/blad", "https://rond.test/", "https://bestaatniet.test/", "https://goed.test/logout", "https://stout.test/", "http://192.168.1.1/"], new Progress<int>(_ => { }), default);
@@ -846,7 +846,7 @@ using (var bmHttp = new HttpClient(bm))
     async Task<SyncPlan> Round(bool apply = true)
     {
         var server = new NextcloudBookmarks(bmHttp, bmLink); var plan = SyncBook.Plan(SyncBook.Of(bmHere), await server.ReadAsync(default), bmOld);
-        if (apply) { await server.LockedAsync(() => server.ApplyAsync(plan, new Progress<int>(_ => { }), default), default); bmHere = SyncBook.Apply(bmHere, plan); bmOld = plan.After; }
+        if (apply) { await server.LockedAsync(() => server.ApplyAsync(plan, new Progress<int>(_ => { }), default), default); bmHere = SyncBook.Apply(bmHere, plan, new Dictionary<string, string>()); bmOld = plan.After; }
         return plan;
     }
     string Ginder(string url) { var m = bm.Marks.Values.Single(m => m.Url == url); string Path(int id) => bm.Folders.FirstOrDefault(f => f.Id == id) is { Id: > 0 } f ? (f.Parent > 0 ? Path(f.Parent) + "/" : "") + f.Title : ""; return m.Title + ":" + string.Join('|', m.Folders.Select(Path).Order()); }
@@ -1437,6 +1437,99 @@ await seeder.StopAllAsync(TimeSpan.FromSeconds(1)); seeder.Dispose(); Directory.
 }
 Check("Soorten: programma's en scripts herkend", FileKinds.Of("setup.EXE") == FileKind.Program && FileKinds.CanRun("a.ps1") && FileKinds.Of("a.ps1") == FileKind.Text && !FileKinds.CanRun("a.txt") && FileKinds.CanRun("snel.lnk") && FileKinds.Of("x.onbekend") == FileKind.Unknown && FileKinds.CanRun("a.docm"));
 Check("Tekst herkennen", FileKinds.LooksLikeText(System.Text.Encoding.UTF8.GetBytes("gewone tekst é\r\n")) && !FileKinds.LooksLikeText([0x4D, 0x5A, 0, 3]) && !FileKinds.LooksLikeText([1, 2, 3, 4, 5, 6]) && FileKinds.LooksLikeText([]));
+
+// ---- Vensters met een andere VPN ----
+{
+    const string wg = "[Interface]\nPrivateKey = a\nAddress = 10.0.0.2/32\nDNS = 10.0.0.1\n[Peer]\nPublicKey = b\nEndpoint = 1.2.3.4:51820\n";
+    var map = Path.Combine(Path.GetTempPath(), "fw3vpn-" + Guid.NewGuid().ToString("N")); var book = new VpnBook(map);
+    string vFails(Action a) { try { a(); return ""; } catch (FormatException ex) { return ex.Message; } }
+    var be = book.Add("Belgium", wg, ""); var proxy = book.Add("Belgium", "", "socks5://a.example:1080");
+    Check("VPN-lijst: dubbele naam krijgt een nummer", proxy.Name == "Belgium (2)" && be.Kind == "WireGuard" && proxy.Kind == "Proxy");
+    Check("VPN-lijst: zelfde sleutel, half bestand en slecht adres geweigerd", vFails(() => book.Add("x", wg + "\n", "")).Contains("already") && vFails(() => book.Add("x", "[Interface]", "")).Contains("missing") && vFails(() => book.Add("x", "", "ftp://a")).Length > 0);
+    book.Rename(be, "  Home  "); Check("VPN-lijst: bewaard en teruggelezen", new VpnBook(map).Items is [{ Name: "Home", Config: wg }, { Proxy: "socks5://a.example:1080" }] && new VpnBook(map).Find(be.Id) is not null);
+    book.Remove(proxy); Check("VPN-lijst: weg is weg", new VpnBook(map).Find(proxy.Id) is null);
+    var folders = new Dictionary<string, string> { ["Bank"] = "1", ["Bank/Oud"] = "2" };
+    Check("VPN per favoriet of map", VpnBook.For(new("a", "https://a.be", "Bank"), folders) == "1" && VpnBook.For(new("a", "https://a.be", "Bank/Nieuw/x"), folders) == "1" && VpnBook.For(new("a", "https://a.be", "Bank/Oud"), folders) == "2"
+        && VpnBook.For(new("a", "https://a.be", "Bank", "9"), folders) == "9" && VpnBook.For(new("a", "https://a.be", "Banken"), folders) == "" && VpnBook.For(new("a", "https://a.be"), folders) == "");
+    Check("VPN per favoriet: verplaatsen verliest de VPN niet", VpnBook.Placed(new("a", "https://a.be", "Bank"), "", folders) is { Vpn: "1", Folder: "" } && VpnBook.Placed(new("a", "https://a.be", "Bank"), "Bank/Nieuw", folders) is { Vpn: "" } && VpnBook.Placed(new("a", "https://a.be", "", "9"), "Bank", folders) is { Vpn: "9" });
+    Check("VPN per favoriet: naam wijzigen blijft de map volgen", VpnBook.Placed(new("a", "https://a.be", "Bank/x"), "Bank/x", folders, "1") is { Vpn: "" } && VpnBook.Placed(new("a", "https://a.be", "Bank", "1"), "Bank", folders, "1") is { Vpn: "1" } && VpnBook.Placed(new("a", "https://a.be", "Los", "9"), "Los", folders, "") is { Vpn: "" });
+    List<Favorite> twee = [new("gewoon", "https://a.be/", "Werk"), new("geheim", "https://a.be/", "", "9"), new("geheim 2", "http://a.be", "", "9")];
+    Check("VPN per favoriet: samenvoegen laat een andere VPN staan", FavoriteCare.Doubles(twee, folders) is [{ Title: "geheim 2" }] && FavoriteCare.Doubles([new("a", "https://a.be/", "Bank"), new("b", "https://a.be/", "Bank/Oud")], folders).Count == 0);
+    var vhere = new List<Favorite> { new("a", "https://a.be/", "Bank"), new("b", "https://b.be/", "", "9") }; var vplan = SyncBook.Plan(SyncBook.Of(vhere), SyncBook.Of([new("a", "https://a.be/", "Elders"), new("b", "https://b.be/", ""), new("b", "https://b.be/", "Kopie"), new("c", "https://c.be/", "")]), SyncBook.Of(vhere).ToList());
+    var vsynced = SyncBook.Apply(vhere, vplan, folders); Check("VPN per favoriet: Nextcloud neemt de VPN niet weg", vsynced.Where(x => x.Url.Contains("a.be")).All(x => VpnBook.For(x, folders) == "1") && vsynced.Count(x => x.Url.Contains("b.be") && x.Vpn == "9") == 2 && vsynced.Single(x => x.Url.Contains("c.be")).Vpn == "", string.Join(" | ", vsynced));
+    Check("VPN per favoriet: oude instellingen blijven leesbaar", System.Text.Json.JsonSerializer.Deserialize<Favorite>("""{"Title":"a","Url":"https://a.be","Folder":"x"}""") is { Vpn: "", Folder: "x" });
+
+    // De instellingen van een VPN-venster.
+    var mine = new BrowserSettings { Container = false, RestoreTabs = true, BackupPlace = "x", AiDefault = "eigen-sleutel", HomePage = "https://thuis.be/" }; mine.AiTasks["page"] = "andere-sleutel"; mine.AiTasks["tools"] = "claude"; mine.Torrent.Feeds.Add(new());
+    var start = new VpnWindowStart(be, Guid.NewGuid().ToString("N"), System.Text.Json.JsonSerializer.Serialize(mine), "https://a.be/", "||eigen^");
+    var child = BrowserSettings.ForVpnWindow(start); child.Save();
+    Check("VPN-venster: privé, met alleen zijn eigen VPN", child is { Container: true, PrivacyEnabled: true, VpnEnabled: true, VpnMode: VpnMode.WireGuard, WireGuardConfig: WireGuardFile.Inside, ProxyAddress: "", RestoreTabs: false, AutoUpdateApp: false, BackupPlace: "", HomePage: "https://thuis.be/" } && child.Torrent.Feeds.Count == 0);
+    Check("VPN-venster: nooit ongevraagd een andere AI", child.AiDefault == "none" && child.AiTasks["page"] == "none" && child.AiTasks["tools"] == "claude");
+    Check("VPN-venster: proxy", BrowserSettings.ForVpnWindow(start with { Vpn = proxy }) is { VpnMode: VpnMode.Proxy, ProxyAddress: "socks5://a.example:1080", WireGuardConfig: "" });
+    Check("VPN-venster: eigen filters zonder schijf", new FilterListStore(Path.Combine(map, "leeg")) { Given = "||ads.example.com^" }.LoadCached([]).NetworkCount == 1 && Directory.GetFiles(Path.Combine(map, "leeg")).Length == 0);
+
+    // De lijn ertussen.
+    var line = new System.IO.Pipelines.Pipe(); var pipe = new VpnPipe(line.Reader.AsStream(), line.Writer.AsStream());
+    var vBig = new byte[700_000]; new Random(5).NextBytes(vBig);
+    var send = Task.Run(async () =>
+    {
+        await Task.WhenAll(pipe.SendAsync(new("file") { Name = "a.bin", Key = "k", Size = vBig.Length }, new MemoryStream(vBig)), pipe.SendAsync(new("open") { Url = "https://é.be/" }));
+        try { await pipe.SendAsync(new("file") { Key = "kort", Size = 5000 }, new MemoryStream(new byte[100])); } catch (EndOfStreamException) { }
+        await pipe.SendAsync(new("file") { Key = "overgeslagen", Size = vBig.Length }, new MemoryStream(vBig));
+        await pipe.SendAsync(new("file") { Key = "leeg", Size = 0 }, new MemoryStream());
+        await pipe.SendAsync(new("close")); line.Writer.Complete();
+    });
+    var seen = new List<string>(); bool same = false, half = false;
+    while (await pipe.ReadAsync() is { } m)
+    {
+        seen.Add(m.Key + m.Do); if (m.Do != "file") continue;
+        await using var body = pipe.Body(m.Size); var vGot = new MemoryStream();
+        if (m.Key == "overgeslagen") await body.ReadExactlyAsync(new byte[10]);
+        else try { await body.CopyToAsync(vGot); if (m.Key == "k") same = vGot.ToArray().AsSpan().SequenceEqual(vBig); } catch (IOException) { half = m.Key == "kort"; }
+        await body.SkipAsync();
+    }
+    await send;
+    Check("VPN-lijn: bestanden en berichten door elkaar", same && seen.Order().SequenceEqual(new[] { "close", "kfile", "kortfile", "leegfile", "open", "overgeslagenfile" }.Order()), string.Join(' ', seen));
+    Check("VPN-lijn: een half bestand komt nooit als heel binnen", half);
+    var cut = new VpnPipe(new MemoryStream([5, 0, 0, 0, 1]), Stream.Null); Check("VPN-lijn: afgebroken is weg", await cut.ReadAsync() is null);
+    bool odd = false; try { await new VpnPipe(new MemoryStream([255, 255, 255, 127, 1]), Stream.Null).ReadAsync(); } catch (InvalidDataException) { odd = true; } Check("VPN-lijn: onzin geweigerd", odd);
+    bool vLost = false; try { await new VpnPipe(new MemoryStream(new byte[10]), Stream.Null).Body(20).CopyToAsync(Stream.Null); } catch (IOException) { vLost = true; } Check("VPN-lijn: venster weg midden in een bestand", vLost);
+
+    // Opnieuw bewaard onder dezelfde sleutel vervangt, en elke keer een seintje.
+    var vstore2 = new FileStore(map); var told = new List<string>(); vstore2.Written += f => told.Add(f.Name);
+    var stored = await vstore2.AddAsync(new MemoryStream([1]), "a.txt", "b"); await vstore2.ReplaceAsync(stored, new MemoryStream([1, 2])); Check("Bestanden: seintje bij nieuw en gewijzigd", told.Count == 2 && stored.Size == 2);
+
+    var vprotect = Secrets.WindowsProtect; Secrets.WindowsProtect = _ => throw new UnauthorizedAccessException(); bool vrefused = false; int vbins = Directory.GetFiles(Path.Combine(map, "bestanden"), "*.bin").Length;
+    try { await vstore2.AddAsync(new MemoryStream([1]), "half.txt", "b"); } catch (UnauthorizedAccessException) { vrefused = true; } Secrets.WindowsProtect = vprotect;
+    Check("Bestanden: lukt de lijst niet, dan blijft er niets half staan", vrefused && vstore2.Files.Count == 1 && Directory.GetFiles(Path.Combine(map, "bestanden"), "*.bin").Length == vbins && told.Count == 2);
+
+    // Zelf een VPN-venster zijn. Als laatste: dit zet de bescherming van dit programma om.
+    var (oldIn, oldOut) = (Secrets.WindowsProtect, Secrets.WindowsUnprotect); var hello = new MemoryStream();
+    Check("VPN-venster: niet door FreeW3 gestart", !VpnChild.Begin(new MemoryStream(), Stream.Null) && VpnChild.Start is null);
+    await new VpnPipe(Stream.Null, hello).SendAsync(new("start") { Start = start with { Folder = "..\\weg" } }); hello.Position = 0; Check("VPN-venster: geen map buiten FreeW3", !VpnChild.Begin(hello, Stream.Null) && VpnChild.Start is null);
+    hello = new(); await new VpnPipe(Stream.Null, hello).SendAsync(new("start") { Start = start }); hello.Position = 0; bool begun = VpnChild.Begin(hello, Stream.Null);
+    WireGuardFile.Save(map, wg); var disk = File.ReadAllBytes(Path.Combine(map, WireGuardFile.Inside));
+    Check("VPN-venster: sleutel enkel in het geheugen", begun && VpnChild.Start!.Vpn.Config == wg && WireGuardFile.Load(map) == wg && !System.Text.Encoding.UTF8.GetString(disk).Contains("PrivateKey"));
+    disk[^1] ^= 1; File.WriteAllBytes(Path.Combine(map, WireGuardFile.Inside), disk); bool vBroken = false; try { WireGuardFile.Load(map); } catch (InvalidDataException) { vBroken = true; } Check("VPN-venster: geknoei valt op", vBroken);
+    (Secrets.WindowsProtect, Secrets.WindowsUnprotect) = (oldIn, oldOut); Directory.Delete(map, true);
+}
+
+// ---- Slapende tabbladen ----
+{
+    var rights = new Dictionary<string, bool> { ["https://meet.example|Camera"] = true, ["https://nee.example|Camera"] = false, ["https://call.example in https://werk.example|Microphone"] = true };
+    bool May(string url, int idle = 61, int minutes = 60, bool shown = false, bool sound = false, bool busy = false) => TabSleep.May(new(shown, sound, busy, url), TimeSpan.FromMinutes(idle), minutes, ["mail.be"], rights);
+    Check("Slapen: lang niet bekeken", May("https://a.be/") && !May("https://a.be/", 59) && !May("https://a.be/", 999, 0));
+    Check("Slapen: niet in beeld, met geluid of bezig", !May("https://a.be/", shown: true) && !May("https://a.be/", sound: true) && !May("https://a.be/", busy: true));
+    Check("Slapen: site die wakker blijft, ook een deel ervan", !May("https://web.mail.be/x") && May("https://geenmail.be/"));
+    Check("Slapen: geen site met camera of microfoon", !May("https://meet.example/a") && !May("https://werk.example/") && May("https://nee.example/"));
+}
+
+// ---- Wat FreeW3 op een site doet ----
+{
+    var ss = new BrowserSettings(); var vGood = SiteSummary.Lines(ss, "https://www.a.be/", 3, 0, false); Check("Overzicht: gewone site", vGood.All(l => l.Good != false) && vGood.Any(l => l.Text == "3 ads and trackers blocked."), string.Join(" | ", vGood));
+    ss.AdBlockAllowedSites.Add("a.be"); ss.ShieldOffSites.Add("a.be"); ss.ThirdPartySites.Add("a.be"); ss.VpnEnabled = true; ss.Edge.SmartScreen = false;
+    var bad = SiteSummary.Lines(ss, "http://www.a.be/", 0, 1, false); Check("Overzicht: uitgezet en onveilig valt op", bad.Count(l => l.Good == false) == 6 && bad.Any(l => l.Text.Contains("1 connection denied")), string.Join(" | ", bad));
+}
 
 Console.WriteLine($"{count - failed}/{count} geslaagd");
 return failed == 0 ? 0 : 1;

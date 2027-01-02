@@ -65,6 +65,7 @@ public partial class MainWindow
         Log.Enabled = () => false;
         IsEnabled = false;
         StatusText.Text = "Erasing everything…";
+        await KillVpnWindowsAsync();
         await FinishExclusiveAsync();
         try { await StopBrowserAsync(); }
         catch (Exception) { } // Ook met een vastgelopen motor moet wissen kunnen.

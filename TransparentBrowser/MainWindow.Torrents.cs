@@ -121,6 +121,7 @@ public partial class MainWindow
 
     private async Task ShowTorrentsAsync()
     {
+        if (OnlyMain("Torrents")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is TorrentPage) is { } open) { await ShowTabAsync(open); return; }
         try
         {
@@ -160,6 +161,7 @@ public partial class MainWindow
 
     private async Task AddTorrentAsync(string magnet, byte[]? file)
     {
+        if (OnlyMain("Torrents")) return;
         await ShowTorrentsAsync();
         var page = TorrentPageOpen;
         Action<SavedTorrent>? setup = null;

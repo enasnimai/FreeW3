@@ -77,6 +77,10 @@
                         </DockPanel>
                         <CheckBox x:Name="RestoreBox" Content="At startup, open the tabs of last time" ToolTip="The list is stored encrypted. Not in Privacy, and not if you erase everything on exit."/>
                         <CheckBox x:Name="BasicsBox" Content="IT basics: show short tips above the page" Margin="0,0,0,6"/>
+                        <DockPanel Margin="0,0,0,6" HorizontalAlignment="Left">
+                            <TextBlock Text="Put tabs to sleep after this many minutes (0 is never)" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBox x:Name="SleepBox" Width="60" AutomationProperties.Name="Minutes until a tab sleeps" ToolTip="A sleeping tab uses less memory and stays as you left it. Tabs with sound, a download or a call stay awake. Right-click a tab to keep a site awake."/>
+                        </DockPanel>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>

@@ -13,6 +13,9 @@ public sealed class SingleInstance : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private Mutex? _mutex;
 
+    /// <summary>Luistert niet en houdt niemand tegen.</summary>
+    public static SingleInstance None => new();
+
     /// <returns>null: het open venster heeft de vraag overgenomen en dit programma mag stoppen.</returns>
     public static SingleInstance? Claim(string? url)
     {

@@ -7,6 +7,7 @@ public partial class MainWindow
 {
     private void MakeBackup(CloudLink? to = null)
     {
+        if (OnlyMain("Backup")) return;
         SaveHistory(); // Ook wat net bezocht is.
         _settings.Save();
         var window = new BackupWindow(DataFolder, Files, null, _settings.BackupPlace, Cloud.Links, to, UploadAsync, WorkFolder) { Owner = this };
@@ -19,6 +20,7 @@ public partial class MainWindow
 
     private void RestoreBackup()
     {
+        if (OnlyMain("Backup")) return;
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose backup", Filter = $"FreeW3 backup|*{Backup.Extension}|All files|*.*" };
         if (Directory.Exists(_settings.BackupPlace)) dialog.InitialDirectory = _settings.BackupPlace;
         if (dialog.ShowDialog(this) == true) RestoreFrom(dialog.FileName);

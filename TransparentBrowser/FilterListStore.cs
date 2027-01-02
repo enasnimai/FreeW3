@@ -26,16 +26,20 @@ public sealed class FilterListStore(string folder)
     public FilterEngine LoadCached(IEnumerable<string> urls)
     {
         Directory.CreateDirectory(folder);
-        if (!File.Exists(OwnFilters)) WriteOwn("! Your own filters, one per line. Example:\n! ||ads.example.com^\n! example.com##.banner\n");
+        if (Given is null && !File.Exists(OwnFilters)) WriteOwn("! Your own filters, one per line. Example:\n! ||ads.example.com^\n! example.com##.banner\n");
         var texts = urls.Where(u => File.Exists(CachePath(u))).Select(u => (File.ReadAllText(CachePath(u)), Trusted(u))).Append((ReadOwn(), false)).ToList();
         return FilterEngine.Load(texts);
     }
 
+    /// <summary>In een VPN-venster: de eigen filters zoals het hoofdvenster ze doorgaf. Er wordt dan niets gelezen of geschreven.</summary>
+    public string? Given { get; init; }
+
     /// <summary>Er staan namen van sites in; met een slot is dit bestand dus versleuteld.</summary>
-    public string ReadOwn() => File.Exists(OwnFilters) ? Encoding.UTF8.GetString(Secrets.Uncover(File.ReadAllBytes(OwnFilters))).TrimStart('\uFEFF') : "";
+    public string ReadOwn() => Given ?? (File.Exists(OwnFilters) ? Encoding.UTF8.GetString(Secrets.Uncover(File.ReadAllBytes(OwnFilters))).TrimStart('\uFEFF') : "");
 
     public void WriteOwn(string text)
     {
+        if (Given is not null) return;
         Directory.CreateDirectory(folder);
         Secrets.Write(OwnFilters, Secrets.Cover(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\n"))));
     }

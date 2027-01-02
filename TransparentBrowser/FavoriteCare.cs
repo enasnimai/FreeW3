@@ -27,8 +27,8 @@ public static partial class FavoriteCare
         return $"{host}{(uri.IsDefaultPort ? "" : $":{uri.Port}")}{uri.AbsolutePath.TrimEnd('/')}{(query.Length > 0 ? "?" + query : "")}{part}";
     }
 
-    /// <summary>Welke weg mogen: per pagina blijft de beste staan, bij voorkeur https en in een map.</summary>
-    public static List<Favorite> Doubles(IEnumerable<Favorite> favorites) => favorites.Select((f, at) => (f, at)).GroupBy(x => Key(x.f.Url)).Where(g => g.Count() > 1)
+    /// <summary>Welke weg mogen; met een andere VPN is het een andere favoriet. Per pagina blijft de beste staan, bij voorkeur https en in een map.</summary>
+    public static List<Favorite> Doubles(IEnumerable<Favorite> favorites, IReadOnlyDictionary<string, string> vpns) => favorites.Select((f, at) => (f, at)).GroupBy(x => (Key(x.f.Url), VpnBook.For(x.f, vpns))).Where(g => g.Count() > 1)
         .SelectMany(g => g.OrderBy(x => x.f.Folder == Inactive || x.f.Folder.StartsWith(Inactive + "/")).ThenByDescending(x => x.f.Folder.Length > 0).ThenByDescending(x => x.f.Url.StartsWith("https:")).ThenBy(x => x.at).Skip(1)).Select(x => x.f).ToList();
 
     public static string InactiveOf(string folder) => IsInactive(folder) ? folder : folder.Length == 0 ? Inactive : $"{Inactive}/{folder}";

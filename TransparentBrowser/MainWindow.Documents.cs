@@ -12,10 +12,10 @@ namespace TransparentBrowser;
 public partial class MainWindow
 {
     private OfficeSuite? _officeSuite;
-    private OfficeSuite Office => _officeSuite ??= new OfficeSuite(DataFolder);
+    private OfficeSuite Office => _officeSuite ??= new OfficeSuite(HomeFolder);
     private OfficeTab? _zeta;
     private OfficeTab Zeta => _zeta ??= MakeZeta();
-    private static OfficeTab MakeZeta() { var zeta = new OfficeTab(DataFolder); DocPage.OfficeFile = zeta.Find; return zeta; }
+    private static OfficeTab MakeZeta() { var zeta = new OfficeTab(HomeFolder); DocPage.OfficeFile = zeta.Find; return zeta; }
     private readonly Dictionary<string, FileSystemWatcher> _officeFiles = new(StringComparer.OrdinalIgnoreCase);
 
     private const string FileFilter = "All files|*.*|Pdf|*.pdf|Word, Excel, PowerPoint, OpenDocument|*.doc;*.docx;*.odt;*.rtf;*.xls;*.xlsx;*.ods;*.ppt;*.pptx;*.odp|Images|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg;*.heic;*.heif;*.tif;*.tiff;*.dng;*.cr2;*.cr3;*.nef;*.arw;*.orf;*.rw2;*.raf|Archives|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.bz2;*.xz|3D models|*.stl;*.3mf;*.obj;*.ply;*.glb;*.gcode|Video and music|*.mp4;*.m4v;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.m4a;*.ogg;*.wav;*.flac";
@@ -185,6 +185,7 @@ public partial class MainWindow
 
     private async Task OpenComponentsAsync()
     {
+        if (OnlyMain("Components")) return;
         if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage { Waiting: null }) is { } open) { await ShowTabAsync(open); return; }
         await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, .. Isolated.Version is null ? (Component[])[] : [Isolated]], ComponentHttp, ComponentsChanged), "Components");
     }

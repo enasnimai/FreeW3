@@ -55,7 +55,7 @@ public partial class MainWindow
                 screen.ShowDialog();
                 if (screen.Result is not null) { if (screen.WantsSwitch) Dispatcher.InvokeAsync(ChangeLock); break; }
                 // Weggeklikt zonder te openen: FreeW3 sluiten mag wel.
-                var lost = AllTabs.Any(t => t.Unsaved && !t.IsClosed) || _active.Count > 0 ? "\n\nThere are unsaved changes or running downloads. You will lose them." : "";
+                var lost = AllTabs.Any(t => t.Unsaved && !t.IsClosed) || _active.Count > 0 || _vpnWindows.Count > 0 ? "\n\nThere are unsaved changes or running downloads. You will lose them." : "";
                 if (MessageBox.Show("FreeW3 stays locked. Do you want to close FreeW3 completely?" + lost, "FreeW3 is locked", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) continue;
                 closing = true;
                 break;

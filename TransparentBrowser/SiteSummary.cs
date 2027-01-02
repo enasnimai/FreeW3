@@ -1,9 +1,9 @@
 namespace TransparentBrowser;
 
-/// <summary>Wat FreeW3 op een site doet, zonder vaktaal. false: daar let je best zelf op.</summary>
+/// <summary>Wat FreeW3 op een site doet, zonder vaktaal. false: daar let je best zelf op; null: gewoon ter info.</summary>
 public static class SiteSummary
 {
-    public static List<(bool Good, string Text)> Lines(BrowserSettings settings, string url, int blocked, int refused, bool connected)
+    public static List<(bool? Good, string Text)> Lines(BrowserSettings settings, string url, int blocked, int refused, bool connected)
     {
         var uri = new Uri(url);
         bool secure = uri.Scheme == "https";
@@ -16,7 +16,7 @@ public static class SiteSummary
             settings.BlockThirdPartyCookies && !ThirdParty(settings, uri) ? (true, "Other companies cannot follow you here with cookies.") : (false, "Other companies may set cookies here."),
             settings.FingerprintShield && !settings.IsShieldOff(url) ? (true, "Harder to recognize your PC.") : (false, "Fingerprint protection is off here."),
             settings.Edge.SmartScreen ? (true, "Microsoft SmartScreen warns about dangerous sites.") : (false, "SmartScreen is off: no warning for dangerous sites."),
-            settings.VpnEnabled ? connected ? (true, "The VPN hides your own address.") : (false, "The VPN is on but not connected. Nothing is loaded.") : (true, "No VPN: the site sees your own address, as usual.")
+            settings.VpnEnabled ? connected ? (true, "The VPN hides your own address.") : (false, "The VPN is on but not connected. Nothing is loaded.") : (null, "No VPN: the site sees your own address, as usual.")
         ];
     }
 

@@ -67,6 +67,15 @@ public sealed class VpnBook
             if (folders.TryGetValue(folder, out var id) && id.Length > 0) return id;
         return "";
     }
+
+    /// <summary>Zet een favoriet in een map zonder dat hij ongemerkt zijn VPN kwijtraakt. Regelt de map hetzelfde, dan volgt hij de map.</summary>
+    /// <param name="want">De gekozen VPN; null: die hij al had.</param>
+    public static Favorite Placed(Favorite favorite, string folder, IReadOnlyDictionary<string, string> folders, string? want = null)
+    {
+        want ??= For(favorite, folders);
+        var moved = favorite with { Folder = folder, Vpn = "" };
+        return want == For(moved, folders) && favorite.Vpn != want ? moved : moved with { Vpn = want };
+    }
 }
 
 /// <summary>Alles wat een VPN-venster nodig heeft. Gaat enkel door de verbinding tussen de twee programma's, nooit over schijf of in een opdrachtregel.</summary>

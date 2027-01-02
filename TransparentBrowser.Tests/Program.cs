@@ -827,7 +827,7 @@ Check("Download: begin is anders, dus niet aan elkaar plakken", await Hand(dlDat
 
 // Favorieten opruimen en nakijken.
 Check("Favorieten: zelfde pagina", FavoriteCare.Key("http://www.a.be/x/?utm_source=b&id=3#deel") == FavoriteCare.Key("https://a.be/x?id=3") && FavoriteCare.Key("https://a.be/x?id=3") != FavoriteCare.Key("https://a.be/x?id=4") && FavoriteCare.Key("https://a.be/#/een") != FavoriteCare.Key("https://a.be/#/twee"));
-Check("Favorieten: de beste blijft", FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]) is [var d1, var d2] && d1.Title == "a" && d2.Title == "c" || FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]).Select(f => f.Title).Order().SequenceEqual(["a", "c"]));
+Check("Favorieten: de beste blijft", FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")], new Dictionary<string, string>()) is [var d1, var d2] && d1.Title == "a" && d2.Title == "c" || FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")], new Dictionary<string, string>()).Select(f => f.Title).Order().SequenceEqual(["a", "c"]));
 var webNet = new SmallWeb(); using (var webHttp = new HttpClient(webNet))
 {
     var web = await FavoriteCare.CheckAsync(webHttp, ["https://goed.test/", "https://weg.test/x", "https://nee.test/", "http://oud.test/a", "https://even.test/a", "https://voor.test/diep/blad", "https://rond.test/", "https://bestaatniet.test/", "https://goed.test/logout", "https://stout.test/", "http://192.168.1.1/"], new Progress<int>(_ => { }), default);
@@ -846,7 +846,7 @@ using (var bmHttp = new HttpClient(bm))
     async Task<SyncPlan> Round(bool apply = true)
     {
         var server = new NextcloudBookmarks(bmHttp, bmLink); var plan = SyncBook.Plan(SyncBook.Of(bmHere), await server.ReadAsync(default), bmOld);
-        if (apply) { await server.LockedAsync(() => server.ApplyAsync(plan, new Progress<int>(_ => { }), default), default); bmHere = SyncBook.Apply(bmHere, plan); bmOld = plan.After; }
+        if (apply) { await server.LockedAsync(() => server.ApplyAsync(plan, new Progress<int>(_ => { }), default), default); bmHere = SyncBook.Apply(bmHere, plan, new Dictionary<string, string>()); bmOld = plan.After; }
         return plan;
     }
     string Ginder(string url) { var m = bm.Marks.Values.Single(m => m.Url == url); string Path(int id) => bm.Folders.FirstOrDefault(f => f.Id == id) is { Id: > 0 } f ? (f.Parent > 0 ? Path(f.Parent) + "/" : "") + f.Title : ""; return m.Title + ":" + string.Join('|', m.Folders.Select(Path).Order()); }
@@ -1451,13 +1451,19 @@ Check("Tekst herkennen", FileKinds.LooksLikeText(System.Text.Encoding.UTF8.GetBy
     var folders = new Dictionary<string, string> { ["Bank"] = "1", ["Bank/Oud"] = "2" };
     Check("VPN per favoriet of map", VpnBook.For(new("a", "https://a.be", "Bank"), folders) == "1" && VpnBook.For(new("a", "https://a.be", "Bank/Nieuw/x"), folders) == "1" && VpnBook.For(new("a", "https://a.be", "Bank/Oud"), folders) == "2"
         && VpnBook.For(new("a", "https://a.be", "Bank", "9"), folders) == "9" && VpnBook.For(new("a", "https://a.be", "Banken"), folders) == "" && VpnBook.For(new("a", "https://a.be"), folders) == "");
+    Check("VPN per favoriet: verplaatsen verliest de VPN niet", VpnBook.Placed(new("a", "https://a.be", "Bank"), "", folders) is { Vpn: "1", Folder: "" } && VpnBook.Placed(new("a", "https://a.be", "Bank"), "Bank/Nieuw", folders) is { Vpn: "" } && VpnBook.Placed(new("a", "https://a.be", "", "9"), "Bank", folders) is { Vpn: "9" });
+    Check("VPN per favoriet: naam wijzigen blijft de map volgen", VpnBook.Placed(new("a", "https://a.be", "Bank/x"), "Bank/x", folders, "1") is { Vpn: "" } && VpnBook.Placed(new("a", "https://a.be", "Bank", "1"), "Bank", folders, "1") is { Vpn: "1" } && VpnBook.Placed(new("a", "https://a.be", "Los", "9"), "Los", folders, "") is { Vpn: "" });
+    List<Favorite> twee = [new("gewoon", "https://a.be/", "Werk"), new("geheim", "https://a.be/", "", "9"), new("geheim 2", "http://a.be", "", "9")];
+    Check("VPN per favoriet: samenvoegen laat een andere VPN staan", FavoriteCare.Doubles(twee, folders) is [{ Title: "geheim 2" }] && FavoriteCare.Doubles([new("a", "https://a.be/", "Bank"), new("b", "https://a.be/", "Bank/Oud")], folders).Count == 0);
+    var vhere = new List<Favorite> { new("a", "https://a.be/", "Bank"), new("b", "https://b.be/", "", "9") }; var vplan = SyncBook.Plan(SyncBook.Of(vhere), SyncBook.Of([new("a", "https://a.be/", "Elders"), new("b", "https://b.be/", ""), new("b", "https://b.be/", "Kopie"), new("c", "https://c.be/", "")]), SyncBook.Of(vhere).ToList());
+    var vsynced = SyncBook.Apply(vhere, vplan, folders); Check("VPN per favoriet: Nextcloud neemt de VPN niet weg", vsynced.Where(x => x.Url.Contains("a.be")).All(x => VpnBook.For(x, folders) == "1") && vsynced.Count(x => x.Url.Contains("b.be") && x.Vpn == "9") == 2 && vsynced.Single(x => x.Url.Contains("c.be")).Vpn == "", string.Join(" | ", vsynced));
     Check("VPN per favoriet: oude instellingen blijven leesbaar", System.Text.Json.JsonSerializer.Deserialize<Favorite>("""{"Title":"a","Url":"https://a.be","Folder":"x"}""") is { Vpn: "", Folder: "x" });
 
     // De instellingen van een VPN-venster.
-    var mine = new BrowserSettings { RestoreTabs = true, BackupPlace = "x", AiDefault = "eigen-sleutel", HomePage = "https://thuis.be/" }; mine.AiTasks["page"] = "andere-sleutel"; mine.AiTasks["tools"] = "claude"; mine.Torrent.Feeds.Add(new());
+    var mine = new BrowserSettings { Container = false, RestoreTabs = true, BackupPlace = "x", AiDefault = "eigen-sleutel", HomePage = "https://thuis.be/" }; mine.AiTasks["page"] = "andere-sleutel"; mine.AiTasks["tools"] = "claude"; mine.Torrent.Feeds.Add(new());
     var start = new VpnWindowStart(be, Guid.NewGuid().ToString("N"), System.Text.Json.JsonSerializer.Serialize(mine), "https://a.be/", "||eigen^");
     var child = BrowserSettings.ForVpnWindow(start); child.Save();
-    Check("VPN-venster: privé, met alleen zijn eigen VPN", child is { PrivacyEnabled: true, VpnEnabled: true, VpnMode: VpnMode.WireGuard, WireGuardConfig: WireGuardFile.Inside, ProxyAddress: "", RestoreTabs: false, AutoUpdateApp: false, BackupPlace: "", HomePage: "https://thuis.be/" } && child.Torrent.Feeds.Count == 0);
+    Check("VPN-venster: privé, met alleen zijn eigen VPN", child is { Container: true, PrivacyEnabled: true, VpnEnabled: true, VpnMode: VpnMode.WireGuard, WireGuardConfig: WireGuardFile.Inside, ProxyAddress: "", RestoreTabs: false, AutoUpdateApp: false, BackupPlace: "", HomePage: "https://thuis.be/" } && child.Torrent.Feeds.Count == 0);
     Check("VPN-venster: nooit ongevraagd een andere AI", child.AiDefault == "none" && child.AiTasks["page"] == "none" && child.AiTasks["tools"] == "claude");
     Check("VPN-venster: proxy", BrowserSettings.ForVpnWindow(start with { Vpn = proxy }) is { VpnMode: VpnMode.Proxy, ProxyAddress: "socks5://a.example:1080", WireGuardConfig: "" });
     Check("VPN-venster: eigen filters zonder schijf", new FilterListStore(Path.Combine(map, "leeg")) { Given = "||ads.example.com^" }.LoadCached([]).NetworkCount == 1 && Directory.GetFiles(Path.Combine(map, "leeg")).Length == 0);
@@ -1516,9 +1522,9 @@ Check("Tekst herkennen", FileKinds.LooksLikeText(System.Text.Encoding.UTF8.GetBy
 
 // ---- Wat FreeW3 op een site doet ----
 {
-    var ss = new BrowserSettings(); var vGood = SiteSummary.Lines(ss, "https://www.a.be/", 3, 0, false); Check("Overzicht: gewone site", vGood.All(l => l.Good) && vGood.Any(l => l.Text == "3 ads and trackers blocked."), string.Join(" | ", vGood));
+    var ss = new BrowserSettings(); var vGood = SiteSummary.Lines(ss, "https://www.a.be/", 3, 0, false); Check("Overzicht: gewone site", vGood.All(l => l.Good != false) && vGood.Any(l => l.Text == "3 ads and trackers blocked."), string.Join(" | ", vGood));
     ss.AdBlockAllowedSites.Add("a.be"); ss.ShieldOffSites.Add("a.be"); ss.ThirdPartySites.Add("a.be"); ss.VpnEnabled = true; ss.Edge.SmartScreen = false;
-    var bad = SiteSummary.Lines(ss, "http://www.a.be/", 0, 1, false); Check("Overzicht: uitgezet en onveilig valt op", bad.Count(l => !l.Good) == 6 && bad.Any(l => l.Text.Contains("1 connection denied")), string.Join(" | ", bad));
+    var bad = SiteSummary.Lines(ss, "http://www.a.be/", 0, 1, false); Check("Overzicht: uitgezet en onveilig valt op", bad.Count(l => l.Good == false) == 6 && bad.Any(l => l.Text.Contains("1 connection denied")), string.Join(" | ", bad));
 }
 
 Console.WriteLine($"{count - failed}/{count} geslaagd");

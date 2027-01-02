@@ -84,8 +84,11 @@ public static class SyncBook
     }
 
     /// <summary>Past de eigen lijst aan; de volgorde van wat blijft, verandert niet.</summary>
-    public static List<Favorite> Apply(IReadOnlyList<Favorite> favorites, SyncPlan plan)
+    public static List<Favorite> Apply(IReadOnlyList<Favorite> favorites, SyncPlan plan, IReadOnlyDictionary<string, string> vpns)
     {
+        // Nextcloud kent geen VPN's: dezelfde pagina houdt die, ook in een andere map.
+        var had = favorites.Where(f => VpnBook.For(f, vpns).Length > 0).GroupBy(f => Key(f.Url)).ToDictionary(g => g.Key, g => VpnBook.For(g.First(), vpns));
+        Favorite Made(SyncMark mark, string folder) => VpnBook.Placed(new(mark.Title, mark.Url), folder, vpns, had.GetValueOrDefault(Key(mark.Url)));
         var gone = plan.RemoveHere.Select(m => Key(m.Url)).ToHashSet();
         var changed = plan.ChangeHere.ToDictionary(m => Key(m.Url));
         var result = new List<Favorite>();
@@ -96,10 +99,10 @@ public static class SyncBook
             if (gone.Contains(key)) continue;
             if (!changed.TryGetValue(key, out var now)) { result.Add(favorite); continue; }
             if (now.Folders.Contains(favorite.Folder)) { if (placed.Add((key, favorite.Folder))) result.Add(favorite with { Title = now.Title }); }
-            else if (now.Folders.FirstOrDefault(f => !placed.Contains((key, f)) && !favorites.Any(o => o.Folder == f && Key(o.Url) == key)) is { } moved) { placed.Add((key, moved)); result.Add(favorite with { Title = now.Title, Folder = moved }); }
+            else if (now.Folders.FirstOrDefault(f => !placed.Contains((key, f)) && !favorites.Any(o => o.Folder == f && Key(o.Url) == key)) is { } moved) { placed.Add((key, moved)); result.Add(VpnBook.Placed(favorite with { Title = now.Title }, moved, vpns)); }
         }
-        foreach (var mark in changed.Values) foreach (var folder in mark.Folders) if (placed.Add((Key(mark.Url), folder))) result.Add(new Favorite(mark.Title, mark.Url, folder));
-        foreach (var mark in plan.AddHere) foreach (var folder in mark.Folders) result.Add(new Favorite(mark.Title, mark.Url, folder));
+        foreach (var mark in changed.Values) foreach (var folder in mark.Folders) if (placed.Add((Key(mark.Url), folder))) result.Add(Made(mark, folder));
+        foreach (var mark in plan.AddHere) foreach (var folder in mark.Folders) result.Add(Made(mark, folder));
         return result;
     }
 }

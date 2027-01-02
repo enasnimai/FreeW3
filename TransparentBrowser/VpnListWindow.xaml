@@ -1,6 +1,6 @@
 <Window x:Class="TransparentBrowser.VpnListWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:TransparentBrowser"
         Icon="app.ico" Title="VPN windows" Width="620" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
     <StackPanel Margin="18">
         <TextBlock Text="VPN windows" FontSize="20" FontWeight="SemiBold"/>
@@ -21,7 +21,7 @@
         <Button x:Name="FileButton" Content="WireGuard file (.conf)…" HorizontalAlignment="Left" Click="File_Click"/>
         <DockPanel Margin="0,8,0,0">
             <Button x:Name="ProxyButton" DockPanel.Dock="Right" Content="Add proxy" Margin="8,0,0,0" Click="Proxy_Click"/>
-            <TextBox x:Name="ProxyBox" VerticalContentAlignment="Center" AutomationProperties.Name="Proxy address" ToolTip="For example socks5://proxy.example.com:1080. A proxy does not encrypt by itself; WireGuard does."/>
+            <TextBox x:Name="ProxyBox" local:Hint.Text="socks5://proxy.example.com:1080" VerticalContentAlignment="Center" AutomationProperties.Name="Proxy address" ToolTip="For example socks5://proxy.example.com:1080. A proxy does not encrypt by itself; WireGuard does."/>
         </DockPanel>
         <DockPanel Margin="0,14,0,0">
             <TextBlock Text="Open at most this many VPN windows at once" VerticalAlignment="Center" Margin="0,0,12,0"/>

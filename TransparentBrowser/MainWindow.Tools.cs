@@ -46,8 +46,8 @@ public partial class MainWindow
     /// <summary>Tor Browser staat er pas bij als je hem toegevoegd hebt.</summary>
     private bool Has(BoxItem item) => (item.Id != "tor" || Tor.Program is not null) && !(InVpnWindow && (item.Id is "passwords" or "adapter" or "ssh" or "torrents" or "tor" or "ai" or "components" || !VpnSafe(item.Id)));
 
-    /// <summary>Ping, traceroute en zo gaan altijd rechtstreeks. In een VPN-venster zou je dat niet verwachten, dus daar zijn ze er niet.</summary>
-    private static bool VpnSafe(string id) => NetTools.All.FirstOrDefault(t => t.Id == id) is not { } tool || tool.Reach != Reach.Direct;
+    /// <summary>Ping, traceroute en zo gaan altijd rechtstreeks. De lektest vraagt ook je echte adres op, om te vergelijken. In een VPN-venster zou je dat niet verwachten, dus daar zijn ze er niet.</summary>
+    private static bool VpnSafe(string id) => id != "leak" && NetTools.All.All(t => t.Id != id || t.Reach != Reach.Direct);
 
     /// <summary>Er is een onderdeel bij of weg.</summary>
     private void ComponentsChanged() { ShowDocBar(); ShowShortcuts(); }

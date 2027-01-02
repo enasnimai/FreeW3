@@ -92,7 +92,7 @@ function Mappen { @(Get-ChildItem "$data\vpn-windows" -Directory -ErrorAction Si
 function VpnMenu($knop) { Click (Id (Main) 'VpnButton'); sleep 2; $b = Nm $A::RootElement $knop; if (-not $b) { $b = El $A::RootElement $A::AutomationIdProperty $knop }; Click $b }
 function Vpns { $lijst = '[{"Id":"aaa","Name":"Anna","Config":"","Proxy":"socks5://127.0.0.1:1091"},{"Id":"bbb","Name":"Bert","Config":"","Proxy":"socks5://127.0.0.1:1092"},{"Id":"ccc","Name":"Cas","Config":"","Proxy":"socks5://127.0.0.1:1097"}]'
   [IO.File]::WriteAllBytes("$data\vpns.dat", [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($lijst), $null, 'CurrentUser')) }
-$basis = '{"SettingsVersion":13,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"FilterLists":[],"ShowFavoritesBar":true,"VpnWindowsMost":2,"SleepAfterMinutes":1,"FolderVpns":{"Werk":"bbb"},"Favorites":[{"Title":"Bankje","Url":"http://proef.example/fav","Folder":"","Vpn":"aaa"},{"Title":"Zoek","Url":"http://proef.example/weg","Folder":"","Vpn":"bestaatniet"},{"Title":"Werkje","Url":"http://proef.example/werk","Folder":"Werk","Vpn":""}],"HomePage":"https://start.transparentbrowser.internal/"}'
+$basis = '{"SettingsVersion":13,"Container":false,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"FilterLists":[],"ShowFavoritesBar":true,"VpnWindowsMost":2,"SleepAfterMinutes":1,"FolderVpns":{"Werk":"bbb"},"Favorites":[{"Title":"Bankje","Url":"http://proef.example/fav","Folder":"","Vpn":"aaa"},{"Title":"Zoek","Url":"http://proef.example/weg","Folder":"","Vpn":"bestaatniet"},{"Title":"Werkje","Url":"http://proef.example/werk","Folder":"Werk","Vpn":""}],"HomePage":"https://start.transparentbrowser.internal/"}'
 
 Say '== een venster met een andere vpn'
 Zet $basis; Vpns; Begin
@@ -104,9 +104,12 @@ Say "band: $((Id $k 'VpnBandText').Current.Name)"
 GaIn $k 'http://proef.example/een'; sleep 6; $l = Lees; Say "langs A: $([bool]($l -match '^proxy A proef')) schoon: $([bool]($l -match '/een koek=geen')) status: $(StatusVan $k)"
 Say "sleutels weg in dit venster: $(-not (Id $k 'KeyButton')) privacyknop weg: $(-not (Id $k 'PrivacyButton'))"
 Click (Nm $k 'Settings'); sleep 2; Say "instellingen hier: $(StatusVan $k)"
-Click (Id $k 'ToolsButton'); sleep 2; Say "toolbox hier: ping=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_ping')) wachtwoorden=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_passwords')) help=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_help'))"; Click (Id $k 'ToolsButton'); sleep 1
+Click (Id $k 'ToolsButton'); sleep 2; Say "toolbox hier: ping=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_ping')) wachtwoorden=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_passwords')) help=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_help')) lek=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_leak'))"; Click (Id $k 'ToolsButton'); sleep 1
 GaIn $k 'http://proef.example/bestand'; sleep 8; Say "download hier: $(StatusVan $k)"; Say "download in hoofd: $(Status)"; Lees | Out-Null
 Click (Id $k 'FavoriteButton'); sleep 3; $s = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; Say "ster: $(@($s.Favorites | ? { $_.Url -eq 'http://proef.example/een' -and $_.Vpn -eq 'aaa' }).Count)"
+
+$ids = @($k.Current.ProcessId); $alle = Get-CimInstance Win32_Process; do { $n = $ids.Count; $ids = @($ids + @($alle | ? { $ids -contains $_.ParentProcessId } | % ProcessId) | select -Unique) } while ($ids.Count -gt $n)
+Say "geheugen: venster met 1 pagina $([int](($alle | ? { $ids -contains $_.ProcessId } | % { (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).PrivateMemorySize64 } | measure -Sum).Sum / 1MB)) MB in $($ids.Count) processen"
 
 Say '== vpn per favoriet en per map'
 Click (Nm (Main) 'Bankje'); sleep 7; $l = Lees; Say "favoriet: A=$([bool]($l -match '^proxy A|/fav')) B=$([bool]($l -match '^proxy B')) vensters=$((Aantal) - 1) pagina=$([bool]($l -match 'pagina /fav'))"
@@ -125,6 +128,13 @@ Sluit (Main); $d = DWin 'Close FreeW3' 10; Say "vraag bij sluiten: $([bool]$d)";
 Begin; VpnMenu 'VPN window Anna'; sleep 24; Say "weer open: $([bool](Kind 'Anna'))"; $p.Kill(); sleep 14; Say "na crash van hoofd: processen=$(Aantal)"
 Begin; sleep 3; Say "resten na herstart: $(Mappen)"
 
+Say '== een bestand dat het hoofdvenster niet kan bewaren'
+VpnMenu 'VPN window Anna'; sleep 26; $k = Kind 'Anna'; New-Item -ItemType Directory -Force "$data\bestanden" | Out-Null; icacls "$data\bestanden" /deny "${env:USERNAME}:(OI)(CI)(W)" | Out-Null
+GaIn $k 'http://proef.example/bestand'; sleep 8; Say "kon niet bewaren: $(StatusVan $k)"
+Sluit (Main); $d = DWin 'Close FreeW3' 10; Say "vraag: $(($d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name }) -join ' ' -replace '\s+', ' ')"; Click (Nm $d 'No'); sleep 3; Say "blijft open: processen=$(Aantal)"
+icacls "$data\bestanden" /remove:d $env:USERNAME | Out-Null; $v = @(Get-ChildItem "$data\bestanden" -Filter *.bin).Count; GaIn $k 'http://proef.example/bestand'; sleep 1; Sluit (Main); $d = DWin 'Close FreeW3' 10; Click (Id6 $d); for ($i = 0; $i -lt 60 -and (Aantal); $i++) { sleep 1 }; Say "daarna gelukt: processen=$(Aantal) bestand=$(@(Get-ChildItem "$data\bestanden" -Filter *.bin).Count - $v)"; Lees | Out-Null
+Begin
+
 Say '== slapende tabbladen'
 Go 'http://localhost:8405/slaap'; sleep 5; Say "tikt: $(@(Lees).Count -ge 3)"
 Click (Nm (Main) 'New tab'); sleep 4; Lees | Out-Null; sleep 110; Lees | Out-Null; sleep 8; Say "slaapt: tikken=$(@((Lees) -match 'tik').Count)"; Shot 'vv-slaapt'
@@ -142,7 +152,7 @@ Open1 $w 'SecretBox' 'paard batterij nietje lamp'; sleep 4; $k = Kind 'Anna'; Sa
 if ($k) { GaIn $k 'http://proef.example/na'; sleep 5; Say "werkt nog: $([bool]((Lees) -match '/na koek=bezoeker'))"; Say "schijf leesbaar: $([bool](Get-ChildItem "$data\vpn-windows" -Recurse -File -ErrorAction SilentlyContinue | ? { $_.Name -in 'settings.json','vpn.dat','geschiedenis.dat' }))" }
 
 Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; $node.Kill()
-Klaar @('^hoofd heeft koek: True', '^venster: True processen=2 mappen=1', '^band: VPN window: Anna', '^langs A: True schoon: True', '^sleutels weg in dit venster: True privacyknop weg: True', '^instellingen hier: Settings: use your main', '^download in hoofd: Saved in FreeW3, from the window with Anna: verslag.txt', '^ster: 1', '^toolbox hier: ping=False wachtwoorden=False help=True',
+Klaar @('^hoofd heeft koek: True', '^venster: True processen=2 mappen=1', '^band: VPN window: Anna', '^langs A: True schoon: True', '^sleutels weg in dit venster: True privacyknop weg: True', '^instellingen hier: Settings: use your main', '^download in hoofd: Saved in FreeW3, from the window with Anna: verslag.txt', '^ster: 1', '^toolbox hier: ping=False wachtwoorden=False help=True lek=False', '^geheugen: venster .*MB', '^kon niet bewaren: verslag.*could not be kept', '^vraag: .*only there', '^blijft open: processen=2', '^daarna gelukt: processen=0 bestand=1',
   '^favoriet: A=True B=False vensters=1 pagina=True', '^vpn weg: melding=True geladen=False', '^map: venster=True langs B: True langs A: False schoon: True', '^hoogstens twee: melding=True processen=3', '^hoofd houdt koek: True', '^favorietenpagina: vpn=True map aangevinkt=On', '^lijst: True',
   '^na sluiten A: processen=2 mappen=1', '^vpn antwoordt niet: geladen=False', '^vraag bij sluiten: True', '^alles dicht: processen=0 mappen=0', '^weer open: True', '^na crash van hoofd: processen=0', '^resten na herstart: 0',
   '^tikt: True', '^slaapt: tikken=0', '^wakker: tikken=True niet herladen=True', '^overzicht: localhost', '^slot: scherm=True vpn-venster zichtbaar=False hoofd zichtbaar=False', '^na openen: vpn-venster=True hoofd=True', '^werkt nog: True', '^schijf leesbaar: False')

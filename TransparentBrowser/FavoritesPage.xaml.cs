@@ -87,6 +87,7 @@ public partial class FavoritesPage : UserControl
         VpnBox.SelectedItem = ids.Count switch { 0 => choices[0], 1 => choices.First(c => c.Id == ids[0]), _ => null }; // Verschillend: leeg laten verandert niets.
         VpnBox.Visibility = WholeFolderBox.Visibility = choices.Count > 1 || _settings.FolderVpns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         WholeFolderBox.IsChecked = _wasWhole = ids is [{ Length: > 0 }] && chosen.Select(f => f.Folder).Distinct().ToList() is [{ Length: > 0 } shared] && _settings.FolderVpns.ContainsKey(shared);
+        _wholeFolder = _wasWhole ? chosen[0].Folder : "";
         FolderBox.Text = chosen.Select(f => f.Folder).Distinct().ToList() is [var folder] ? folder : "";
         if (StateText.Text.Length == 0) StateText.Text = _settings.Favorites.Count == 1 ? "1 favorite" : $"{_settings.Favorites.Count} favorites";
     }
@@ -94,17 +95,22 @@ public partial class FavoritesPage : UserControl
     private const string Gone = "Removed VPN";
     private sealed record VpnChoice(string Id, string Name) { public override string ToString() => Name; }
     private bool _wasWhole;
+    private string _wholeFolder = "";
     private string NameOf(string id) => id.Length == 0 ? "" : _vpns().FirstOrDefault(v => v.Id == id)?.Name ?? Gone;
 
-    /// <summary>Zet de gekozen VPN op de map. Wat de map regelt, staat niet ook nog eens bij de favoriet.</summary>
-    /// <returns>De VPN die bij de favoriet zelf komt; null: laten zoals het was.</returns>
-    private string? SetFolderVpn(string folder)
+    /// <summary>Zet de gekozen VPN op de map als je dat vroeg, en geeft terug hoe elke favoriet in die map komt.</summary>
+    private Func<Favorite, Favorite> Place(string folder)
     {
-        if (VpnBox.SelectedItem is not VpnChoice vpn) return null;
-        bool whole = WholeFolderBox.IsChecked == true && folder.Length > 0;
-        if (whole && vpn.Id.Length > 0) { _settings.FolderVpns[folder] = vpn.Id; return ""; }
-        if (whole || _wasWhole) _settings.FolderVpns.Remove(folder);
-        return vpn.Id;
+        var want = (VpnBox.SelectedItem as VpnChoice)?.Id;
+        bool ticked = WholeFolderBox.IsChecked == true;
+        // Wat iedereen nu heeft, voor de regel van de map verandert.
+        var before = Selected.Distinct().ToDictionary(f => f, f => VpnBook.For(f, _settings.FolderVpns));
+        if (_wasWhole && !ticked) _settings.FolderVpns.Remove(_wholeFolder);
+        // Naar een andere map verplaatst en het vinkje stond er al: dan geldt dat voor de oude map.
+        bool whole = want is not null && ticked && folder.Length > 0 && (!_wasWhole || folder == _wholeFolder);
+        if (whole && want!.Length > 0) _settings.FolderVpns[folder] = want;
+        else if (whole) _settings.FolderVpns.Remove(folder);
+        return f => whole ? f with { Folder = folder, Vpn = "" } : VpnBook.Placed(f, folder, _settings.FolderVpns, want ?? before.GetValueOrDefault(f));
     }
 
     private void List_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_loading) ShowEditor(); }
@@ -187,14 +193,15 @@ public partial class FavoritesPage : UserControl
         var folder = FavoriteBook.CleanFolder(FolderBox.Text);
         if (chosen.Count > 1)
         {
-            Change($"{chosen.Count} favorites saved{(folder.Length > 0 ? $" in {folder}" : " without a folder")}.", () => { var vpn = SetFolderVpn(folder); return Replace(f => chosen.Contains(f), f => f with { Folder = folder, Vpn = vpn ?? f.Vpn }); });
+            Change($"{chosen.Count} favorites saved{(folder.Length > 0 ? $" in {folder}" : " without a folder")}.", () => { var place = Place(folder); return Replace(f => chosen.Contains(f), place); });
             return;
         }
         if (FavoriteBook.CleanUrl(UrlBox.Text) is not { } url) { StateText.Text = "That address is not valid. Use for example www.example.com."; return; }
+        var wanted = (VpnBox.SelectedItem as VpnChoice)?.Id;
         var made = new Favorite(TitleBox.Text.Trim() is { Length: > 0 } title ? title : new Uri(url).Host, url, folder);
-        if (chosen is [var old]) Change($"'{made.Title}' was saved.", () => { made = made with { Vpn = SetFolderVpn(folder) ?? old.Vpn }; return Replace(f => f == old, _ => made); });
-        else Change($"'{made.Title}' was added.", () => { made = made with { Vpn = SetFolderVpn(folder) ?? "" }; _settings.Favorites.Add(made); return [made]; });
-        if (made.Vpn.Length == 0 && VpnBox.SelectedItem is VpnChoice { Id.Length: > 0 } still && !_settings.FolderVpns.ContainsKey(folder)) StateText.Text += $" A folder above it opens with {still.Name}.";
+        if (chosen is [var old]) Change($"'{made.Title}' was saved.", () => { var at = Place(folder)(old); made = made with { Vpn = at.Vpn }; return Replace(f => f == old, _ => made); });
+        else Change($"'{made.Title}' was added.", () => { made = Place(folder)(made); _settings.Favorites.Add(made); return [made]; });
+        if (wanted == "" && VpnBook.For(made, _settings.FolderVpns) is { Length: > 0 } still) StateText.Text += $" It still opens with {NameOf(still)}, because its folder does.";
     }
 
     private List<Favorite> Replace(Func<Favorite, bool> which, Func<Favorite, Favorite> by)

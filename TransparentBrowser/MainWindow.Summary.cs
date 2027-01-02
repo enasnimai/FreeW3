@@ -30,11 +30,11 @@ public partial class MainWindow
         SummaryShieldButton.Visibility = _settings.FingerprintShield ? Visibility.Visible : Visibility.Collapsed;
         SummaryPopup.IsOpen = true;
 
-        UIElement Row(bool good, string text)
+        UIElement Row(bool? good, string text)
         {
-            var icon = new TextBlock { Text = good ? "\uE73E" : "\uE7BA", FontSize = 13, Margin = new Thickness(0, 3, 9, 0), VerticalAlignment = VerticalAlignment.Top };
+            var icon = new TextBlock { Text = good switch { true => "\uE73E", false => "\uE7BA", _ => "\uE946" }, FontSize = 13, Margin = new Thickness(0, 3, 9, 0), VerticalAlignment = VerticalAlignment.Top };
             icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-            icon.SetResourceReference(TextBlock.ForegroundProperty, good ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
+            icon.SetResourceReference(TextBlock.ForegroundProperty, good switch { true => "SystemFillColorSuccessBrush", false => "SystemFillColorCautionBrush", _ => "TextFillColorSecondaryBrush" });
             DockPanel.SetDock(icon, System.Windows.Controls.Dock.Left);
             return new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { icon, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } } };
         }

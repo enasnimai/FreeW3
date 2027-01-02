@@ -231,6 +231,7 @@ public sealed class BrowserSettings
     {
         var settings = JsonSerializer.Deserialize<BrowserSettings>(start.Settings) ?? new BrowserSettings();
         (settings.PrivacyEnabled, settings.ExtensionsInPrivate, settings.RestoreTabs, settings.Logging) = (true, false, false, false);
+        settings.Container = true; // Anders bleef een download leesbaar achter, en kwam ze nooit in het hoofdvenster.
         (settings.VpnEnabled, settings.VpnMode, settings.ProxyAddress) = (true, start.Vpn.Proxy.Length > 0 ? VpnMode.Proxy : VpnMode.WireGuard, start.Vpn.Proxy);
         (settings.WireGuardConfig, settings.WireGuardName) = (start.Vpn.Config.Length > 0 ? WireGuardFile.Inside : "", start.Vpn.Name);
         // Bijwerken, back-ups, koppelingen en torrents horen bij het hoofdvenster.

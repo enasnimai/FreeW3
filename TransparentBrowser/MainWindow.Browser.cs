@@ -183,19 +183,20 @@ public partial class MainWindow
     /// <summary>Wist eerst wat niet mag blijven en sluit dan pas echt.</summary>
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads() || !MayLoseFiles() || !MayCloseVpnWindows())) { e.Cancel = true; return; }
+        if (_closingVpnWindows) { e.Cancel = true; return; }
+        if (!_leaving && !_left && !_locked && !_vpnWindowsClosed && (!MayLose(AllTabs) || !MayStopDownloads() || !MayLoseFiles() || !MayCloseVpnWindows())) { e.Cancel = true; return; }
+        if (_vpnWindows.Count > 0 && !_leaving && !_left) { e.Cancel = true; CloseAfterVpnWindowsAsync(); return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
         bool isolated = Checking;
         bool busy = _exclusiveGate.CurrentCount == 0;
-        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated && !busy && _vpnWindows.Count == 0 && _passing.Count == 0) return;
+        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated && !busy && _passing.Count == 0) return;
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
         foreach (var tab in AllTabs) tab.Shut();
         _consent?.Close();
         IsEnabled = false;
-        await CloseVpnWindowsAsync(); // Eerst: ze kunnen nog een download afgeven.
-        if (_passing.Count > 0) { StatusText.Text = "Passing your files on to your main window…"; await PassedOnAsync(TimeSpan.FromMinutes(5)); }
+        if (_passing.Count > 0) { StatusText.Text = "Passing your files on to your main window…"; await PassedOnAsync(); }
         await FinishExclusiveAsync();
         StatusText.Text = "Erasing traces…";
         if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.

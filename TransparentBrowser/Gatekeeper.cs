@@ -43,7 +43,7 @@ public sealed class Gatekeeper : IDisposable
     /// <summary>Een site die je zelf opende, staat op je thuisnetwerk. Komt niet van de schermdraad.</summary>
     public event Action<string>? AtHome;
     /// <summary>In de tests: namen opzoeken zonder internet.</summary>
-    public Func<string, CancellationToken, Task<IPAddress[]>> Resolve { get; init; } = Dns.GetHostAddressesAsync;
+    public Func<string, CancellationToken, Task<IPAddress[]>> Resolve { get; init; } = SecureDns.LookUpAsync;
 
     public int Port { get; }
 

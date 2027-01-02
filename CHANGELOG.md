@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0
+- **Encrypted DNS** without a VPN: choose Quad9, Mullvad, AdGuard, Cloudflare or your own address in Settings, Security. Your internet provider then no longer sees which names you look up. It is off until you choose one. If the service does not answer, FreeW3 says so and never falls back by itself. Names on your home network stay there.
+- **Clean cookies with the VPN:** when you turn the VPN on, FreeW3 asks whether to start with clean cookies, so that a site cannot recognize you from before. Sites that you protected in Cookies keep their cookies. You can choose a fixed answer in VPN settings.
+- **Only English as your language while the VPN is on**, if you want. You find it in VPN settings.
+- **Websites no longer see your exact versions** of Edge and Windows, only which Edge, and Windows 10 or 11.
+- **Print** keeps a pdf in FreeW3: Ctrl+P asks whether you want paper or a pdf in Files. A print button on a website now shows the printers of Windows. Microsoft Print to PDF in that list still puts a readable file on your PC.
+- **Firewall** has three parts instead of one long page, and the search boxes show what they are for. Thanks to djrien-ai.
+- The User-Agent is no longer in Settings, only in about:config. Filling it in makes you easier to recognize. The download folder only shows if downloads go to your PC.
+
 ## 0.27.2
 - **Save as on a page** now asks how, in a window of FreeW3: pdf, web page (one html file with the pictures in it), a picture of the whole page, or text only. It stays encrypted in Files, and you can open it straight away.
 - **Save image as** and **Save link as** go to Files without a Windows window. In 0.27.1, saving an image could save the whole page instead.

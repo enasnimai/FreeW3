@@ -16,6 +16,7 @@
     <Compile Include="..\TransparentBrowser\DocPage.cs" />
     <Compile Include="..\TransparentBrowser\Languages.cs" />
     <Compile Include="..\TransparentBrowser\Gatekeeper.cs" />
+    <Compile Include="..\TransparentBrowser\SecureDns.cs" />
     <Compile Include="..\TransparentBrowser\Scriptlets.cs" />
     <Compile Include="..\TransparentBrowser\Isolation.cs" />
     <Compile Include="..\TransparentBrowser\ProgramFacts.cs" />

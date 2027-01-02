@@ -4,7 +4,7 @@
         Icon="app.ico" Title="VPN settings" Width="620" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="18">
-        <TextBlock Text="VPN FOR THIS BROWSER ONLY" FontSize="17" FontWeight="Bold"/>
+        <TextBlock Text="VPN for this browser only" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock Text="Windows and other programs keep using their normal connection."
                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,4,0,16" TextWrapping="Wrap"/>
         <RadioButton x:Name="WireGuardOption" Content="WireGuard file (.conf) from your VPN provider"/>
@@ -17,6 +17,14 @@
         <TextBox x:Name="ProxyBox" Margin="20,6,0,4" VerticalContentAlignment="Center"/>
         <TextBlock Text="For example socks5://proxy.example.com:1080. A proxy does not encrypt by itself; WireGuard does."
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="20,0,0,14" TextWrapping="Wrap"/>
+        <DockPanel Margin="0,0,0,6">
+            <TextBlock Text="When I turn the VPN on" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <ComboBox x:Name="CookiesChoice" AutomationProperties.Name="Cookies when the VPN turns on" ToolTip="A site where you were before can recognize you by its cookies, also with another address.">
+                <ComboBoxItem Content="Ask whether to start with clean cookies"/><ComboBoxItem Content="Always start with clean cookies"/><ComboBoxItem Content="Keep my cookies"/>
+            </ComboBox>
+        </DockPanel>
+        <CheckBox x:Name="EnglishBox" Content="Tell websites only English as my language while the VPN is on" ToolTip="Dutch with an American address stands out. Websites then open in English."/>
+        <TextBlock Text="Your time zone stays visible to websites." Margin="28,0,0,14" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
         <DockPanel>
             <Button x:Name="FreeButton" Content="Get a free VPN…" HorizontalAlignment="Left" Click="Free_Click"/>

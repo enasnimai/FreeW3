@@ -86,7 +86,7 @@ public partial class TabWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Application.Current.MainWindow is MainWindow main && main.FullKey(Tab, e)) return;
+        if (Application.Current.MainWindow is MainWindow main && (main.FullKey(Tab, e) || main.PrintKey(Tab, e))) return;
         if (Keyboard.Modifiers != ModifierKeys.Control || Tab.Inner is SshPage terminal && terminal.Takes(e.OriginalSource)) return;
         if (e.Key == Key.W) { e.Handled = true; Close(); }
         if (e.Key == Key.L && Tab.Inner is null) { e.Handled = true; AddressBox.Focus(); AddressBox.SelectAll(); }

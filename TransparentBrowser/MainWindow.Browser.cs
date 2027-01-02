@@ -42,6 +42,7 @@ public partial class MainWindow
         {
             _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
             // Staat de VPN aan, dan gaat er niets de deur uit voordat de tunnel werkt.
+            UseDns();
             if (!await TryOpenRouteAsync(_settings.VpnEnabled)) return;
             await UpdateFilterListsAsync(force: false);
             await StartBrowserAsync();
@@ -87,6 +88,7 @@ public partial class MainWindow
         _profileReady = false;
         _environment = await CreateEnvironmentAsync();
         LogEngine();
+        if (_cleanFirst) await StartCleanAsync();
         _environment.NewBrowserVersionAvailable += (_, _) => Dispatcher.InvokeAsync(() =>
         {
             _engineRestartNeeded = true;
@@ -121,13 +123,14 @@ public partial class MainWindow
         OpenGate();
         var options = new CoreWebView2EnvironmentOptions
         {
-            AdditionalBrowserArguments = $"{VpnRoute.BrowserArguments(_route, _settings.HideLocalAddresses, _gate?.Port ?? 0)} {EngineFlags.Arguments(_settings)}".Trim(),
+            AdditionalBrowserArguments = $"{VpnRoute.BrowserArguments(_route, _settings.HideLocalAddresses, _gate?.Port ?? 0)} {EngineFlags.Arguments(_settings)} {PrintArguments()}".Trim(),
             AreBrowserExtensionsEnabled = true,
             IsCustomCrashReportingEnabled = true // Crashrapporten gaan dan niet naar Microsoft.
         };
         try { CookieRule.Apply(folder, _settings.BlockThirdPartyCookies, _settings.ThirdPartySites, "Default", WipedProfile); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddTraffic($"LIST-ERROR Cookie rule not set: {ex.Message}"); }
-        if (_settings.Edge.Language.Length > 0) options.Language = _settings.Edge.Language;
+        // De motor start opnieuw bij elke wissel van de VPN, dus dit klopt altijd met hoe je nu surft.
+        if (_settings.WebLanguage is { Length: > 0 } language) options.Language = language;
         try
         {
             return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
@@ -248,7 +251,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); OfferSaving(tab, core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); OfferSaving(tab, core, args); OfferPrinting(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
@@ -497,7 +500,8 @@ public partial class MainWindow
         bool enable = !_settings.VpnEnabled;
         bool configured = _settings.VpnMode == VpnMode.Proxy ? _settings.ProxyAddress.Length > 0 : _settings.WireGuardConfig.Length > 0;
         if (enable && !configured && !AskVpn()) return;
-        await SwitchVpnAsync(enable);
+        if ((enable ? AsksClean() : false) is not { } clean) return;
+        await SwitchVpnAsync(enable, clean);
     }
 
     private async void VpnSettings_Click(object sender, RoutedEventArgs e)
@@ -514,8 +518,59 @@ public partial class MainWindow
         return saved;
     }
 
-    private Task SwitchVpnAsync(bool enable) => RunExclusiveAsync(async () =>
+    private bool _cleanFirst;
+    /// <summary>Gelezen voor de motor stopt: een cookie van daarnet staat soms nog niet op schijf.</summary>
+    private IReadOnlyList<string>? _keptCookies;
+    private bool _keptPrivate;
+
+    /// <summary>Een cookie van daarnet verraadt je ook met een ander adres.</summary>
+    /// <returns>Null: toch niet aanzetten.</returns>
+    private bool? AsksClean()
     {
+        if (_settings.VpnCookies != "ask") return _settings.VpnCookies == "clean";
+        return MessageBox.Show(this, "Start the VPN with clean cookies?\n\nA site where you were before can recognize you by its cookies, also with another address. With clean cookies you are a new visitor, but you have to sign in again."
+            + (_settings.ProtectedCookieSites.Count > 0 ? " Sites that you protected in Cookies keep their cookies." : "") + "\n\nYou can choose a fixed answer in VPN settings.",
+            "VPN and cookies", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No) switch { MessageBoxResult.Yes => true, MessageBoxResult.No => false, _ => null };
+    }
+
+    /// <summary>Voor de eerste pagina laadt: cookies, gegevens van sites en de cache weg, en een andere vingerafdruk.</summary>
+    private async Task StartCleanAsync()
+    {
+        StatusText.Text = "Erasing cookies…";
+        await InBrowserAsync("about:blank", async core =>
+        {
+            // Alles weg, zonder uitzondering: een site kan ook zonder cookie iets bewaard hebben, en de engine zegt niet welke. Daarna alleen de cookies van beschermde sites terug.
+            var sites = _settings.ProtectedCookieSites;
+            async Task<IReadOnlyList<string>> Protected() => sites.Count == 0 ? [] : CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), sites);
+            // Nooit van Privacy naar gewoon surfen of omgekeerd: dan zou een site die twee aan elkaar kunnen koppelen.
+            var keep = _keptCookies is { } kept && _keptPrivate == _settings.PrivacyEnabled ? kept : await Protected();
+            await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache).WaitAsync(EngineLimit);
+            _cleanFirst = false; // Pas nu: lukte het wissen niet, dan begint een volgende start daar opnieuw mee.
+            // De engine zegt soms al "klaar" terwijl ze nog wist. Daarom nakijken tot het twee keer na elkaar klopt.
+            for (int round = 0, calm = 0; keep.Count > 0 && round < 10 && calm < 2; round++)
+            {
+                if ((await Protected()).Count >= keep.Count) calm++;
+                else
+                {
+                    calm = 0;
+                    foreach (var cookie in keep)
+                        try { await core.CallDevToolsProtocolMethodAsync("Network.setCookie", cookie).WaitAsync(EngineLimit); }
+                        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException) { } // Net verlopen of ongeldig: de andere moeten er wel komen.
+                }
+                await Task.Delay(250);
+            }
+            return true;
+        }, default);
+        _keptCookies = null;
+        _shieldSecret = Disguise.NewSecret();
+    }
+
+    private Task SwitchVpnAsync(bool enable, bool clean = false) => RunExclusiveAsync(async () =>
+    {
+        _cleanFirst = clean;
+        (_keptCookies, _keptPrivate) = (null, _settings.PrivacyEnabled);
+        if (clean && _settings.ProtectedCookieSites.Count > 0 && _environment is not null)
+            _keptCookies = await WithCoreAsync(async core => CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), _settings.ProtectedCookieSites));
         StopDirect(); // Wat nog langs de oude weg loopt, stopt vóór er iets verandert.
         await StopBrowserAsync();
         _settings.VpnEnabled = enable;
@@ -537,6 +592,7 @@ public partial class MainWindow
         if (_settings.PrivacyEnabled) ClosePrivateTabs();
         else _beforePrivate = _tabs.Concat(_floats.Select(f => f.Tab)).Where(t => t.Inner is null && t.StartUrl is not null && !DocPage.Is(t.StartUrl)).Select(t => t.StartUrl!).ToList();
         _settings.PrivacyEnabled = !_settings.PrivacyEnabled;
+        _keptCookies = null;
         if (_strictMode) StartExpertSession();
         _settings.Save();
         if (_settings.VpnEnabled && _route is null) return; // VPN niet verbonden: niets laden.

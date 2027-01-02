@@ -23,7 +23,7 @@
                 <DockPanel Margin="0,0,0,12">
                     <CheckBox x:Name="EditBox" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0" Checked="Edit_Changed" Unchecked="Edit_Changed"
                               ToolTip="Shows the real values, including passwords and tokens, and lets you change them before sending" Content="Edit (shows secret values)"/>
-                    <TextBlock Text="OUTGOING REQUEST" FontSize="19" FontWeight="Bold"/>
+                    <TextBlock Text="Outgoing request" FontSize="20" FontWeight="SemiBold"/>
                 </DockPanel>
                 <TextBlock Text="DESTINATION (URL)" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                 <TextBox x:Name="UrlBox" IsReadOnly="True" TextWrapping="Wrap" Margin="0,5,0,12"/>

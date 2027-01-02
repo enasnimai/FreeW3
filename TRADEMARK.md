@@ -28,7 +28,7 @@ These terms do not limit any other right the GPL gives you. Components by others
 The only official source is https://github.com/enasnimai/FreeW3. From version 0.21.1 on, GitHub signs a statement for every installer it builds from this repository. With the [GitHub CLI](https://cli.github.com) anyone can check it:
 
 ```
-gh attestation verify FreeW3-0.27.2-x64.msi --repo enasnimai/FreeW3
+gh attestation verify FreeW3-0.28.0-x64.msi --repo enasnimai/FreeW3
 ```
 
 If this fails, do not install the file. If it succeeds, the file was built from this repository and has not been changed since. It does not mean that the code has been independently reviewed.

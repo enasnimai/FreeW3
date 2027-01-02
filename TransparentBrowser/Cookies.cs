@@ -35,6 +35,30 @@ public sealed record CookieItem(string Name, string Value, string Domain, string
         return arguments.ToJsonString();
     }
 
+    /// <summary>Per cookie van deze sites de vraag aan de motor om ze na het wissen terug te zetten, precies zoals ze was.</summary>
+    /// <param name="json">Het antwoord van de motor met alle cookies.</param>
+    public static IReadOnlyList<string> Keep(string json, IReadOnlyCollection<string> sites)
+    {
+        var raw = JsonNode.Parse(json)!["cookies"]!.AsArray();
+        var list = new List<string>();
+        foreach (var (cookie, index) in Parse(json).Select((c, i) => (c, i)))
+        {
+            // Een cookie die een beschermde site binnen een andere site bewaarde, zou je daar toch herkenbaar maken.
+            if (!sites.Contains(cookie.Site) || cookie.Within.Length > 0 && !sites.Contains(Domains.Registrable(cookie.Within))) continue;
+            var back = new JsonObject { ["name"] = cookie.Name, ["value"] = cookie.Value, ["path"] = cookie.Path, ["secure"] = cookie.Secure, ["httpOnly"] = cookie.HttpOnly };
+            // Zonder punt geldt ze alleen voor precies die naam; met "domain" erbij zou ze ook voor onderliggende namen gelden.
+            if (cookie.Domain.StartsWith('.')) back["domain"] = cookie.Domain;
+            else back["url"] = $"{(cookie.Secure ? "https" : "http")}://{cookie.Domain}{cookie.Path}";
+            if (cookie.SameSite.Length > 0) back["sameSite"] = cookie.SameSite;
+            if (cookie.Expires is not null) back["expires"] = raw[index]!["expires"]!.DeepClone();
+            if (cookie.Partition.Length > 0) back["partitionKey"] = JsonNode.Parse(cookie.Partition);
+            // De motor stuurt een cookie alleen naar de poort en het soort verbinding waar ze vandaan komt.
+            foreach (var bound in (string[])["sourceScheme", "sourcePort", "priority"]) if (raw[index]![bound] is { } value) back[bound] = value.DeepClone();
+            list.Add(back.ToJsonString());
+        }
+        return list;
+    }
+
     public string Until(DateTime now) => Expires is not { } date ? "on exit"
         : (date - now).TotalHours < 24 ? "within a day" : $"{date:dd/MM/yyyy}";
 

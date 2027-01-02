@@ -15,7 +15,14 @@ function Say($t) { Write-Host "UI| $t" }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
-function Id($root, $id) { El $root $A::AutomationIdProperty $id }
+# De pagina Firewall heeft drie delen; kies vanzelf het deel waar dit in zit.
+$delen = @{ HitsTab = 'Hits','AllowHereButton','AllowAllButton','EmptyButton'; RulesTab = 'Rules','TargetBox','SiteBox','KindBox','PortBox','TemporaryBox','DenyButton','AllowButton','ListButton','FavoritesButton','RulesExportButton','RulesImportButton','RemoveButton'; DenyTab = 'NormalButton','StrictButton','LockedButton' }
+$gezien = @{}
+function Id($root, $id) {
+  $deel = if ($id -like 'Part*') { 'DenyTab' } else { $delen.Keys | ? { $delen[$_] -contains $id } | select -First 1 }
+  if ($deel -and ($knop = El $root $A::AutomationIdProperty $deel)) { $kies = $knop.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); if (-not $kies.Current.IsSelected) { $kies.Select(); sleep 1; if (-not $gezien[$deel]) { $gezien[$deel] = 1; Shot "vw-$deel" } } }
+  El $root $A::AutomationIdProperty $id
+}
 function Nm($root, $n) { El $root $A::NameProperty $n }
 function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; if (-not $e.Current.IsEnabled) { Say "FOUT uitgeschakeld: $($e.Current.Name)"; return }
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }

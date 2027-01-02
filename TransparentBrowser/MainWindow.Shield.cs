@@ -70,6 +70,9 @@ public partial class MainWindow
         if (PlainEdge)
             foreach (var name in Disguise.BrandHeaders)
                 if (headers.Contains(name)) headers.SetHeader(name, Disguise.PlainBrands(headers.GetHeader(name)));
+        if (PlainEdge)
+            foreach (var name in Disguise.ExactHeaders)
+                if (headers.Contains(name) && Disguise.Coarse(name, headers.GetHeader(name)) is { } less) headers.SetHeader(name, less);
         if (!_settings.PrivacySignals) return;
         headers.SetHeader("DNT", "1");
         headers.SetHeader("Sec-GPC", "1");

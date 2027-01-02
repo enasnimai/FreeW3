@@ -211,6 +211,26 @@ public partial class MainWindow
     }
 
     private string? _defaultUserAgent;
+    private string _dnsChoice = "";
+
+    private void UseDns()
+    {
+        SecureDns.Use(_settings.SecureDns, _settings.SecureDnsHome.Split(',').Concat(_settings.HomeSites));
+        _dnsChoice = _settings.SecureDns;
+    }
+
+    /// <summary>Meteen zeggen of het werkt, niet pas bij de eerste site die niet opent.</summary>
+    private async Task TryDnsAsync()
+    {
+        if (SecureDns.Active is not { } dns) { StatusText.Text = "Settings saved. Windows looks up names again."; return; }
+        if (_settings.VpnEnabled) { StatusText.Text = $"Settings saved. {dns.Name} is used when the VPN is off."; return; }
+        try
+        {
+            await dns.ResolveAsync("example.com", default);
+            StatusText.Text = _gate is null ? $"{dns.Name} works, but only for FreeW3 itself. Pages still use Windows, because: {_gateState}" : $"Encrypted DNS works: {dns.Name} now looks up names.";
+        }
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or ObjectDisposedException) { StatusText.Text = ex is IOException ? ex.Message : $"{dns.Name} does not work. Choose another service in Settings, Security."; }
+    }
 
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
@@ -242,10 +262,12 @@ public partial class MainWindow
     {
         Theme.Apply(_settings.Theme);
         ShowBasics();
+        bool dns = _dnsChoice != _settings.SecureDns;
+        UseDns();
         if (_environment is null) { ShowNavigation(); return; }
-        if (_settings.Edge.Language != before.Language || _settings.BlockThirdPartyCookies != cookies)
+        if (_settings.Edge.Language != before.Language || _settings.BlockThirdPartyCookies != cookies || _settings.Container != _engineKeepsPrints)
         {
-            // De taal en de regel voor cookies liggen vast bij het starten van de motor.
+            // De taal, het afdrukken en de regel voor cookies liggen vast bij het starten van de motor.
             await RestartEngineAsync();
             return;
         }
@@ -253,5 +275,6 @@ public partial class MainWindow
         foreach (var tab in AllTabs) if (tab.View is { } view) view.ZoomFactor = _settings.Edge.Zoom / 100.0;
         _browser?.CoreWebView2?.Reload();
         StatusText.Text = "Settings saved.";
+        if (dns) await TryDnsAsync();
     }
 }

@@ -99,6 +99,13 @@ public sealed class BrowserSettings
     public string WireGuardConfig { get; set; } = "";
     public string WireGuardName { get; set; } = ""; // Naam van het bestand dat FreeW3 zelf bewaart.
     public string ProxyAddress { get; set; } = "";
+    /// <summary>Wat er met cookies gebeurt als je de VPN aanzet: ask, clean of keep.</summary>
+    public static readonly string[] VpnCookieChoices = ["ask", "clean", "keep"];
+    public string VpnCookies { get; set; } = "ask";
+    public bool VpnEnglish { get; set; } // Met de VPN aan alleen Engels als taal doorgeven.
+    public string SecureDns { get; set; } = ""; // Leeg: Windows zoekt namen op.
+    public string SecureDnsHome { get; set; } = ""; // Namen die alleen je eigen netwerk kent.
+    [System.Text.Json.Serialization.JsonIgnore] public string WebLanguage => VpnEnabled && VpnEnglish ? "en-US" : Edge.Language;
     public bool PrivacyEnabled { get; set; }
     /// <summary>Elke site een eigen, lichtjes andere vingerafdruk, en voordoen als gewone Edge.</summary>
     public bool FingerprintShield { get; set; } = true;

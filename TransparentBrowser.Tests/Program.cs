@@ -987,6 +987,40 @@ Check("Vertalen: alleen veilige adressen", OnlineTranslator.Problem(OnlineKind.L
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");
+Check("Merk: geen exacte versie in de kopregels", Disguise.Coarse("sec-ch-ua-full-version", "\"159.0.4402.78\"") == "\"159.0.0.0\"" && Disguise.Coarse("Sec-CH-UA-Full-Version-List", "\"Chromium\";v=\"159.0.8154.113\", \"Not/A)Brand\";v=\"8.0.0.0\", \"Microsoft Edge\";v=\"159.0.4402.78\"") == "\"Chromium\";v=\"159.0.0.0\", \"Not/A)Brand\";v=\"8.0.0.0\", \"Microsoft Edge\";v=\"159.0.0.0\"");
+Check("Merk: wel Windows 10 of 11, niet welke", Disguise.Coarse("Sec-CH-UA-Platform-Version", "\"19.0.0\"") == "\"15.0.0\"" && Disguise.Coarse("Sec-CH-UA-Platform-Version", "\"10.0.0\"") == "\"10.0.0\"" && Disguise.Coarse("Sec-CH-UA-Platform-Version", "\"\"") == "\"\"" && Disguise.Coarse("Sec-CH-UA-Arch", "\"x86\"") is null);
+
+{
+    var all = """{"cookies":[{"name":"a","value":"1","domain":".bank.be","path":"/","expires":1893456000.5,"secure":true,"httpOnly":true,"session":false,"sameSite":"Lax","sourceScheme":"Secure","sourcePort":8443},{"name":"__Host-b","value":"2","domain":"www.bank.be","path":"/","expires":-1,"secure":true,"httpOnly":false,"session":true},{"name":"c","value":"3","domain":".spoor.be","path":"/","expires":1893456000,"secure":false,"httpOnly":false,"session":false},{"name":"d","value":"4","domain":".bank.be","path":"/","expires":1893456000,"secure":true,"httpOnly":false,"session":false,"partitionKey":{"topLevelSite":"https://winkel.be","hasCrossSiteAncestor":true}}]}""";
+    var back = string.Join("\n", CookieItem.Keep(all, ["bank.be"]));
+    Check("Cookies: alleen beschermde sites komen terug", back.Contains("\"name\":\"a\"") && back.Contains("__Host-b") && !back.Contains("spoor.be") && !back.Contains("winkel.be"), back);
+    Check("Cookies: terug zoals ze waren", back.Contains("\"domain\":\".bank.be\"") && back.Contains("\"url\":\"https://www.bank.be/\"") && !back.Contains("\"domain\":\"www.bank.be\"") && back.Contains("1893456000.5") && back.Contains("\"sourcePort\":8443") && !back.Contains("-1"), back);
+    Check("Cookies: niets beschermd, niets terug", CookieItem.Keep(all, ["x.be"]).Count == 0);
+}
+
+// Versleutelde DNS.
+{
+    var fake = new FakeDns { ["a.be"] = ("93.184.216.34", "2606:2800:21f:cb07::1"), ["vier.be"] = ("1.2.3.4", null), ["weg.be"] = ("0.0.0.0", "::") };
+    using var dns = new SecureDns("quad9", ["kantoor.be"], fake) { Patience = TimeSpan.FromSeconds(1) };
+    async Task<string> Name(string host) { try { return string.Join(' ', (await dns.ResolveAsync(host, default)).Select(a => a.ToString())); } catch (System.Net.Sockets.SocketException) { return "geen"; } catch (IOException ex) { return ex.Message; } }
+    Check("DNS: beide soorten adressen", await Name("A.be.") == "93.184.216.34 2606:2800:21f:cb07::1" && fake.Asked == 2 && fake.Last == "https://dns.quad9.net/dns-query");
+    Check("DNS: onthoudt het antwoord", await Name("a.be") != "geen" && fake.Asked == 2);
+    Check("DNS: enkel IPv4, en wat de dienst blokkeert", await Name("vier.be") == "1.2.3.4" && await Name("weg.be") == "0.0.0.0 ::");
+    Check("DNS: bestaat niet", await Name("nergens.be") == "geen" && await Name(new string('x', 70) + ".be") == "geen");
+    fake.Life = 0; dns.Forget(); await Name("a.be"); int oneTime = fake.Asked; await Name("a.be"); Check("DNS: onthoudt niet langer dan de site vraagt", fake.Asked == oneTime + 2); fake.Life = 200;
+    fake.Stall = true; dns.Forget(); var waited = System.Diagnostics.Stopwatch.StartNew(); Check("DNS: een antwoord dat blijft hangen, stopt", (await Name("a.be")).Contains("does not answer") && waited.Elapsed < TimeSpan.FromSeconds(5)); fake.Stall = false;
+    int toThen = fake.Asked;
+    Check("DNS: thuis blijft thuis", dns.StaysHome("nas") && dns.StaysHome("nas.local") && dns.StaysHome("x.kantoor.be") && dns.StaysHome("192.168.1.5") && !dns.StaysHome("nietkantoor.be") && await Name("192.168.1.5") == "192.168.1.5" && fake.Asked == toThen);
+    fake.Broken = true; dns.Forget();
+    Check("DNS: storing is geen 'bestaat niet' en gaat nergens anders heen", (await Name("a.be")).Contains("did not look the name up elsewhere"));
+    fake.Broken = false;
+    Check("DNS: daarna werkt het weer", await Name("a.be") == "93.184.216.34 2606:2800:21f:cb07::1");
+    fake.Hiccups = 2; dns.Forget(); Check("DNS: een hapering is geen storing", await Name("a.be") == "93.184.216.34 2606:2800:21f:cb07::1"); fake.Hiccups = 0;
+    fake.Lost = "AAAA"; dns.Forget();
+    Check("DNS: halve storing geeft toch een adres", await Name("a.be") == "93.184.216.34");
+    Check("DNS: eigen adres", SecureDns.Check("") is null && SecureDns.Check("quad9") is null && SecureDns.Check("https://dns.voorbeeld.be/dns-query") is null && SecureDns.Check("http://dns.voorbeeld.be/") is not null && SecureDns.Check("dns.voorbeeld.be") is not null && SecureDns.Check("https://a:b@c.be/") is not null);
+}
+{ var vt = new BrowserSettings(); vt.Edge.Language = "nl-BE"; vt.VpnEnglish = true; bool off = vt.WebLanguage == "nl-BE"; vt.VpnEnabled = true; Check("VPN: Engels alleen terwijl hij aanstaat", off && vt.WebLanguage == "en-US" && !System.Text.Json.JsonSerializer.Serialize(vt).Contains("WebLanguage")); }
 var shield = Disguise.Script("__SECRET__|__OFF__|__PLAIN__|__SECOND__", "ab", ["a.be"], true);
 Check("Vingerafdruk: script ingevuld", shield.StartsWith("\"ab\"|[\"a.be\"]|true|[") && !shield.Contains("__") && Disguise.NewSecret() != Disguise.NewSecret() && Disguise.NewSecret().Length == 32);
 

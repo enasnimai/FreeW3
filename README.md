@@ -17,7 +17,8 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 
 ## What it does
 - **Ad blocker**, protection against trackers and third-party cookies, and a private mode
-- **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops.
+- **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops. You can start it with clean cookies
+- **Encrypted DNS** for when the VPN is off, with the service you choose
 - **Gatekeeper** that shows which servers the closed browser engine contacts by itself, and lets you block them
 - **Firewall** per site, type and port, which keeps websites away from your home network
 - **Translates pages on your own PC**; the text goes nowhere
@@ -43,6 +44,7 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - The firewall does not see every connection: WebSockets to other sites and traffic from some background scripts are missing.
 - Your virus scanner checks downloads up to 64 MB in memory, but cannot look into the encrypted files later. No check proves that a file is safe.
 - Nothing protects you on a PC that is already infected while FreeW3 is open.
+- Without a VPN, your internet provider sees which servers you connect to, also with encrypted DNS. The DNS service you choose sees the names you look up.
 - What you ask an AI goes to that service, including the text of the page you ask about.
 
 ## Found a bug or a vulnerability?

@@ -47,7 +47,7 @@ public partial class MainWindow
     private bool Has(BoxItem item) => (item.Id != "tor" || Tor.Program is not null) && !(InVpnWindow && (item.Id is "passwords" or "adapter" or "ssh" or "torrents" or "tor" or "ai" or "components" || !VpnSafe(item.Id)));
 
     /// <summary>Ping, traceroute en zo gaan altijd rechtstreeks. In een VPN-venster zou je dat niet verwachten, dus daar zijn ze er niet.</summary>
-    private static bool VpnSafe(string id) => NetTools.All.FirstOrDefault(t => t.Id == id) is not { } tool || tool.Reach == Reach.Web;
+    private static bool VpnSafe(string id) => NetTools.All.FirstOrDefault(t => t.Id == id) is not { } tool || tool.Reach != Reach.Direct;
 
     /// <summary>Er is een onderdeel bij of weg.</summary>
     private void ComponentsChanged() { ShowDocBar(); ShowShortcuts(); }

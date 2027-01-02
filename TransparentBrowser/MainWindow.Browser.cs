@@ -521,6 +521,7 @@ public partial class MainWindow
     private bool _cleanFirst;
     /// <summary>Gelezen voor de motor stopt: een cookie van daarnet staat soms nog niet op schijf.</summary>
     private IReadOnlyList<string>? _keptCookies;
+    private bool _keptPrivate;
 
     /// <summary>Een cookie van daarnet verraadt je ook met een ander adres.</summary>
     /// <returns>Null: toch niet aanzetten.</returns>
@@ -541,7 +542,8 @@ public partial class MainWindow
             // Alles weg, zonder uitzondering: een site kan ook zonder cookie iets bewaard hebben, en de engine zegt niet welke. Daarna alleen de cookies van beschermde sites terug.
             var sites = _settings.ProtectedCookieSites;
             async Task<IReadOnlyList<string>> Protected() => sites.Count == 0 ? [] : CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), sites);
-            var keep = _keptCookies ?? await Protected();
+            // Nooit van Privacy naar gewoon surfen of omgekeerd: dan zou een site die twee aan elkaar kunnen koppelen.
+            var keep = _keptCookies is { } kept && _keptPrivate == _settings.PrivacyEnabled ? kept : await Protected();
             await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache).WaitAsync(EngineLimit);
             _cleanFirst = false; // Pas nu: lukte het wissen niet, dan begint een volgende start daar opnieuw mee.
             // De engine zegt soms al "klaar" terwijl ze nog wist. Daarom nakijken tot het twee keer na elkaar klopt.
@@ -566,7 +568,7 @@ public partial class MainWindow
     private Task SwitchVpnAsync(bool enable, bool clean = false) => RunExclusiveAsync(async () =>
     {
         _cleanFirst = clean;
-        _keptCookies = null;
+        (_keptCookies, _keptPrivate) = (null, _settings.PrivacyEnabled);
         if (clean && _settings.ProtectedCookieSites.Count > 0 && _environment is not null)
             _keptCookies = await WithCoreAsync(async core => CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), _settings.ProtectedCookieSites));
         StopDirect(); // Wat nog langs de oude weg loopt, stopt vóór er iets verandert.
@@ -590,6 +592,7 @@ public partial class MainWindow
         if (_settings.PrivacyEnabled) ClosePrivateTabs();
         else _beforePrivate = _tabs.Concat(_floats.Select(f => f.Tab)).Where(t => t.Inner is null && t.StartUrl is not null && !DocPage.Is(t.StartUrl)).Select(t => t.StartUrl!).ToList();
         _settings.PrivacyEnabled = !_settings.PrivacyEnabled;
+        _keptCookies = null;
         if (_strictMode) StartExpertSession();
         _settings.Save();
         if (_settings.VpnEnabled && _route is null) return; // VPN niet verbonden: niets laden.

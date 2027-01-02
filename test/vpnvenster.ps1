@@ -86,6 +86,7 @@ function Kind($naam) { Win "$naam * VPN window * FreeW3" }
 function GaIn($w, $u) { (Id $w 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm $w 'Go') }
 function StatusVan($w) { (Id $w 'StatusText').Current.Name }
 function Sluit($w) { [void]$w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
+function Id6($d) { $d.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Yes'))) }
 function Aantal { @(Get-Process FreeW3 -ErrorAction SilentlyContinue).Count }
 function Mappen { @(Get-ChildItem "$data\vpn-windows" -Directory -ErrorAction SilentlyContinue).Count }
 function VpnMenu($knop) { Click (Id (Main) 'VpnButton'); sleep 2; $b = Nm $A::RootElement $knop; if (-not $b) { $b = El $A::RootElement $A::AutomationIdProperty $knop }; Click $b }
@@ -103,6 +104,7 @@ Say "band: $((Id $k 'VpnBandText').Current.Name)"
 GaIn $k 'http://proef.example/een'; sleep 6; $l = Lees; Say "langs A: $([bool]($l -match '^proxy A proef')) schoon: $([bool]($l -match '/een koek=geen')) status: $(StatusVan $k)"
 Say "sleutels weg in dit venster: $(-not (Id $k 'KeyButton')) privacyknop weg: $(-not (Id $k 'PrivacyButton'))"
 Click (Nm $k 'Settings'); sleep 2; Say "instellingen hier: $(StatusVan $k)"
+Click (Id $k 'ToolsButton'); sleep 2; Say "toolbox hier: ping=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_ping')) wachtwoorden=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_passwords')) help=$([bool](El $A::RootElement $A::AutomationIdProperty 'Tool_help'))"; Click (Id $k 'ToolsButton'); sleep 1
 GaIn $k 'http://proef.example/bestand'; sleep 8; Say "download hier: $(StatusVan $k)"; Say "download in hoofd: $(Status)"; Lees | Out-Null
 Click (Id $k 'FavoriteButton'); sleep 3; $s = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; Say "ster: $(@($s.Favorites | ? { $_.Url -eq 'http://proef.example/een' -and $_.Vpn -eq 'aaa' }).Count)"
 
@@ -119,7 +121,7 @@ VpnMenu 'VpnWindowsButton'; $d = DWin 'VPN windows' 10; Shot 'vv-lijst'; Say "li
 Say '== sluiten wist alles'
 Sluit (Kind 'Anna'); sleep 14; Say "na sluiten A: processen=$(Aantal) mappen=$(Mappen)"
 VpnMenu 'VPN window Cas'; sleep 24; $c = Kind 'Cas'; Lees | Out-Null; GaIn $c 'http://proef.example/dicht'; sleep 8; Say "vpn antwoordt niet: geladen=$([bool]((Lees) -match '/dicht')) $(StatusVan $c)"
-Sluit (Main); $d = DWin 'Close FreeW3' 10; Say "vraag bij sluiten: $([bool]$d)"; Shot 'vv-sluiten'; if ($d) { Toets '{ENTER}' }; for ($i = 0; $i -lt 60 -and (Aantal); $i++) { sleep 1 }; sleep 2; Say "alles dicht: processen=$(Aantal) mappen=$(Mappen)"
+Sluit (Main); $d = DWin 'Close FreeW3' 10; Say "vraag bij sluiten: $([bool]$d)"; Shot 'vv-sluiten'; if ($d) { Click (Id6 $d) }; for ($i = 0; $i -lt 60 -and (Aantal); $i++) { sleep 1 }; sleep 2; Say "alles dicht: processen=$(Aantal) mappen=$(Mappen)"
 Begin; VpnMenu 'VPN window Anna'; sleep 24; Say "weer open: $([bool](Kind 'Anna'))"; $p.Kill(); sleep 14; Say "na crash van hoofd: processen=$(Aantal)"
 Begin; sleep 3; Say "resten na herstart: $(Mappen)"
 
@@ -140,7 +142,7 @@ Open1 $w 'SecretBox' 'paard batterij nietje lamp'; sleep 4; $k = Kind 'Anna'; Sa
 if ($k) { GaIn $k 'http://proef.example/na'; sleep 5; Say "werkt nog: $([bool]((Lees) -match '/na koek=bezoeker'))"; Say "schijf leesbaar: $([bool](Get-ChildItem "$data\vpn-windows" -Recurse -File -ErrorAction SilentlyContinue | ? { $_.Name -in 'settings.json','vpn.dat','geschiedenis.dat' }))" }
 
 Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; $node.Kill()
-Klaar @('^hoofd heeft koek: True', '^venster: True processen=2 mappen=1', '^band: VPN window: Anna', '^langs A: True schoon: True', '^sleutels weg in dit venster: True privacyknop weg: True', '^instellingen hier: Settings: use your main', '^download in hoofd: Saved in FreeW3, from the window with Anna: verslag.txt', '^ster: 1',
+Klaar @('^hoofd heeft koek: True', '^venster: True processen=2 mappen=1', '^band: VPN window: Anna', '^langs A: True schoon: True', '^sleutels weg in dit venster: True privacyknop weg: True', '^instellingen hier: Settings: use your main', '^download in hoofd: Saved in FreeW3, from the window with Anna: verslag.txt', '^ster: 1', '^toolbox hier: ping=False wachtwoorden=False help=True',
   '^favoriet: A=True B=False vensters=1 pagina=True', '^vpn weg: melding=True geladen=False', '^map: venster=True langs B: True langs A: False schoon: True', '^hoogstens twee: melding=True processen=3', '^hoofd houdt koek: True', '^favorietenpagina: vpn=True map aangevinkt=On', '^lijst: True',
   '^na sluiten A: processen=2 mappen=1', '^vpn antwoordt niet: geladen=False', '^vraag bij sluiten: True', '^alles dicht: processen=0 mappen=0', '^weer open: True', '^na crash van hoofd: processen=0', '^resten na herstart: 0',
   '^tikt: True', '^slaapt: tikken=0', '^wakker: tikken=True niet herladen=True', '^overzicht: localhost', '^slot: scherm=True vpn-venster zichtbaar=False hoofd zichtbaar=False', '^na openen: vpn-venster=True hoofd=True', '^werkt nog: True', '^schijf leesbaar: False')

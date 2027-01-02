@@ -15,7 +15,7 @@ public sealed class FavoriteRow(Favorite favorite, string state = "", string vpn
     public string Title => favorite.Title;
     public string Folder => favorite.Folder;
     public string Url => favorite.Url;
-    public override string ToString() => string.Join("  ", new[] { Title, Folder, vpn.Length > 0 ? $"VPN {vpn}" : "", State, Url }.Where(x => x.Length > 0));
+    public override string ToString() => string.Join("  ", new[] { Title, Folder, vpn.Length > 0 ? $"VPN: {vpn}" : "", State, Url }.Where(x => x.Length > 0));
 }
 
 /// <summary>Favorieten hernoemen, in mappen zetten, ordenen, verwijderen en uitwisselen met andere browsers.</summary>
@@ -91,7 +91,7 @@ public partial class FavoritesPage : UserControl
         if (StateText.Text.Length == 0) StateText.Text = _settings.Favorites.Count == 1 ? "1 favorite" : $"{_settings.Favorites.Count} favorites";
     }
 
-    private const string Gone = "VPN no longer here";
+    private const string Gone = "Removed VPN";
     private sealed record VpnChoice(string Id, string Name) { public override string ToString() => Name; }
     private bool _wasWhole;
     private string NameOf(string id) => id.Length == 0 ? "" : _vpns().FirstOrDefault(v => v.Id == id)?.Name ?? Gone;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.0
+- **A window with another VPN**, next to your normal one. Click the VPN button, VPN windows, and add a WireGuard file or a proxy. Each window has its own engine and its own cookies, and everything in it goes only through that VPN, downloads too. When you close it, everything in it is erased; downloads and favorites go to your main window. At most three at once, unless you allow more.
+- **A VPN per favorite or folder:** in Manage favorites you choose which VPN a favorite opens with. If that VPN is no longer in FreeW3, the page does not open, instead of opening over your normal connection. Right-click a link to open it in a VPN window.
+- **Sleeping tabs:** a tab you did not look at for an hour goes to sleep and uses less memory. The page stays as you left it, also a form you were filling in. Tabs with sound, a download or access to your camera or microphone stay awake. Right-click a tab to keep a site awake; change the time in Settings.
+- **What FreeW3 does on this site**, in plain words, with one click on the button before the address: encrypted or not, blocked ads and trackers, the firewall, cookies of other companies and more.
+- The Lock button now says what it does: it hides FreeW3. Cookies and sign-ins on disk are only encrypted when you close FreeW3.
+
 ## 0.28.0
 - **Encrypted DNS** without a VPN: choose Quad9, Mullvad, AdGuard, Cloudflare or your own address in Settings, Security. Your internet provider then no longer sees which names you look up. It is off until you choose one. If the service does not answer, FreeW3 says so and never falls back by itself. Names on your home network stay there.
 - **Clean cookies with the VPN:** when you turn the VPN on, FreeW3 asks whether to start with clean cookies, so that a site cannot recognize you from before. Sites that you protected in Cookies keep their cookies. You can choose a fixed answer in VPN settings.

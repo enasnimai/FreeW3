@@ -18,6 +18,7 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 ## What it does
 - **Ad blocker**, protection against trackers and third-party cookies, and a private mode
 - **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops. You can start it with clean cookies
+- **VPN windows:** another VPN in its own window, with its own engine and cookies, also per favorite or folder
 - **Encrypted DNS** for when the VPN is off, with the service you choose
 - **Gatekeeper** that shows which servers the closed browser engine contacts by itself, and lets you block them
 - **Firewall** per site, type and port, which keeps websites away from your home network

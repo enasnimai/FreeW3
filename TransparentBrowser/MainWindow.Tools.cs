@@ -44,7 +44,10 @@ public partial class MainWindow
     ];
 
     /// <summary>Tor Browser staat er pas bij als je hem toegevoegd hebt.</summary>
-    private bool Has(BoxItem item) => (item.Id != "tor" || Tor.Program is not null) && !(InVpnWindow && item.Id is "passwords" or "adapter" or "ssh" or "torrents" or "tor" or "ai" or "components");
+    private bool Has(BoxItem item) => (item.Id != "tor" || Tor.Program is not null) && !(InVpnWindow && (item.Id is "passwords" or "adapter" or "ssh" or "torrents" or "tor" or "ai" or "components" || !VpnSafe(item.Id)));
+
+    /// <summary>Ping, traceroute en zo gaan altijd rechtstreeks. In een VPN-venster zou je dat niet verwachten, dus daar zijn ze er niet.</summary>
+    private static bool VpnSafe(string id) => NetTools.All.FirstOrDefault(t => t.Id == id) is not { } tool || tool.Reach == Reach.Web;
 
     /// <summary>Er is een onderdeel bij of weg.</summary>
     private void ComponentsChanged() { ShowDocBar(); ShowShortcuts(); }
@@ -237,6 +240,7 @@ public partial class MainWindow
     /// <param name="inputs">Instellingen uit een regel van een AI: alleen invullen, nooit vanzelf starten.</param>
     private async void OpenTool(Tool tool, Dictionary<string, string>? inputs = null)
     {
+        if (!VpnSafe(tool.Id) && OnlyMain(tool.Name)) return;
         if (AllTabs.FirstOrDefault(t => t.Page?.Tool == tool) is { } open)
         {
             if (inputs is not null) open.Page!.Fill(inputs);

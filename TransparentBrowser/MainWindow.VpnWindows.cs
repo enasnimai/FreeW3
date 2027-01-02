@@ -306,8 +306,11 @@ public partial class MainWindow
         try
         {
             await PassedOnAsync();
+            var known = _notPassed.Keys.ToHashSet(); // Hiervoor waarschuwde het hoofdvenster al.
+            foreach (var file in _notPassed.Values.OfType<StoredFile>().Where(Files.Files.Contains).ToList()) await PassOnAsync(file); // Misschien is er intussen wel plaats.
+            await PassedOnAsync();
             // Op slot komt er niets in beeld; bij het sluiten vanaf het slotscherm is al gezegd wat je kwijtraakt.
-            if (_notPassed.Count > 0 && !_locked)
+            if (_notPassed.Keys.Any(k => !known.Contains(k)) && !_locked)
             {
                 await TellAsync(new("asking"));
                 if (!MayLoseFiles()) { await TellAsync(new("stays")); await ShowFilesAsync(); return; }
@@ -330,13 +333,15 @@ public partial class MainWindow
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<StoredFile, string> _passKeys = [];
     private readonly Dictionary<string, int> _passing = [];
-    private readonly HashSet<string> _notPassed = [];
+    private readonly Dictionary<string, StoredFile> _sent = [];
+    private readonly Dictionary<string, StoredFile?> _notPassed = [];
 
     /// <summary>Geeft een bewaard bestand door aan het hoofdvenster, want hier verdwijnt het bij het sluiten.</summary>
     private async Task PassOnAsync(StoredFile file)
     {
         var key = _passKeys.GetValue(file, _ => Guid.NewGuid().ToString("N"));
         _passing[key] = _passing.GetValueOrDefault(key) + 1;
+        _sent[key] = file;
         try
         {
             await using var data = Files.Open(file);
@@ -354,7 +359,7 @@ public partial class MainWindow
         if (!_passing.TryGetValue(key, out int left)) return;
         if (left > 1) _passing[key] = left - 1; else _passing.Remove(key);
         if (problem.Length == 0) { _notPassed.Remove(key); return; }
-        _notPassed.Add(key);
+        _notPassed[key] = _sent.GetValueOrDefault(key);
         StatusText.Text = problem;
     }
 

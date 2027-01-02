@@ -992,10 +992,10 @@ Check("Merk: wel Windows 10 of 11, niet welke", Disguise.Coarse("Sec-CH-UA-Platf
 
 {
     var all = """{"cookies":[{"name":"a","value":"1","domain":".bank.be","path":"/","expires":1893456000.5,"secure":true,"httpOnly":true,"session":false,"sameSite":"Lax","sourceScheme":"Secure","sourcePort":8443},{"name":"__Host-b","value":"2","domain":"www.bank.be","path":"/","expires":-1,"secure":true,"httpOnly":false,"session":true},{"name":"c","value":"3","domain":".spoor.be","path":"/","expires":1893456000,"secure":false,"httpOnly":false,"session":false},{"name":"d","value":"4","domain":".bank.be","path":"/","expires":1893456000,"secure":true,"httpOnly":false,"session":false,"partitionKey":{"topLevelSite":"https://winkel.be","hasCrossSiteAncestor":true}}]}""";
-    var back = CookieItem.Keep(all, ["bank.be"]) ?? "";
+    var back = string.Join("\n", CookieItem.Keep(all, ["bank.be"]));
     Check("Cookies: alleen beschermde sites komen terug", back.Contains("\"name\":\"a\"") && back.Contains("__Host-b") && !back.Contains("spoor.be") && !back.Contains("winkel.be"), back);
     Check("Cookies: terug zoals ze waren", back.Contains("\"domain\":\".bank.be\"") && back.Contains("\"url\":\"https://www.bank.be/\"") && !back.Contains("\"domain\":\"www.bank.be\"") && back.Contains("1893456000.5") && back.Contains("\"sourcePort\":8443") && !back.Contains("-1"), back);
-    Check("Cookies: niets beschermd, niets terug", CookieItem.Keep(all, ["x.be"]) is null);
+    Check("Cookies: niets beschermd, niets terug", CookieItem.Keep(all, ["x.be"]).Count == 0);
 }
 
 // Versleutelde DNS.

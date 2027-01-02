@@ -519,6 +519,8 @@ public partial class MainWindow
     }
 
     private bool _cleanFirst;
+    /// <summary>Gelezen voor de motor stopt: een cookie van daarnet staat soms nog niet op schijf.</summary>
+    private IReadOnlyList<string>? _keptCookies;
 
     /// <summary>Een cookie van daarnet verraadt je ook met een ander adres.</summary>
     /// <returns>Null: toch niet aanzetten.</returns>
@@ -557,12 +559,16 @@ public partial class MainWindow
             }
             return true;
         }, default);
+        _keptCookies = null;
         _shieldSecret = Disguise.NewSecret();
     }
 
     private Task SwitchVpnAsync(bool enable, bool clean = false) => RunExclusiveAsync(async () =>
     {
         _cleanFirst = clean;
+        _keptCookies = null;
+        if (clean && _settings.ProtectedCookieSites.Count > 0 && _environment is not null)
+            _keptCookies = await WithCoreAsync(async core => CookieItem.Keep(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit), _settings.ProtectedCookieSites));
         StopDirect(); // Wat nog langs de oude weg loopt, stopt vóór er iets verandert.
         await StopBrowserAsync();
         _settings.VpnEnabled = enable;

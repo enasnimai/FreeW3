@@ -102,7 +102,8 @@ Schakel '6'; Say "na yes: $((Id (Main) 'VpnButton').Current.Name) $(Status)"; Go
 Schakel $null; Go 'http://localhost:8403/?5'; sleep 6; Lees 'vpn uit'
 Schakel '7'; Go 'http://localhost:8403/?6'; sleep 6; Lees 'vpn aan, cookies houden'
 Zet '{"SettingsVersion":13,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"FilterLists":[],"VpnMode":1,"ProxyAddress":"socks5://127.0.0.1:1099","VpnCookies":"clean","ProtectedCookieSites":["localhost"]}'; Begin
-Go 'http://localhost:8403/'; sleep 6; Go 'http://localhost:8403/?a'; sleep 6; Lees 'beschermd, voor'; Schakel $null; Go 'http://localhost:8403/?b'; sleep 6; $na = Get-Content C:\pv\log.txt; Say "beschermd: koek terug=$([bool]($na -match 'koek=bezoeker')) koek verloren=$([bool]($na -match 'koek=geen')) opslag weg=$([bool]($na -match 'opslag=null'))"; Lees 'beschermd, na'
+Go 'http://localhost:8403/'; sleep 4; Go 'http://localhost:8403/?a'; sleep 4; Lees 'beschermd, voor'
+foreach ($r in 1..3) { Schakel $null; Go 'http://localhost:8403/?b'; sleep 5; $na = Get-Content C:\pv\log.txt; Say "beschermd ${r}: koek terug=$([bool]($na -match 'koek=bezoeker')) koek verloren=$([bool]($na -match 'koek=geen')) opslag weg=$([bool]($na -match 'opslag=null'))"; Remove-Item C:\pv\log.txt; Schakel $null; Go 'http://localhost:8403/?c'; sleep 4; Remove-Item C:\pv\log.txt -ErrorAction SilentlyContinue }
 Click (Id (Main) 'VpnButton'); sleep 1; Shot 'pv-vpnknop'; $k = Nm $A::RootElement 'VPN settings'; if (-not $k) { $k = El $A::RootElement $A::AutomationIdProperty 'VpnSettingsButton' }; if ($k) { Click $k; sleep 2; Shot 'pv-vpnvenster'; Toets '{ESC}'; sleep 1 }
 
 Say '== afdrukken'
@@ -114,4 +115,4 @@ Toets '^p'; $w = DWin 'Print' 10; if ($w) { Click (Id $w 'PaperButton'); sleep 6
 Muis ($m.X + 200) ($m.Y + 320); sleep 7; Shot 'pv-site'; Say "knop op de site: windows-venster=$(Papier)"; Papier $true; sleep 2
 
 $p.Kill(); $node.Kill()
-Klaar @('^met quad9: Loaded', '^windows kent example.com: False', '^thuis met quad9: Loaded', '^onbekend: .*cannot be found', '^user-agent weg: True downloadmap weg: True', '^diensten: 6', '^kapotte dienst: .*encrypted DNS', '^site bij kapotte dienst: .*encrypted DNS', '^vraag: True', '^beschermd: koek terug=True koek verloren=False opslag weg=True', '^ctrl\+p eigen venster: True', '^daarna bewaren: True pdf=True', '^pdf: .*stored encrypted', '^papier: windows-venster=True', '^gesloten: True', '^knop op de site: windows-venster=True')
+Klaar @('^met quad9: Loaded', '^windows kent example.com: False', '^thuis met quad9: Loaded', '^onbekend: .*cannot be found', '^user-agent weg: True downloadmap weg: True', '^diensten: 6', '^kapotte dienst: .*encrypted DNS', '^site bij kapotte dienst: .*encrypted DNS', '^vraag: True', '^beschermd 1: koek terug=True koek verloren=False opslag weg=True', '^beschermd 2: koek terug=True koek verloren=False opslag weg=True', '^beschermd 3: koek terug=True koek verloren=False opslag weg=True', '^ctrl\+p eigen venster: True', '^daarna bewaren: True pdf=True', '^pdf: .*stored encrypted', '^papier: windows-venster=True', '^gesloten: True', '^knop op de site: windows-venster=True')

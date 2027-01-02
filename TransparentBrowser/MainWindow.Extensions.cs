@@ -215,7 +215,7 @@ public partial class MainWindow
 
     private void UseDns()
     {
-        SecureDns.Use(_settings.SecureDns, _settings.SecureDnsHome.Concat(_settings.HomeSites));
+        SecureDns.Use(_settings.SecureDns, _settings.SecureDnsHome.Split(',').Concat(_settings.HomeSites));
         _dnsChoice = _settings.SecureDns;
     }
 

@@ -104,7 +104,7 @@ public sealed class BrowserSettings
     public string VpnCookies { get; set; } = "ask";
     public bool VpnEnglish { get; set; } // Met de VPN aan alleen Engels als taal doorgeven.
     public string SecureDns { get; set; } = ""; // Leeg: Windows zoekt namen op.
-    public List<string> SecureDnsHome { get; set; } = []; // Namen die alleen je eigen netwerk kent.
+    public string SecureDnsHome { get; set; } = ""; // Namen die alleen je eigen netwerk kent.
     [System.Text.Json.Serialization.JsonIgnore] public string WebLanguage => VpnEnabled && VpnEnglish ? "en-US" : Edge.Language;
     public bool PrivacyEnabled { get; set; }
     /// <summary>Elke site een eigen, lichtjes andere vingerafdruk, en voordoen als gewone Edge.</summary>

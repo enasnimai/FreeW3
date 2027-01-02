@@ -87,7 +87,7 @@ Go 'https://example.com/'; sleep 8; Say "met quad9: $(Status)"; Shot 'pv-dns'
 Say "windows kent example.com: $([bool](Get-DnsClientCache -ErrorAction SilentlyContinue | ? { $_.Entry -like '*example.com*' }))"
 Go 'http://localhost:8403/'; sleep 6; Say "thuis met quad9: $(Status)"
 Go 'https://bestaat-echt-niet-fw3.com/'; sleep 8; Say "onbekend: $(Status)"
-Click (Id (Main) 'SettingsButton'); sleep 3; $w = DWin 'Settings'; Say "user-agent weg: $(-not (Id $w 'AgentBox')) downloadmap weg: $(-not (Id $w 'DownloadBox'))"; Shot 'pv-instel'
+Click (Nm (Main) 'Settings'); sleep 3; $w = DWin 'Settings'; Say "user-agent weg: $(-not (Id $w 'AgentBox')) downloadmap weg: $(-not (Id $w 'DownloadBox'))"; Shot 'pv-instel'
 $c = Id $w 'Categories'; $li = $c.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))) | ? { $_.Current.Name -like '*ebsites*' } | select -First 1; if ($li) { $li.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; sleep 1; Shot 'pv-dnskeuze'
 $d = Id $w 'DnsBox'; if ($d) { $d.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); sleep 1; Shot 'pv-dnslijst'; $x = $d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))); Say "diensten: $($x.Count)"; $x[5].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Val $w 'DnsAddressBox' 'https://127.0.0.1:9/dns-query'; Shot 'pv-dnseigen' } else { Say 'FOUT geen keuze voor DNS' }
 Click (Id $w 'SaveButton'); sleep 12; Say "kapotte dienst: $(Status)"
@@ -104,13 +104,12 @@ Schakel '7'; Go 'http://localhost:8403/?6'; sleep 6; Lees 'vpn aan, cookies houd
 Click (Id (Main) 'VpnButton'); sleep 1; Shot 'pv-vpnknop'; $k = Nm $A::RootElement 'VPN settings'; if (-not $k) { $k = El $A::RootElement $A::AutomationIdProperty 'VpnSettingsButton' }; if ($k) { Click $k; sleep 2; Shot 'pv-vpnvenster'; Toets '{ESC}'; sleep 1 }
 
 Say '== afdrukken'
+function Papier($dicht) { $d = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))) | ? { $_.Current.Name -eq 'Print' } | select -First 1; if (-not $dicht) { return [bool]$d }; if ($d) { MuisOp (Nm $d 'Cancel') } }
 Go 'http://localhost:8403/?druk'; sleep 6; $m = (Main).Current.BoundingRectangle
 Toets '^p'; $w = DWin 'Print' 10; Say "ctrl+p eigen venster: $([bool]$w)"; Shot 'pv-print'
 if ($w) { Click (Id $w 'PdfButton'); $s = DWin 'Save page' 10; Say "daarna bewaren: $([bool]$s) pdf=$((Id $s 'PdfChoice').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected)"; Click (Id $s 'SaveButton'); sleep 8; Say "pdf: $((Id $s 'SaveState').Current.Name)"; Click (Id $s 'CloseSaveButton'); sleep 1 }
-Toets '^p'; $w = DWin 'Print' 10; if ($w) { Click (Id $w 'PaperButton'); sleep 6; Shot 'pv-papier'; Toets '{ESC}'; sleep 2 }
-Muis ($m.X + 200) ($m.Y + 300); sleep 7; Shot 'pv-site'; Say "vensters na knop op de site: $(($A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' | ')"; Toets '{ESC}'; sleep 2
+Toets '^p'; $w = DWin 'Print' 10; if ($w) { Click (Id $w 'PaperButton'); sleep 6; Shot 'pv-papier'; Say "papier: windows-venster=$(Papier)"; Papier $true; sleep 3; Say "gesloten: $(-not (Papier))" }
+Muis ($m.X + 200) ($m.Y + 320); sleep 7; Shot 'pv-site'; Say "knop op de site: windows-venster=$(Papier)"; Papier $true; sleep 2
 
-Say '== firewall'
-Click (Id (Main) 'StrictModeButton'); sleep 3; $f = Id (Main) 'FirewallButton'; if ($f) { Click $f; sleep 3; Shot 'pv-fw1'; foreach ($t in 'HitsTab','RulesTab') { (Id (Main) $t).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Shot "pv-$t" } }
 $p.Kill(); $node.Kill()
-Klaar @('^met quad9: Loaded', '^windows kent example.com: False', '^thuis met quad9: Loaded', '^onbekend: .*cannot be found', '^user-agent weg: True downloadmap weg: True', '^diensten: 6', '^kapotte dienst: .*encrypted DNS', '^site bij kapotte dienst: .*encrypted DNS', '^vraag: True', '^ctrl\+p eigen venster: True', '^daarna bewaren: True pdf=True', '^pdf: .*stored encrypted')
+Klaar @('^met quad9: Loaded', '^windows kent example.com: False', '^thuis met quad9: Loaded', '^onbekend: .*cannot be found', '^user-agent weg: True downloadmap weg: True', '^diensten: 6', '^kapotte dienst: .*encrypted DNS', '^site bij kapotte dienst: .*encrypted DNS', '^vraag: True', '^ctrl\+p eigen venster: True', '^daarna bewaren: True pdf=True', '^pdf: .*stored encrypted', '^papier: windows-venster=True', '^gesloten: True', '^knop op de site: windows-venster=True')

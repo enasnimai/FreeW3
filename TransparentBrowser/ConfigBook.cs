@@ -112,7 +112,7 @@ public static class ConfigBook
         new("VpnCookies", "Cookies of websites when you turn the VPN on: ask, clean or keep.") { Choices = BrowserSettings.VpnCookieChoices },
         new("VpnEnglish", "Tell websites only English as your language while the VPN is on.") { Restart = ConfigRestart.Engine },
         new("SecureDns", "Encrypted DNS when the VPN is off: quad9, mullvad, adguard, cloudflare or your own https address. Empty: Windows looks names up.") { Check = TransparentBrowser.SecureDns.Check },
-        new("SecureDnsHome", "Names that only your own network knows, such as office.example.com. Encrypted DNS leaves those to Windows."),
+        new("SecureDnsHome", "Names that only your own network knows, such as office.example.com, separated by commas. Encrypted DNS leaves those to Windows.") { Check = v => Regex.IsMatch(v, @"^[A-Za-z0-9.,\s-]*$") ? null : "Use names separated by commas, for example office.example.com, nas.example.com." },
         new("WireGuardConfig", "WireGuard configuration. Contains your key and is not shown.") { Elsewhere = "VPN settings", Hidden = true },
         new("WireGuardName", "Name of the WireGuard file FreeW3 keeps.") { Elsewhere = "VPN settings" },
         new("ProxyAddress", "Address of the proxy.") { Elsewhere = "VPN settings", Hidden = true },
